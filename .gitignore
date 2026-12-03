@@ -1,0 +1,33 @@
+# --- Build y temporales ---
+build/
+.tmp-test/
+*.tmp
+*.log
+
+# --- Datos generados por las herramientas ---
+macs_detectadas.csv
+macs_auditoria.csv
+
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+
+# --- App Unity instalada (build de ~261 MB) ---
+# Se ignora el build completo; solo se conservan las fuentes de referencia .cs
+# y los scripts de Python, que son texto y documentan lo que ejecuta la app.
+TesisMoCap/*
+!TesisMoCap/Tesis_Data/
+!TesisMoCap/codigos python/
+TesisMoCap/Tesis_Data/*
+!TesisMoCap/Tesis_Data/*.cs
+!TesisMoCap/Tesis_Data/*.cs.meta
+TesisMoCap/codigos python/*
+!TesisMoCap/codigos python/*.py
+!TesisMoCap/codigos python/*.spec
+
+# --- Driver de terceros (se descarga del fabricante) ---
+CP210x_Universal_Windows_Driver/

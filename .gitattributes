@@ -1,0 +1,15 @@
+# El repo guarda texto con LF. El checkout en Windows respeta LF por defecto,
+# salvo en los scripts que ejecuta cmd.exe, donde CRLF es obligatorio
+# (macs_esp01.bat usa goto dentro de bloques entre parentesis y con LF falla).
+* text=auto
+
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binarios: nunca normalizar.
+*.dll  binary
+*.exe  binary
+*.docx binary
+*.jpg  binary
+*.png  binary
+*.zip  binary

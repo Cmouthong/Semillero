@@ -1,0 +1,106 @@
+{
+  "project": "Tesis MoCap",
+  "updated": "2026-12-02",
+  "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
+  "features": [
+    {
+      "id": "H-001",
+      "title": "Arnés base del workspace",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "acceptance": [
+        "init.ps1 valida archivos base, feature_list y presets",
+        "progress/current.md y history.md existen",
+        "docs/ contiene arquitectura, convenciones y verificación"
+      ]
+    },
+    {
+      "id": "H-002",
+      "title": "Gestor de presets de ejes por slot y ejercicio",
+      "area": "presets",
+      "priority": 1,
+      "status": "done",
+      "acceptance": [
+        "presets/presets_ejes.json contiene 13 slots y al menos 8 ejercicios",
+        "capturar_preset_ejes.ps1 exporta mapX/mapY/mapZ desde PlayerPrefs",
+        "aplicar_preset_ejes.ps1 escribe los mapas del ejercicio en HKCU",
+        "tests/test_presets.ps1 pasa en verde"
+      ]
+    },
+    {
+      "id": "H-003",
+      "title": "Documentar montaje, ejes y perfiles de ejercicio",
+      "area": "docs",
+      "priority": 2,
+      "status": "done",
+      "acceptance": [
+        "docs/presets.md explica calibración y uso",
+        "AGENTS.md enlaza el arnés y los presets",
+        "Tabla de 6 sensores para powerlifting/calistenia documentada"
+      ]
+    },
+    {
+      "id": "H-004",
+      "title": "Herramientas de MAC y auditoría de módulos ESP-01S",
+      "area": "firmware",
+      "priority": 2,
+      "status": "done",
+      "acceptance": [
+        "macs_esp01.ps1 tiene modos Flasher, Receptor y Auditoria",
+        "Auditoría compara la captura del receptor contra cada módulo leído en el flasher",
+        "macs_esp01.bat expone las opciones"
+      ]
+    },
+    {
+      "id": "H-005",
+      "title": "Unity: offset de cuaternión automático por sensor",
+      "area": "unity",
+      "priority": 3,
+      "status": "blocked",
+      "blocked_by": "El proyecto Unity original no está en el workspace; solo está el build instalado.",
+      "acceptance": [
+        "En T-pose se guarda q_sensor_ref y q_hueso_ref por slot",
+        "En runtime se aplica q_offset sin depender de mapX/mapY/mapZ",
+        "Prueba con sensor rotado 30 grados en un banco de pruebas"
+      ]
+    },
+    {
+      "id": "H-006",
+      "title": "Unity: selector de perfil de ejercicio",
+      "area": "unity",
+      "priority": 3,
+      "status": "blocked",
+      "blocked_by": "Requiere el proyecto Unity y el offset de H-005.",
+      "acceptance": [
+        "El perfil incluye slots activos, MACs, mapas y CSV de referencia",
+        "Al cambiar de ejercicio se aplican los 6 slots sin editar dropdowns a mano",
+        "Se guarda la última selección en PlayerPrefs"
+      ]
+    },
+    {
+      "id": "H-007",
+      "title": "Pruebas de integración hardware con 6 nodos",
+      "area": "integration",
+      "priority": 2,
+      "status": "pending",
+      "acceptance": [
+        "6/6 MACs detectadas con macs_esp01.ps1 -Modo Receptor",
+        "Cada nodo se mapea a un slot y se mueve en el avatar",
+        "Sin paquetes descartados por tamaño ni por cola llena"
+      ]
+    },
+    {
+      "id": "H-008",
+      "title": "Actualizar manuales y README del proyecto",
+      "area": "docs",
+      "priority": 3,
+      "status": "pending",
+      "acceptance": [
+        "README.md explica arranque, arnés, presets y hardware",
+        "Manual de usuario y manual de sistema se alinean a 1 Mbps y al formato actual",
+        "Se eliminan referencias a JSON/quaterniones de 16 bytes del firmware actual"
+      ]
+    }
+  ]
+}

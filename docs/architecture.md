@@ -1,0 +1,65 @@
+# Arquitectura — Tesis MoCap
+
+## Capas
+
+```
+[ESP-01S + ICM-20948]  --ESP-NOW-->  [ESP32 DevKit V1]  --USB 1 Mbps-->  [Tesis MoCap]
+        firmware b                    firmware a                         Unity 5.1.2
+                                                                              |
+                                                                        PlayerPrefs
+                                                                              |
+                                                                     [presets de ejes]
+```
+
+### 1. Nodos ESP-01S
+
+- Leen el ICM-20948 por I2C (SDA GPIO0, SCL GPIO2).
+- Empaquetan 22 bytes: `seq`, 9 valores `int16`, temperatura.
+- Transmiten a 60 Hz por ESP-NOW al receptor.
+- Calibran el sesgo del giroscopio al arrancar.
+
+### 2. Receptor ESP32
+
+- Recibe paquetes de todos los nodos y los encola.
+- Convierte a texto: `{MAC,timestamp,ax,ay,az,gx,gy,gz,mx,my,mz,t}`.
+- Serial USB a 1.000.000 baudios.
+- No filtra por MAC; la app identifica cada nodo.
+
+### 3. Aplicación Unity
+
+- Lee el serial, valida MAC y parsea CSV.
+- Aplica Madgwick local 6-DoF.
+- Mueve el avatar Humanoid.
+- Guarda MACs y mapas de ejes en PlayerPrefs.
+- No tiene selector de ejercicio ni offset automático de ejes en 5.1.2.
+
+### 4. Presets de ejes
+
+- `presets/presets_ejes.json` define 13 slots y ejercicios de 6 slots.
+- `capturar_preset_ejes.ps1` lee los mapas actuales de PlayerPrefs y los guarda.
+- `aplicar_preset_ejes.ps1` escribe los mapas del ejercicio en PlayerPrefs.
+- Es la vía sin recompilar para "predeterminar" ejes por parte del cuerpo.
+
+### 5. Arnés
+
+- `init.ps1` valida el entorno.
+- `feature_list.json` controla el alcance.
+- `progress/` conserva el estado.
+- `.agents/` define roles.
+- `tests/` demuestra que los scripts funcionan.
+
+## Decisiones
+
+- **El receptor usa 1 Mbps**, no 921600. El manual de sistema está desactualizado.
+- **El paquete actual es de 22 bytes.** El código viejo de 20 bytes no es compatible.
+- **La app es un build de Unity.** Editar `.cs` en `Tesis_Data` no cambia el runtime.
+- **Los presets se atan al slot corporal**, no al sensor físico, porque los sensores son intercambiables.
+- **La automatización real de ejes** requiere un offset de cuaternión y el proyecto Unity (ver `docs/unity-roadmap.md`).
+
+## Riesgos conocidos
+
+- Conflicto de puerto COM entre Arduino y Tesis.
+- MAC mal digitada o no registrada en la app.
+- Sensores montados con orientaciones distintas.
+- App compilada sin proyecto fuente disponible.
+- Nodos ESP-01S con flash de 1 MB y alimentación de 3.3 V.

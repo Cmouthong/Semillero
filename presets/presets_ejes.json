@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "project": "Tesis MoCap",
+  "updated": "2026-12-02 18:55",
+  "notes": "Presets de ejes por slot corporal. calibrated=false indica que el mapa aun es el valor por defecto y debe validarse una vez en la app. Los ejercicios solo eligen 6 slots; el mapa se hereda del slot.",
+  "body_parts": {
+    "Cadera": {
+      "group": "tronco",
+      "mount": "Sacro / pelvis, plano. X derecha, Y arriba, Z adelante.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Pecho": {
+      "group": "tronco",
+      "mount": "Esternon, plano. X derecha, Y arriba, Z adelante.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Cabeza": {
+      "group": "cabeza",
+      "mount": "Frente o lateral de la cabeza, fijo. Evitar correas flojas.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Brazo Izquierdo": {
+      "group": "brazo",
+      "mount": "Cara lateral del brazo, X a lo largo del hueso (distal), Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Antebrazo Izquierdo": {
+      "group": "antebrazo",
+      "mount": "Cara lateral del antebrazo, X distal, Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Mano Izquierda": {
+      "group": "mano",
+      "mount": "Dorso de la mano, X hacia los dedos, Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Brazo Derecho": {
+      "group": "brazo",
+      "mount": "Cara lateral del brazo, X a lo largo del hueso (distal), Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Antebrazo Derecho": {
+      "group": "antebrazo",
+      "mount": "Cara lateral del antebrazo, X distal, Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Mano Derecha": {
+      "group": "mano",
+      "mount": "Dorso de la mano, X hacia los dedos, Y adelante, Z lateral.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Muslo Izquierdo": {
+      "group": "muslo",
+      "mount": "Cara lateral del muslo, X distal, Y adelante, Z lateral. Lejos de la rodilla.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Pierna Izquierda": {
+      "group": "pierna",
+      "mount": "Cara lateral de la pierna, X distal, Y adelante, Z lateral. Lejos del tobillo.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Muslo Derecho": {
+      "group": "muslo",
+      "mount": "Cara lateral del muslo, X distal, Y adelante, Z lateral. Lejos de la rodilla.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    },
+    "Pierna Derecha": {
+      "group": "pierna",
+      "mount": "Cara lateral de la pierna, X distal, Y adelante, Z lateral. Lejos del tobillo.",
+      "mapX": "x",
+      "mapY": "y",
+      "mapZ": "z",
+      "calibrated": false
+    }
+  },
+  "exercises": {
+    "Press banca plano": {
+      "description": "Banco plano. Tronco estable, brazos y antebrazos siguen la barra.",
+      "slots": [
+        "Pecho",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo",
+        "Cadera"
+      ]
+    },
+    "Press banca inclinado": {
+      "description": "Banco inclinado 30-45 grados. Mismos slots; el pecho puede subir a clavicula.",
+      "slots": [
+        "Pecho",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo",
+        "Cadera"
+      ]
+    },
+    "Press militar": {
+      "description": "Press de hombros de pie o sentado. Tronco y brazos.",
+      "slots": [
+        "Pecho",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo",
+        "Cadera"
+      ]
+    },
+    "Sentadilla": {
+      "description": "Sentadilla con barra. Cadera, tronco y piernas.",
+      "slots": [
+        "Cadera",
+        "Pecho",
+        "Muslo Derecho",
+        "Muslo Izquierdo",
+        "Pierna Derecha",
+        "Pierna Izquierda"
+      ]
+    },
+    "Peso muerto": {
+      "description": "Peso muerto convencional o sumo. Cadera, tronco y piernas.",
+      "slots": [
+        "Cadera",
+        "Pecho",
+        "Muslo Derecho",
+        "Muslo Izquierdo",
+        "Pierna Derecha",
+        "Pierna Izquierda"
+      ]
+    },
+    "Curl de biceps": {
+      "description": "Curl de biceps. Tronco estable, brazos y antebrazos.",
+      "slots": [
+        "Pecho",
+        "Cadera",
+        "Brazo Derecho",
+        "Antebrazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Izquierdo"
+      ]
+    },
+    "Extension de triceps": {
+      "description": "Extension de triceps. Tronco estable, brazos y antebrazos.",
+      "slots": [
+        "Pecho",
+        "Cadera",
+        "Brazo Derecho",
+        "Antebrazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Izquierdo"
+      ]
+    },
+    "Push-up": {
+      "description": "Flexion de brazos en el suelo. Tronco, brazos y antebrazos.",
+      "slots": [
+        "Pecho",
+        "Cadera",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo"
+      ]
+    },
+    "Dip": {
+      "description": "Fondos en paralelas. Tronco, brazos y antebrazos.",
+      "slots": [
+        "Pecho",
+        "Cadera",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo"
+      ]
+    },
+    "Pull-up": {
+      "description": "Dominadas. Tronco, brazos y antebrazos.",
+      "slots": [
+        "Pecho",
+        "Cadera",
+        "Brazo Derecho",
+        "Brazo Izquierdo",
+        "Antebrazo Derecho",
+        "Antebrazo Izquierdo"
+      ]
+    },
+    "Sentadilla calistenica": {
+      "description": "Sentadilla sin barra. Cadera, tronco y piernas.",
+      "slots": [
+        "Cadera",
+        "Pecho",
+        "Muslo Derecho",
+        "Muslo Izquierdo",
+        "Pierna Derecha",
+        "Pierna Izquierda"
+      ]
+    }
+  }
+}

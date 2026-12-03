@@ -1,0 +1,353 @@
+﻿using UnityEngine;
+using System.IO;
+using System.Collections;
+using System.Collections.Generic;
+
+/// <summary>
+/// Componente de captura y grabación de video MP4 del modelo 3D.
+/// Se ejecuta de forma síncrona con el botón "Iniciar Grabación" para generar un archivo de video
+/// apareado con el archivo CSV de datos biomecánicos en la carpeta Registros_MoCap.
+/// </summary>
+public class GrabadorVideoMoCap : MonoBehaviour
+{
+    public static GrabadorVideoMoCap Instancia { get; private set; }
+
+    [Header("Configuración de Cámara y Video")]
+    [Tooltip("Cámara que enfoca al modelo 3D para la captura de video")]
+    public Camera camaraGrabacion;
+
+    [Tooltip("Tasa de cuadros por segundo para la grabación de video")]
+    public int fpsGrabacion = 30;
+
+    [Tooltip("Ancho de la resolución del video (ej. 1280)")]
+    public int anchoVideo = 1280;
+
+    [Tooltip("Alto de la resolución del video (ej. 720)")]
+    public int altoVideo = 720;
+
+    [Header("Estado")]
+    public bool estaGrabandoVideo = false;
+
+    private RenderTexture renderTextureCaptura;
+    private Texture2D texturaFrameTemp;
+    private Rect rectFrame;
+
+    private string carpetaDestino;
+    private string carpetaVideos;
+    private string carpetaFramesTemp;
+    private string timestampActual;
+    private int contadorFrames = 0;
+    private float proximoFrameTime = 0f;
+    private Coroutine corutinaCaptura;
+
+    void Awake()
+    {
+        if (Instancia == null)
+        {
+            Instancia = this;
+        }
+        else if (Instancia != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        GarantizarCarpetaDestino();
+    }
+
+    void Start()
+    {
+        GarantizarCarpetaDestino();
+
+        if (camaraGrabacion == null)
+        {
+            camaraGrabacion = Camera.main;
+        }
+    }
+
+    private void GarantizarCarpetaDestino()
+    {
+        if (string.IsNullOrEmpty(carpetaDestino))
+        {
+            carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
+            if (!Directory.Exists(carpetaDestino))
+            {
+                Directory.CreateDirectory(carpetaDestino);
+            }
+        }
+
+        if (string.IsNullOrEmpty(carpetaVideos))
+        {
+            carpetaVideos = Path.GetFullPath(Path.Combine(Application.dataPath, "../Videos"));
+            if (!Directory.Exists(carpetaVideos))
+            {
+                Directory.CreateDirectory(carpetaVideos);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Inicia la captura de video síncrona del avatar 3D.
+    /// </summary>
+    public void IniciarGrabacionVideo(string timestamp = null)
+    {
+        if (estaGrabandoVideo) return;
+
+        GarantizarCarpetaDestino();
+
+        if (camaraGrabacion == null)
+        {
+            camaraGrabacion = Camera.main;
+            if (camaraGrabacion == null)
+            {
+                Debug.LogError("<color=red>[VIDEO]</color> No se encontró ninguna cámara activa para grabar video.");
+                return;
+            }
+        }
+
+        timestampActual = string.IsNullOrEmpty(timestamp) ? System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") : timestamp;
+        
+        carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}");
+        if (!Directory.Exists(carpetaFramesTemp))
+        {
+            Directory.CreateDirectory(carpetaFramesTemp);
+        }
+
+        renderTextureCaptura = new RenderTexture(anchoVideo, altoVideo, 24, RenderTextureFormat.ARGB32);
+        texturaFrameTemp = new Texture2D(anchoVideo, altoVideo, TextureFormat.RGB24, false);
+        rectFrame = new Rect(0, 0, anchoVideo, altoVideo);
+
+        estaGrabandoVideo = true;
+        contadorFrames = 0;
+        proximoFrameTime = Time.time;
+
+        corutinaCaptura = StartCoroutine(RutinaCapturaFrames());
+        Debug.Log($"<color=red>● [VIDEO]</color> Grabación de video del modelo 3D INICIADA. Destino: {carpetaFramesTemp}");
+    }
+
+    /// <summary>
+    /// Detiene la captura de video y compila la secuencia final a MP4.
+    /// </summary>
+    public void DetenerGrabacionVideo()
+    {
+        if (!estaGrabandoVideo) return;
+
+        estaGrabandoVideo = false;
+
+        if (corutinaCaptura != null)
+        {
+            StopCoroutine(corutinaCaptura);
+            corutinaCaptura = null;
+        }
+
+        // Liberar recursos de render
+        if (renderTextureCaptura != null)
+        {
+            renderTextureCaptura.Release();
+            Destroy(renderTextureCaptura);
+        }
+        if (texturaFrameTemp != null)
+        {
+            Destroy(texturaFrameTemp);
+        }
+
+        Debug.Log($"<color=green>[OK] [VIDEO]</color> ¡Captura de cuadros COMPLETADA! Total de cuadros capturados: <b>{contadorFrames}</b>.");
+
+        // Ejecutar compilador automático de frames a MP4
+        CompilarFramesAMp4();
+    }
+
+    private void CompilarFramesAMp4()
+    {
+        try
+        {
+            string rutaExe = Path.Combine(carpetaDestino, "compilar_video.exe");
+            string rutaScriptPy = Path.Combine(carpetaDestino, "compilar_video.py");
+            string rutaMp4Salida = Path.Combine(carpetaVideos, $"MoCap_Video_{timestampActual}.mp4");
+
+            // 1. Intentar ejecutar el compilador standalone .exe (Cero dependencias)
+            if (File.Exists(rutaExe))
+            {
+                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo();
+                psi.FileName = rutaExe;
+                psi.Arguments = $"\"{carpetaFramesTemp}\" \"{rutaMp4Salida}\"";
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = true;
+                psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+
+                var proc = System.Diagnostics.Process.Start(psi);
+                if (proc != null)
+                {
+                    Debug.Log($"<color=cyan>[VIDEO ENCODER]</color> Iniciando compilador EXE independiente en segundo plano: <b>compilar_video.exe</b>");
+                    StartCoroutine(EsperarProcesoYRestaurarBoton(proc));
+                    return; // Terminar con éxito
+                }
+            }
+
+            // 2. Fallback: Intentar con Python si no hay ejecutable compilado
+            if (File.Exists(rutaScriptPy))
+            {
+                string[] pythonExecs = new string[] { "python", "py", "python3" };
+                bool iniciado = false;
+
+                foreach (var pyCmd in pythonExecs)
+                {
+                    try
+                    {
+                        System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo();
+                        psi.FileName = pyCmd;
+                        psi.Arguments = $"\"{rutaScriptPy}\" \"{carpetaFramesTemp}\" \"{rutaMp4Salida}\"";
+                        psi.CreateNoWindow = true;
+                        psi.UseShellExecute = true;
+                        psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+
+                        var proc = System.Diagnostics.Process.Start(psi);
+                        if (proc != null)
+                        {
+                            iniciado = true;
+                            Debug.Log($"<color=cyan>[VIDEO ENCODER]</color> Fallback: Ejecutando script con '{pyCmd}' para: <b>MoCap_Video_{timestampActual}.mp4</b>");
+                            StartCoroutine(EsperarProcesoYRestaurarBoton(proc));
+                            break;
+                        }
+                    }
+                    catch { continue; }
+                }
+
+                if (!iniciado)
+                {
+                    Debug.LogWarning($"<color=orange>[VIDEO ENCODER]</color> Se guardaron {contadorFrames} cuadros en {carpetaFramesTemp}. No se encontró compilar_video.exe ni Python.");
+                    RestaurarBotonInmediatamente();
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"<color=yellow>[VIDEO ENCODER]</color> No se encontró 'compilar_video.exe' ni 'compilar_video.py' en {carpetaDestino}.");
+                RestaurarBotonInmediatamente();
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"<color=orange>[VIDEO ENCODER]</color> Cuadros guardados en {carpetaFramesTemp}. Excepción al ensamblar MP4: {e.Message}");
+            RestaurarBotonInmediatamente();
+        }
+    }
+
+    private IEnumerator EsperarProcesoYRestaurarBoton(System.Diagnostics.Process proc)
+    {
+        // 1. Cambiar el texto del botón en GrabadorDatosCSV a "Creando video..."
+        GrabadorDatosCSV grabadorCSV = FindFirstObjectByType<GrabadorDatosCSV>();
+        if (grabadorCSV != null && grabadorCSV.textoBotonGrabacion != null)
+        {
+            grabadorCSV.textoBotonGrabacion.text = "Creando video...";
+        }
+
+        // 2. Desactivar todos los botones interactivos de la escena
+        UnityEngine.UI.Button[] botones = FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None);
+        List<UnityEngine.UI.Button> botonesDesactivados = new List<UnityEngine.UI.Button>();
+        foreach (var b in botones)
+        {
+            if (b != null && b.interactable)
+            {
+                b.interactable = false;
+                botonesDesactivados.Add(b);
+            }
+        }
+
+        // 3. Desactivar todos los sliders interactivos de la escena (ej: Sensibilidad)
+        UnityEngine.UI.Slider[] sliders = FindObjectsByType<UnityEngine.UI.Slider>(FindObjectsSortMode.None);
+        List<UnityEngine.UI.Slider> slidersDesactivados = new List<UnityEngine.UI.Slider>();
+        foreach (var s in sliders)
+        {
+            if (s != null && s.interactable)
+            {
+                s.interactable = false;
+                slidersDesactivados.Add(s);
+            }
+        }
+
+        // 4. Esperar a que el proceso termine en segundo plano de forma no bloqueante
+        while (!proc.HasExited)
+        {
+            yield return new WaitForSeconds(0.2f);
+        }
+
+        Debug.Log("<color=green>[VIDEO ENCODER]</color> El proceso de compilación de video ha finalizado.");
+
+        // 5. Restaurar el texto del botón de grabación
+        if (grabadorCSV != null && grabadorCSV.textoBotonGrabacion != null)
+        {
+            grabadorCSV.textoBotonGrabacion.text = "Iniciar Grabación";
+        }
+
+        // 6. Reactivar todos los botones previamente desactivados
+        foreach (var b in botonesDesactivados)
+        {
+            if (b != null) b.interactable = true;
+        }
+
+        // 7. Reactivar todos los sliders previamente desactivados
+        foreach (var s in slidersDesactivados)
+        {
+            if (s != null) s.interactable = true;
+        }
+    }
+
+    private void RestaurarBotonInmediatamente()
+    {
+        GrabadorDatosCSV grabadorCSV = FindFirstObjectByType<GrabadorDatosCSV>();
+        if (grabadorCSV != null && grabadorCSV.textoBotonGrabacion != null)
+        {
+            grabadorCSV.textoBotonGrabacion.text = "Iniciar Grabación";
+            var boton = grabadorCSV.textoBotonGrabacion.GetComponentInParent<UnityEngine.UI.Button>();
+            if (boton != null) boton.interactable = true;
+        }
+    }
+
+    private IEnumerator RutinaCapturaFrames()
+    {
+        float intervaloFrame = 1.0f / fpsGrabacion;
+
+        while (estaGrabandoVideo)
+        {
+            yield return new WaitForEndOfFrame();
+
+            if (Time.time >= proximoFrameTime)
+            {
+                proximoFrameTime = Time.time + intervaloFrame;
+                CapturarCuadroActual();
+            }
+        }
+    }
+
+    private void CapturarCuadroActual()
+    {
+        if (camaraGrabacion == null || renderTextureCaptura == null) return;
+
+        RenderTexture prevTarget = camaraGrabacion.targetTexture;
+        RenderTexture prevActive = RenderTexture.active;
+
+        camaraGrabacion.targetTexture = renderTextureCaptura;
+        camaraGrabacion.Render();
+
+        RenderTexture.active = renderTextureCaptura;
+        texturaFrameTemp.ReadPixels(rectFrame, 0, 0);
+        texturaFrameTemp.Apply();
+
+        camaraGrabacion.targetTexture = prevTarget;
+        RenderTexture.active = prevActive;
+
+        byte[] bytesJPG = texturaFrameTemp.EncodeToJPG(85);
+        string filenameFrame = Path.Combine(carpetaFramesTemp, $"frame_{contadorFrames:D5}.jpg");
+        File.WriteAllBytes(filenameFrame, bytesJPG);
+
+        contadorFrames++;
+    }
+
+    void OnDestroy()
+    {
+        if (estaGrabandoVideo)
+        {
+            DetenerGrabacionVideo();
+        }
+    }
+}

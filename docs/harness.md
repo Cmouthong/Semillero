@@ -1,0 +1,79 @@
+# Arnés de trabajo — Tesis MoCap
+
+Este workspace usa un arnés inspirado en `ejemplo-harness-subagentes-main`, adaptado a Windows/PowerShell y a un proyecto de hardware + Unity.
+
+## Principios
+
+1. **El repositorio es el sistema.** El estado vive en archivos (`feature_list.json`, `progress/`, `docs/`), no solo en el chat.
+2. **Divulgación progresiva.** `AGENTS.md` es el mapa; los detalles viven en `docs/` y se leen bajo demanda.
+3. **Una feature a la vez.** `feature_list.json` no puede tener más de una `in_progress`.
+4. **Verificación ejecutable.** `init.ps1` corre validaciones y tests reales, no se fía de lo que diga el agente.
+5. **Anti teléfono descompuesto.** Los subagentes escriben su resultado en `progress/` y devuelven una referencia, no el contenido completo.
+6. **Líder, implementador y revisor.** El líder orquesta; el implementador escribe; el revisor valida. Nadie se autoaprueba.
+
+## Arranque de una sesión
+
+```powershell
+cd C:\Semillero
+.\init.ps1
+```
+
+Si `init.ps1` falla, no se avanza. Después:
+
+1. Leer `progress/current.md`.
+2. Leer `feature_list.json`.
+3. Elegir una feature `pending` de menor `id`.
+4. Cambiar su estado a `in_progress`.
+5. Anotar el plan en `progress/current.md`.
+
+## Mapa de archivos
+
+| Ruta | Uso |
+|---|---|
+| `AGENTS.md` | Contexto del proyecto y mapa del arnés |
+| `README.md` | Entrada para humanos |
+| `init.ps1` | Verificación obligatoria |
+| `feature_list.json` | Backlog y estado |
+| `CHECKPOINTS.md` | Criterios de "estado final correcto" |
+| `progress/current.md` | Sesión viva |
+| `progress/history.md` | Bitácora append-only |
+| `progress/impl_<id>.md` | Reporte del implementador |
+| `progress/review_<id>.md` | Reporte del revisor |
+| `docs/architecture.md` | Arquitectura del sistema |
+| `docs/conventions.md` | Convenciones de código y datos |
+| `docs/verification.md` | Cómo verificar |
+| `docs/presets.md` | Gestor de ejes |
+| `docs/unity-roadmap.md` | Trabajo futuro en Unity |
+| `.agents/` | Roles de subagentes |
+| `scripts/` | Automatización |
+| `presets/` | Base de presets de ejes |
+| `tests/` | Pruebas ejecutables |
+
+## Ciclo de una feature
+
+1. **Líder** elige la feature y escribe el plan en `progress/current.md`.
+2. **Implementador** cambia a `in_progress`, implementa, corre `init.ps1`, escribe `progress/impl_<id>.md` y devuelve `done -> progress/impl_<id>.md`.
+3. **Revisor** lee el reporte, revisa el diff y `CHECKPOINTS.md`, escribe `progress/review_<id>.md` y recomienda `done` o `blocked`.
+4. **Líder** actualiza `feature_list.json`, mueve el resumen a `progress/history.md` y limpia `progress/current.md`.
+
+## Regla anti teléfono descompuesto
+
+Los subagentes no devuelven código ni informes largos por chat. Escriben en:
+
+- `progress/impl_<id>.md`
+- `progress/review_<id>.md`
+- `progress/explore_<tema>.md`
+
+y devuelven solo la ruta. El líder lee el archivo.
+
+## Cómo hacer crecer el arnés
+
+- Nueva funcionalidad: agrega una feature a `feature_list.json` con criterios de aceptación.
+- Nueva decisión técnica: documéntala en `docs/` y enlázala desde `AGENTS.md`.
+- Nueva automatización: `scripts/<nombre>.ps1` + test en `tests/`.
+- Nuevo rol: `.agents/<rol>.md`.
+- Nueva verificación: `CHECKPOINTS.md` + `init.ps1`.
+
+## Relación con DSH
+
+En DeepSeek Harness el líder puede usar `subagent` o `subagent_fork` para lanzar implementador/revisor. Los prompts de rol están en `.agents/`. En Claude Code se pueden copiar a `.claude/agents/`; el contenido es el mismo.
