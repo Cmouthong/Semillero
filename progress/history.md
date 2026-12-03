@@ -61,3 +61,5 @@
 - El flujo Captura → Comparación pasó con cinco nodos: dos CSV de 300 y 301 muestras, un reporte y cuatro barras. `init.ps1 -RequireUnity` y las dos suites pasaron.
 - Los cambios de Unity quedaron en el commit local `3da8d6e`. Se detuvo el build de Windows desde el clon limpio a petición del usuario, sin generar un ejecutable nuevo. Solo se reanudará por indicación expresa.
 - El usuario confirmó que el sensor #4 (cadera) funciona correctamente; la prueba de movimiento de la cadera queda aplazada hasta que pueda cargarlo, sin bloquear el resto del trabajo.
+- **Cierre de sesión:** el usuario pidió dejar H-007 en pausa y terminar la sesión. No se modificó el firmware del receptor; el contador de paquetes rechazados por tamaño sigue pendiente. H-007 permanece como única feature `in_progress` y es el punto de retoma. El build abortado en `C:\Semillero-local\tesis-release-3da8d6e` terminó con Unity exit=1 y sin `Tesis.exe`; no es una entrega.
+- Se fijó en `docs/harness.md` y `.agents/leader.md` la regla de una feature por sesión, trabajada hasta cerrarla o declararla `blocked`, sin mezclar trabajo de otras features.
