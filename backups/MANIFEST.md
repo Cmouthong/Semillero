@@ -30,9 +30,23 @@ esta copia es la unica forma de volver al comportamiento original.
 
 ### Como restaurar
 
+La app existe **dos veces** en este PC y el respaldo solo sobrescribe una copia cada vez:
+
+| Instalacion | Ruta del DLL |
+|---|---|
+| Instalacion real | `C:\Program Files (x86)\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
+| Copia del workspace | `C:\Semillero\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
+
 ```powershell
+# Copia del workspace
 Copy-Item .\backups\Assembly-CSharp_v5.1.2_original.dll `
   .\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll -Force
+
+# Instalacion real (requiere permisos de administrador)
+Copy-Item .\backups\Assembly-CSharp_v5.1.2_original.dll `
+  'C:\Program Files (x86)\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll' -Force
 ```
 
-Cierra `Tesis.exe` antes de restaurar.
+Cierra `Tesis.exe` antes de restaurar. Para saber cual se ejecuto, mira la primera
+linea de `%LOCALAPPDATA%Low\DefaultCompany\Tesis\Player.log` (`Mono path[0] = ...`),
+porque el log es compartido por ambas copias.

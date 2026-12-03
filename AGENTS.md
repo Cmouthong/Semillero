@@ -5,6 +5,8 @@
 > - **Última actualización:** 2026-12-02 (America/Bogota)
 > - **Estado:** firmware del receptor y de los nodos funcionando; la app `Tesis MoCap` ya recibe datos. Quedan pendientes la calibración de ejes por slot, la auditoría del sexto módulo y la integración con 6 nodos.
 > - **Objetivo inmediato:** mantener el sistema funcionando, calibrar ejes por slot y dejar lista la integración con 6 nodos. La app ya recibe datos; el siguiente trabajo es presets/montaje y auditoría de módulos.
+> - **Control de versiones:** repositorio git en rama `main` desde 2026-12-02; el build de la app está respaldado en `backups\` (ver `backups\MANIFEST.md`). No hay remoto configurado: el respaldo vive en este mismo disco.
+> - **Rutas verificadas:** las rutas de archivos y carpetas citadas en este documento se comprobaron contra el disco el 2026-12-02. `init.ps1` **no** valida estas rutas, solo el arnés: si mueves un archivo, actualiza este documento a mano (todavía no hay un test que detecte la deriva).
 
 ---
 
@@ -105,10 +107,10 @@ El orden que devuelve `SerialPort.GetPortNames()` en este PC puede ser `COM4, CO
 
 ### 3.1 Receptor — `sketch_oct23a.ino`
 
-- Archivo: `C:\Semillero\sketch_oct23a.ino`
+- Archivo: `C:\Semillero\sketch_oct23a\sketch_oct23a.ino` (la carpeta y el `.ino` deben llamarse igual, requisito de Arduino).
 - Placa objetivo: **ESP32 DevKit V1** (el comentario dice “ESP32-S3”, pero el código es genérico y compila para `esp32:esp32:esp32`).
 - Core probado: **esp32 3.3.12**.
-- Compila sin errores: **880.316 bytes (67% flash)**, **46.072 bytes RAM (14%)**.
+- Compila sin errores (verificado 2026-12-02 con `arduino-cli` 1.6.0): **880.332 bytes (67% flash)**, **46.072 bytes RAM (14%)**.
 - Usa `esp_now_recv_info_t`, por lo que requiere **core ESP32 3.x**. En core 2.x no compila sin adaptar el callback.
 - Configuración:
   - `WIFI_CHANNEL = 1`
@@ -138,22 +140,22 @@ El orden que devuelve `SerialPort.GetPortNames()` en este PC puede ser `COM4, CO
   - `timestamp`: milisegundos desde el primer paquete recibido
 - **No** incluye la MAC del receptor en la trama: la primera MAC es la del **nodo emisor**.
 
-Compilación/carga verificada:
+Compilación/carga verificada (2026-12-02; `arduino-cli` compila directamente el `.ino`, sin copiarlo a `build\`):
 
 ```powershell
-$cli = "C:\Users\Mario\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
-$dir = "C:\Semillero\build\sketch_oct23a"
-New-Item -ItemType Directory -Force $dir | Out-Null
-Copy-Item "C:\Semillero\sketch_oct23a.ino" "$dir\sketch_oct23a.ino" -Force
-& $cli compile --fqbn esp32:esp32:esp32 $dir
-& $cli upload -p COM3 --fqbn esp32:esp32:esp32 $dir
+$cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
+$sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
+& $cli compile --fqbn esp32:esp32:esp32 $sketch
+& $cli upload -p COM3 --fqbn esp32:esp32:esp32 $sketch
 ```
+
+> La ruta de `arduino-cli` depende del usuario de Windows. `init.ps1` la resuelve igual con `$env:LOCALAPPDATA`; no la hardcodees a `C:\Users\<alguien>`.
 
 > En Arduino IDE: placa **ESP32 Dev Module**, puerto **COM3**, velocidad de subida 921600 (o 115200 si falla). Monitor Serie a **1.000.000**.
 
 ### 3.2 Emisor — `sketch_oct23b.ino`
 
-- Archivo: `C:\Semillero\sketch_oct23b.ino`
+- Archivo: `C:\Semillero\sketch_oct23b\sketch_oct23b.ino` (carpeta y `.ino` con el mismo nombre).
 - Placa objetivo: **ESP-01S / ESP8266**.
 - **No compila para ESP32**: incluye `ESP8266WiFi.h`, `espnow.h` y `user_interface.h`.
 - Configuración:
@@ -172,13 +174,17 @@ Copy-Item "C:\Semillero\sketch_oct23a.ino" "$dir\sketch_oct23a.ino" -Force
     };
     ```
 - Serial de depuración del nodo: **115200**.
-- **MAC de destino obligatoria** en `sketch_oct23b.ino`, línea 45:
+- **MAC de destino obligatoria** en `sketch_oct23b\sketch_oct23b.ino`, línea 45 (verificado):
   ```cpp
   uint8_t receiverAddress[] = {0x68, 0x09, 0x47, 0x9E, 0x79, 0x6C};
   ```
   Si no coincide exactamente con la MAC del receptor, los nodos transmiten a una dirección inexistente y el receptor no recibe nada.
 - Flasheo:
-  - Core **esp8266 by ESP8266 Community** (3.1.2 recomendado).
+  - Core **esp8266 by ESP8266 Community** (3.1.2 recomendado). **Verificado 2026-12-02: no está instalado en este equipo**; `arduino-cli core list` solo muestra `esp32:esp32 3.3.12`. Instalarlo antes de compilar:
+    ```powershell
+    & $cli core install esp8266:esp8266
+    ```
+    Con la URL de packages si el índice no está configurado: `https://arduino.esp8266.com/stable/package_esp8266com_index.json`.
   - Placa **Generic ESP8266 Module**.
   - `Flash Size: 1MB (FS:none)`, `Upload Speed: 115200`, `CPU: 80 MHz`, `Crystal: 26 MHz`.
   - El ESP-01S debe estar en modo **PROG** (GPIO0 a GND al resetear).
@@ -205,7 +211,7 @@ Copy-Item "C:\Semillero\sketch_oct23a.ino" "$dir\sketch_oct23a.ino" -Force
 | Fin de línea | `\n` |
 | Codificación | ASCII |
 
-La app `Tesis MoCap` y el visor HTML (`Test_dersarollo 2.html`) abren a **1.000.000**. El manual de usuario también dice 1 Mbps. El “Manual de Sistema” menciona 921600 en una sección marcada `[CONFIRMAR]`; está desactualizado.
+La app `Tesis MoCap` y el visor HTML (`MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html`) abren a **1.000.000**. El manual de usuario también dice 1 Mbps. El “Manual de Sistema” menciona 921600 en una sección marcada `[CONFIRMAR]`; está desactualizado.
 
 ---
 
@@ -213,34 +219,38 @@ La app `Tesis MoCap` y el visor HTML (`Test_dersarollo 2.html`) abren a **1.000.
 
 ### 5.1 Instalación
 
-- Instalador: `C:\Users\Mario\Downloads\Instalador_TesisMoCap_v5.1.2.exe`
-- Instalada en: `C:\Semillero\TesisMoCap\`
-- Ejecutable: `C:\Semillero\TesisMoCap\Tesis.exe`
+- Instalador: `C:\Users\<usuario>\Downloads\Instalador_TesisMoCap_v5.1.2.exe` (en este PC está en `%USERPROFILE%\Downloads`).
+- **Hay dos copias de la app en este PC**, y son el mismo build (mismo `Assembly-CSharp.dll`):
+  - `C:\Program Files (x86)\TesisMoCap\` — **instalación real** (fecha 2026-08-19), 353 MB.
+  - `C:\Semillero\TesisMoCap\` — copia de trabajo dentro del workspace (2026-12-02), 261 MB.
+  - El `Player.log` es **único** para ambas (`%LOCALAPPDATA%Low\DefaultCompany\Tesis\Player.log`). Para saber cuál se ejecutó, mira la primera línea: `Mono path[0] = '...\Tesis_Data\Managed'`.
+- Ejecutable: `C:\Semillero\TesisMoCap\Tesis.exe` (o el de `Program Files (x86)`).
 - Versión: **5.1.2**
 - Motor: **Unity 6000.5.8f1**
-- Carpetas:
+- Carpetas de la copia del workspace:
   - `Tesis_Data\` — datos y **archivos `.cs` de referencia**
   - `codigos python\` — scripts de comparación/video (`comparar_sesiones.py`, etc.)
   - `Registros_MoCap\` — grabaciones (vacía actualmente)
   - `Videos\`
-- **Importante:** los `.cs` dentro de `Tesis_Data` son código fuente de referencia, pero la app ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. **Editar un `.cs` no cambia la app** sin recompilar el proyecto Unity (que no está en el workspace).
+- **Importante:** los `.cs` dentro de `Tesis_Data` son código fuente de referencia, pero la app ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. **Editar un `.cs` no cambia la app** sin recompilar el proyecto Unity (que no está en el workspace). Ver 5.6 para la segunda copia de fuentes.
 
 ### 5.2 Logs y configuración
 
 - Log de Unity:
   ```
-  C:\Users\Mario\AppData\LocalLow\DefaultCompany\Tesis\Player.log
+  %LOCALAPPDATA%Low\DefaultCompany\Tesis\Player.log
   ```
 - Log anterior:
   ```
-  C:\Users\Mario\AppData\LocalLow\DefaultCompany\Tesis\Player-prev.log
+  %LOCALAPPDATA%Low\DefaultCompany\Tesis\Player-prev.log
   ```
 - PlayerPrefs (registro de Windows):
   ```
   HKCU\Software\DefaultCompany\Tesis
   ```
-- Clave del puerto: **`MoCap_COM`**. Actualmente no está guardada.
+- Clave del puerto: **`MoCap_COM`**. Valor guardado actual: **`COM3`** (verificado 2026-12-02).
 - Claves de MAC: **`MoCap_MAC_<NombreDelSensor>`**.
+- Claves de ejes: **`MoCap_MapX_<NombreDelSlot>`**, `MoCap_MapY_…`, `MoCap_MapZ_…`.
 
 Para ver el log en vivo:
 
@@ -310,6 +320,22 @@ Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionIn
 - La UI de MAC acepta texto sin colons y lo formatea (`FilaConfiguracionSensor.FormatearAMacEstandar`).
 - Las MAC se guardan en `PlayerPrefs` como `MoCap_MAC_<Nombre>`.
 
+### 5.6 Fuentes `.cs`: dos copias divergentes
+
+Hay **dos** copias del código C# y no son iguales (verificado 2026-12-02):
+
+| Copia | Contenido | Qué es |
+|---|---|---|
+| `TesisMoCap\Tesis_Data\` | 17 `.cs` + 17 `.meta` | Copia que viaja con el instalador **5.1.2**. |
+| `Scripts_Unity\` | 19 `.cs` + 19 `.meta` | Otra instantánea del proyecto; **+2 scripts**: `ControladorVistaCamara.cs` y `SuperposicionAngulosArticulares.cs`. |
+
+- De los **17 archivos compartidos, 12 difieren**: `Conexion.cs`, `ControladorHuesosMoCap.cs`, `MadgwickAHRS.cs`, `Mostrar_dato.cs`, `GrabadorDatosCSV.cs`, `GrabadorVideoMoCap.cs`, `ComparadorSesionesMoCap.cs`, `CalculadorTallaBicicleta.cs`, `GestorMenuPrincipal.cs`, `Controlador_paneles.cs`, `SensorConfig.cs`, `UnityMcpBridge.cs`. Los 5 idénticos son `ControladorModoVentana.cs`, `ControladorSensibilidadUI.cs`, `FilaConfiguracionSensor.cs`, `GestorConfiguracionInicial.cs` y `GestorUI_MoCap.cs`.
+- En lo que importa al diagnóstico (apertura del puerto, `DtrEnable/RtsEnable`, fallback, `MoCap_COM`), **ambas copias se comportan igual**: `ConnectToPort()` y `InicializarPuertoCOM()` no cambiaron.
+- La app ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. **Ninguna carpeta se ejecuta**; sirven para leer el comportamiento.
+- Comprobado en el DLL: existe la clase `ControladorVistaCamara` y **no** existe `SuperposicionAngulosArticulares`. O sea, el build es una mezcla y no coincide exactamente con ninguna de las dos carpetas.
+- **El build 5.1.2 ya trae auto-calibración T-pose**: `ControladorHuesosMoCap.cs` tiene `sensorRotCalibracion`, `sensorYawCalibracion` y `CalibrarTPose()` (tecla `C`). Ver 8.5.5 para lo que sí falta.
+- Regla: si hay que cambiar la app, la referencia válida es el proyecto Unity completo; estas carpetas solo documentan. Ver `docs/unity-roadmap.md`.
+
 ---
 
 ## 6. Estado actual y problema reportado
@@ -328,10 +354,13 @@ Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionIn
   D8:F1:5B:15:3D:F1
   ```
   Falta identificar el sexto módulo (ver auditoría en 8.4).
-- **Posible error de digitación detectado:** en la pantalla de la app, “Brazo Derecho” figura como
-  `CC:5D:E3:6E:56:C8`, pero la captura serial detectó `CC:50:E3:6E:56:C8` (cambia `5D` por `50`).
-  Verificar esa MAC; puede ser la causa de que una extremidad aparezca fuera de línea.
-- Las MAC `84:CC:A8:12:34:50` … `84:CC:A8:12:34:58` de la app parecen valores de ejemplo; reemplazarlas por las reales.
+- **Estado real de las MAC en la app** (leído del registro el 2026-12-02 19:50): 12 de los 13 slots tienen MAC; **`Cabeza` está vacía**. Solo **dos** no siguen el patrón secuencial de ejemplo:
+  - `Brazo Izquierdo` = `5C:CF:7F:12:85:17` (coincide con la captura de 18:09).
+  - `Muslo Izquierdo` = `60:01:94:00:78:98` (no aparece en esa captura; verificar con la auditoría).
+  - Las otras **diez son valores de ejemplo** `84:CC:A8:12:34:5x/6x`, y ningún nodo las transmite: Cadera `…:50`, Pecho `…:51`, Antebrazo Izquierdo `…:54`, Brazo Derecho `…:55`, Antebrazo Derecho `…:56`, Pierna Izquierda `…:58`, Pie Izquierdo `…:59`, Muslo Derecho `…:60`, Pierna Derecha `…:61`, Pie Derecho `…:62`.
+  - **Consecuencia:** aunque el serial entregue 5 MACs, el avatar solo puede mover los huesos de esos dos slots. Reemplazar las diez de ejemplo por las reales es requisito de H-007.
+- La nota anterior sobre “Brazo Derecho figura como `CC:5D:E3:6E:56:C8`” **ya no aplica**: el registro tiene `84:CC:A8:12:34:55`.
+- `macs_detectadas.csv` (2026-12-02 19:30) contiene **solo 1 MAC** (`A4:CF:12:E8:A8:EA`, 496 paquetes). El archivo se sobrescribe en cada captura, así que la lista de 5 MACs de arriba no está allí.
 - Al abrir el **Monitor Serie de Arduino** a **1.000.000**, aparecen las tramas de los sensores.
 - Eso demuestra que:
   - los nodos leen el ICM-20948,
@@ -646,9 +675,22 @@ La solución robusta es un **offset de cuaternión por sensor**:
 - En T-pose se guarda la orientación del sensor y la del hueso.
 - En runtime se aplica el offset y se elimina la necesidad de los dropdowns.
 - Funciona con cualquier rotación de montaje, no solo 90°.
-- Requiere modificar `ControladorHuesosMoCap`/`Conexion` y recompilar el proyecto Unity, que **no está en el workspace**.
 
-Si se consigue el proyecto Unity, esta es la opción recomendada. Mientras tanto, presets por slot + montaje repetible es lo viable.
+**Corrección (2026-12-02):** el build 5.1.2 **ya trae la mitad de esto**, y conviene no reinventarlo. `ControladorHuesosMoCap.cs` tiene:
+
+```csharp
+private Dictionary<HumanBodyBones, Quaternion> sensorRotCalibracion = ...;
+public void CalibrarTPose() { ... sensorRotCalibracion[bone] = rawSensorRot; ... }
+...
+Quaternion qRelLocal = Quaternion.Inverse(sensorRotCalibracion[bone]) * rawSensorRot;
+```
+
+Es decir: la referencia se captura sola en los primeros frames (o al pulsar `C`) y la rotación del hueso se calcula como `relative = inverse(q_ref) * q_sensor`, que es exactamente el offset relativo. Lo que **falta** no es el offset, es:
+
+- **persistirlo por slot** entre sesiones (hoy se recalcula al arrancar o con `C`, y se reajusta cuando el movimiento es menor a 30),
+- que **sustituya** a `mapX/mapY/mapZ`, que hoy se aplican antes de Madgwick y siguen siendo necesarios si el montaje está rotado.
+
+Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + montaje repetible es lo viable.
 
 ---
 
@@ -656,25 +698,34 @@ Si se consigue el proyecto Unity, esta es la opción recomendada. Mientras tanto
 
 | Ruta | Rol |
 |---|---|
-| `C:\Semillero\sketch_oct23a.ino` | Receptor ESP32 (usar este) |
-| `C:\Semillero\sketch_oct23b.ino` | Emisor ESP-01S (usar este en nodos) |
+| `C:\Semillero\sketch_oct23a\sketch_oct23a.ino` | Receptor ESP32 (usar este) |
+| `C:\Semillero\sketch_oct23b\sketch_oct23b.ino` | Emisor ESP-01S (usar este en nodos) |
 | `C:\Semillero\AGENTS.md` | Este documento |
 | `C:\Semillero\README.md` | Entrada para humanos |
+| `C:\Semillero\CLAUDE.md` | Instrucciones cortas para Claude Code (rol líder) |
 | `C:\Semillero\init.ps1` | Verificación del arnés |
 | `C:\Semillero\feature_list.json` | Backlog de features |
 | `C:\Semillero\CHECKPOINTS.md` | Criterios de done |
+| `C:\Semillero\.gitignore` / `.gitattributes` | Excluye el build de Unity; fuerza CRLF en `.bat` |
 | `C:\Semillero\progress\` | Estado de sesiones |
-| `C:\Semillero\docs\` | Arquitectura, convenciones, verificación, presets |
+| `C:\Semillero\docs\` | Arquitectura, convenciones, verificación, presets, harness, roadmap Unity |
 | `C:\Semillero\.agents\` | Roles líder/implementador/revisor |
 | `C:\Semillero\presets\presets_ejes.json` | Presets de ejes por slot/ejercicio |
-| `C:\Semillero\scripts\` | Automatización (presets, MACs) |
-| `C:\Semillero\tests\test_presets.ps1` | Pruebas del gestor de presets |
-| `C:\Semillero\TesisMoCap\` | App instalada 5.1.2 |
+| `C:\Semillero\scripts\` | Gestor de presets (4 `.ps1`) |
+| `C:\Semillero\macs_esp01.ps1` | MACs y auditoría de módulos ESP-01S (modos Flasher/Receptor/Auditoria) |
+| `C:\Semillero\macs_esp01.bat` | Menú para doble clic del script de MACs |
+| `C:\Semillero\presets_ejes.bat` | Menú para doble clic del gestor de presets |
+| `C:\Semillero\tests\test_presets.ps1` | Pruebas del gestor de presets (142 assertions) |
+| `C:\Semillero\tests\run_all.ps1` | Ejecuta todos los `test_*.ps1` |
+| `C:\Semillero\backups\` | Respaldo de `Assembly-CSharp.dll` + `MANIFEST.md` |
+| `C:\Semillero\Scripts_Unity\` | Segunda copia de fuentes C# de la app (19 `.cs`); no se ejecuta. Ver 5.6 |
+| `C:\Semillero\TesisMoCap\` | Copia de la app 5.1.2 (la instalación real está en `C:\Program Files (x86)\TesisMoCap\`) |
 | `C:\Semillero\TesisMoCap\Tesis_Data\Conexion.cs` | Lógica serial de referencia |
 | `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionInicial.cs` | Selección de puerto/MAC |
 | `C:\Semillero\TesisMoCap\Tesis_Data\Mostrar_dato.cs` | Estado “SENSOR FUERA DE LÍNEA” |
 | `C:\Semillero\TesisMoCap\Tesis_Data\SensorConfig.cs` | Slots de sensores |
 | `C:\Semillero\MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\` | Repositorio viejo de referencia (20 bytes) |
+| `C:\Semillero\MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html` | Visor HTML de referencia (1 Mbps, formato actual) |
 | `C:\Semillero\Manual de Usuario Semillero.docx` | Manual de usuario (1 Mbps, hardware) |
 | `C:\Semillero\Manual de Sistema_Semillero_GIMATICA.docx` | Manual de sistema (tiene secciones desactualizadas) |
 
@@ -687,7 +738,11 @@ Si se consigue el proyecto Unity, esta es la opción recomendada. Mientras tanto
 - `Manual de Usuario Semillero.docx` sí coincide con 1 Mbps.
 - `sketch_oct23a.ino` dice “ESP32-S3” en el comentario, pero funciona en **ESP32 DevKit V1 clásica**.
 - El código viejo `ICM20948/Emisor.cpp` y `Receptor.cpp` usa **20 bytes**; el actual usa **22**.
-- El visor HTML `Test_dersarollo 2.html` abre a **1.000.000** y parsea el formato actual; úsalo como referencia.
+- El visor HTML `MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html` abre a **1.000.000** y parsea el formato actual; úsalo como referencia. (Antes este documento lo citaba como si estuviera en la raíz del workspace: no lo estaba.)
+- **Dos copias de fuentes C# divergentes** (`Tesis_Data\` y `Scripts_Unity\`, 12 de 17 archivos distintos). Decir “el código de la app” sin aclarar cuál es ambiguo; ver 5.6.
+- Este documento decía que la app estaba “instalada en `C:\Semillero\TesisMoCap\`”. La **instalación real** está en `C:\Program Files (x86)\TesisMoCap\`; la del workspace es una copia. Corregido en 5.1.
+- `docs/unity-roadmap.md` trataba H-005 como si el offset hubiera que “agregarlo”. El build 5.1.2 ya lo trae parcialmente (ver 8.5.5).
+- `docs/verification.md` y `init.ps1` solo validan el arnés y los presets: **ninguno detecta rutas rotas en los `.md`**.
 
 ---
 
@@ -698,15 +753,18 @@ Si se consigue el proyecto Unity, esta es la opción recomendada. Mientras tanto
 - **No** uses 5 V en el ESP-01S.
 - **No** grabes `sketch_oct23b` en la ESP32 ni `sketch_oct23a` en un ESP-01S.
 - **No** mezcles firmware de 20 bytes con el receptor de 22 bytes.
-- **No** edites los `.cs` de `Tesis_Data` esperando cambios en runtime; hay que recompilar el proyecto Unity.
+- **No** edites los `.cs` de `Tesis_Data` **ni de `Scripts_Unity`** esperando cambios en runtime; hay que recompilar el proyecto Unity.
 - **No** cambies el baudios del receptor sin cambiar también la app y el visor.
+- **No** restaures `Assembly-CSharp.dll` solo en la copia del workspace: si lanzas la app de `Program Files (x86)`, esa es la que hay que restaurar.
 - Antes de parchear `Assembly-CSharp.dll`, haz una copia de respaldo.
 
 ---
 
 ## 12. Próximos pasos / TODO
 
-- [ ] Confirmar que `Tesis MoCap` abre **COM3** y no COM4/5/6 (revisar `Player.log`).
+- [x] Confirmar que `Tesis MoCap` abre **COM3** y no COM4/5/6: el `Player.log` del 2026-12-02 registra `Conectado exitosamente en COM3 a 1000000 baudios`, así que en esa sesión el conflicto de puerto **no** era la causa. El problema fue que no llegaban tramas (nodos apagados o sin MAC registrada).
+- [ ] Reemplazar las **diez MACs de ejemplo** (`84:CC:A8:12:34:5x/6x`) por las reales de cada ESP-01S (ver 6.1). Sin esto el avatar no puede mover esos huesos.
+- [ ] Instalar el core **esp8266** en este equipo para poder compilar y flashear los nodos (hoy solo hay `esp32`).
 - [ ] Cerrar Arduino IDE/Monitor Serie antes de iniciar la app.
 - [ ] Desconectar el flasher FTDI (COM6) durante la operación.
 - [ ] Registrar en la app la MAC de cada ESP-01S (no la del receptor).

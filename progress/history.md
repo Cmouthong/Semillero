@@ -14,3 +14,18 @@
 - Se documentó el arnés en `docs/harness.md`, `docs/architecture.md`, `docs/conventions.md`, `docs/verification.md`, `docs/presets.md` y `docs/unity-roadmap.md`.
 - Estado del hardware: 5 de 6 MACs detectadas en la última captura; falta auditar el sexto módulo.
 - Pendiente: H-007 (integración 6 nodos), H-008 (manuales), H-005/H-006 (Unity, bloqueadas por falta del proyecto).
+
+## 2026-12-02 — Control de versiones y sincronización de `AGENTS.md`
+
+- Se inicializó el repositorio git (rama `main`, 136 archivos) y se respaldó `Assembly-CSharp.dll` en `backups\` con SHA256 verificado y manifiesto de restauración.
+- Se excluyó el build de Unity (261 MB) y se conservaron las fuentes de referencia `.cs` y los scripts de Python.
+- Se sincronizó `AGENTS.md` con el disco:
+  - rutas reales de los `.ino` (`sketch_oct23a\`, `sketch_oct23b\`) y compilación directa con `arduino-cli`;
+  - ruta real del visor HTML (dentro del repo viejo, no en la raíz);
+  - nueva §5.6 sobre las dos copias de fuentes (`Tesis_Data` vs `Scripts_Unity`: 12 de 17 archivos distintos);
+  - documentadas las dos instalaciones de la app (`Program Files (x86)` y la copia del workspace) y el `Player.log` compartido;
+  - corregida §8.5.5: el build 5.1.2 ya trae auto-calibración T-pose (`CalibrarTPose`, tecla `C`);
+  - estado real de las MACs: 10 de las 12 registradas son valores de ejemplo;
+  - `MoCap_COM` está guardado como `COM3`.
+- Se alinearon `README.md`, `docs/architecture.md`, `docs/unity-roadmap.md`, `progress/current.md` y `backups/MANIFEST.md`.
+- Verificado: `sketch_oct23a` compila (880.332 bytes flash, 46.072 bytes RAM); el core `esp8266` **no** está instalado en este equipo.

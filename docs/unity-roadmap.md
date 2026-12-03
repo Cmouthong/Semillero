@@ -1,12 +1,18 @@
 # Roadmap Unity
 
-El workspace solo tiene el build instalado. Para cambiar la app de verdad hace falta el proyecto Unity (`Assets/`, `ProjectSettings/`, `Packages/`). Este documento deja el plan para cuando esté disponible.
+El workspace **no** tiene el proyecto Unity (`Assets/`, `ProjectSettings/`, `Packages/`). Tiene el build instalado y dos copias de scripts C# (`TesisMoCap\Tesis_Data\`, 17 archivos; `Scripts_Unity\`, 19 archivos), que divergen entre sí. Para cambiar la app de verdad hace falta el proyecto completo. Este documento deja el plan para cuando esté disponible.
 
 ## H-005 — Offset de cuaternión por sensor
 
 Objetivo: eliminar los dropdowns de ejes y aceptar cualquier rotación de montaje.
 
-Diseño:
+**Estado real (2026-12-02):** parte de esto **ya está implementado** en el build 5.1.2. `ControladorHuesosMoCap.cs` ya tiene `sensorRotCalibracion` y `CalibrarTPose()`, y calcula `qRelLocal = Inverse(sensorRotCalibracion[bone]) * rawSensorRot`. Por lo tanto H-005 no es “agregar el offset”, sino:
+
+1. persistir la referencia/el offset **por slot** (hoy se recalcula al arrancar o con `C`),
+2. hacer que **sustituya** a `mapX/mapY/mapZ` en vez de convivir con ellos,
+3. verificar el resultado con sensores rotados.
+
+Diseño original (sirve igual, con la salvedad anterior):
 
 1. Agregar a `SensorSlot` un `Quaternion offset` o cuatro floats `offsetX/Y/Z/W`.
 2. En `ControladorHuesosMoCap`:

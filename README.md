@@ -15,14 +15,17 @@ Si `init.ps1` está verde, abre [AGENTS.md](AGENTS.md) y sigue el mapa.
 
 | Ruta | Qué es |
 |---|---|
-| `sketch_oct23a.ino` | Receptor ESP32, salida serial a 1 Mbps |
-| `sketch_oct23b.ino` | Emisor ESP-01S, 60 Hz, 22 bytes |
-| `TesisMoCap\Tesis.exe` | App Unity instalada |
+| `sketch_oct23a\sketch_oct23a.ino` | Receptor ESP32, salida serial a 1 Mbps |
+| `sketch_oct23b\sketch_oct23b.ino` | Emisor ESP-01S, 60 Hz, 22 bytes |
+| `TesisMoCap\Tesis.exe` | Copia de la app Unity 5.1.2 (la instalación real está en `C:\Program Files (x86)\TesisMoCap\`) |
+| `Scripts_Unity\` | Fuentes C# de la app (19 archivos); no se ejecutan, son referencia |
 | `presets\presets_ejes.json` | Presets de ejes por slot y ejercicio |
-| `scripts\` | Automatización (MACs, presets) |
+| `scripts\` | Gestor de presets |
+| `macs_esp01.ps1` / `.bat` | MACs y auditoría de módulos ESP-01S |
 | `tests\` | Pruebas ejecutables |
 | `docs\` | Arquitectura, convenciones, verificación |
 | `progress\` | Estado de sesiones |
+| `backups\` | Respaldo de `Assembly-CSharp.dll` + manifiesto |
 
 ## Arnés
 
@@ -31,6 +34,7 @@ Si `init.ps1` está verde, abre [AGENTS.md](AGENTS.md) y sigue el mapa.
 - `progress/current.md` y `progress/history.md` conservan el estado.
 - `.agents/` define líder, implementador y revisor.
 - `CHECKPOINTS.md` define el estado final correcto.
+- El workspace es un repo git (rama `main`) desde 2026-12-02. Sin remoto: configura uno con `git remote add origin <url>` si quieres respaldo fuera del disco.
 
 ## Presets de ejes
 
