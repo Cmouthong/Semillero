@@ -24,6 +24,7 @@ Thumbs.db
 /Tesis Unity/UserSettings/
 /Tesis Unity/Builds/
 /Tesis Unity/.vs/
+/Tesis Unity/.vsconfig
 /Tesis Unity/*.csproj
 /Tesis Unity/*.sln
 /Tesis Unity/*.slnx

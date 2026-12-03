@@ -4,7 +4,7 @@ Este workspace usa un arnés inspirado en `ejemplo-harness-subagentes-main`, ada
 
 ## Principios
 
-1. **El repositorio es el sistema.** El estado vive en archivos (`feature_list.json`, `progress/`, `docs/`), no solo en el chat.
+1. **El repositorio es el sistema.** Durante cada sesión, actualiza `progress/current.md` con el avance, las decisiones y los bloqueos. Añade los resultados relevantes a `progress/history.md` sin reescribir entradas anteriores, y sincroniza `feature_list.json` y la documentación afectada cuando cambien.
 2. **Divulgación progresiva.** `AGENTS.md` es el mapa; los detalles viven en `docs/` y se leen bajo demanda.
 3. **Una feature a la vez.** `feature_list.json` no puede tener más de una `in_progress`.
 4. **Verificación ejecutable.** `init.ps1` corre validaciones y tests reales, no se fía de lo que diga el agente.

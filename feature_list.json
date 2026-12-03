@@ -58,7 +58,7 @@
       "area": "unity",
       "priority": 3,
       "status": "blocked",
-      "blocked_by": "El código de calibración ya está en Assets/Scripts. Falta recuperar configuración y assets originales y validar una compilación limpia de Unity.",
+      "blocked_by": "Unity 6000.5.8f1 ya compila y ejecuta las escenas en el Editor. Sigue pendiente validar la importación y compilación desde un clon limpio.",
       "acceptance": [
         "En T-pose se guarda la referencia del sensor y del hueso por slot y se recupera tras reiniciar",
         "En runtime se aplica q_offset sin depender de mapX/mapY/mapZ",
@@ -84,6 +84,7 @@
       "area": "integration",
       "priority": 2,
       "status": "in_progress",
+      "notes": "COM3 detectó las seis MAC y se verificó el movimiento de cinco segmentos con el montaje real; el usuario confirmó que el #4 (cadera) funciona pero no puede cargarlo todavía. Pendientes: probar la cadera cuando esté disponible y verificar rechazos por tamaño, que el firmware actual no contabiliza.",
       "acceptance": [
         "6/6 MACs detectadas con macs_esp01.ps1 -Modo Receptor",
         "Cada nodo se mapea a un slot y se mueve en el avatar",

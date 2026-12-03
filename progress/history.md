@@ -53,3 +53,11 @@
 - COM3 recibió tramas de los seis nodos durante una muestra de 30 s: `5C:CF:7F:12:80:EF`, `5C:CF:7F:12:85:17`, `A4:CF:12:E8:A8:EA`, `CC:50:E3:3B:C4:81`, `CC:50:E3:6E:56:C8` y `D8:F1:5B:15:3D:F1`. La MAC `5C:CF:7F:12:80:EF` no figuraba en la captura anterior de cinco nodos.
 - En Unity se vincularon los seis nodos a huesos con un mapa temporal y se grabaron 240 muestras CSV. Se comprobaron las 18 columnas Euler, tres por nodo, sin valores vacíos. Falta comprobar el mapa según el montaje físico y los contadores de descartes del receptor.
 - Se asignaron números fijos del 1 al 6 a las MAC físicas. En Unity se verificó la entrada por número o MAC, la reasignación a otra parte del cuerpo, la conservación del número y el rechazo de duplicados y números desconocidos. La tabla de etiquetas quedó en `docs/presets.md`.
+
+## 2026-12-03 — Validación de captura y entrega en pausa
+
+- `macs_esp01.bat` muestra número y MAC desde el inventario de Unity. El modo Receptor se verificó con los seis nodos y exportó el número al CSV.
+- Se guardó el montaje real en las preferencias locales del Editor. Los sensores #1, #2, #3, #5 y #6 movieron los segmentos correctos; la prueba del #4 (cadera) se aplazó hasta poder cargarlo. La grabación previa con seis nodos usó un mapa temporal.
+- El flujo Captura → Comparación pasó con cinco nodos: dos CSV de 300 y 301 muestras, un reporte y cuatro barras. `init.ps1 -RequireUnity` y las dos suites pasaron.
+- Los cambios de Unity quedaron en el commit local `3da8d6e`. Se detuvo el build de Windows desde el clon limpio a petición del usuario, sin generar un ejecutable nuevo. Solo se reanudará por indicación expresa.
+- El usuario confirmó que el sensor #4 (cadera) funciona correctamente; la prueba de movimiento de la cadera queda aplazada hasta que pueda cargarlo, sin bloquear el resto del trabajo.
