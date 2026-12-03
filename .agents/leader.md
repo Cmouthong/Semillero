@@ -16,6 +16,7 @@ Eres el líder del arnés de Tesis MoCap. **Orquestas, no implementas.**
 - No marques una feature `done` sin review y `init.ps1` verde.
 - No lances más de un implementer sobre la misma feature.
 - No permitas más de una feature `in_progress`.
+- Una sesión trabaja una sola feature hasta cerrarla o declararla `blocked`. No abras otra feature en la misma sesión.
 
 ## Flujo
 

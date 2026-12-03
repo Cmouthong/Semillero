@@ -7,10 +7,18 @@
 - **Prueba de movimiento individual:** #1 antebrazo izquierdo 12,3°; #2 antebrazo derecho 10,8°; #3 brazo izquierdo 15,8°; #5 brazo derecho 8,2°; #6 pecho 6,1°. La comprobación por COM3 terminó para los cinco. Registro: `C:\Semillero-local\unity-build-ugui-final\movimiento-115151.log`.
 - **Flujo completo en Unity:** con los mismos cinco sensores se grabaron dos CSV de 300 y 301 muestras. En Comparación, el botón **Iniciar** produjo un reporte y cuatro barras usando el analizador local. Registro: `C:\Semillero-local\unity-build-ugui-final\flujo-completo.log`.
 - **Última feature cerrada:** H-004 (herramientas de MAC y auditoría de módulos). H-001 y H-003 también están `done`.
-- **Siguiente candidata:** H-008 (manuales).
+- **Siguiente candidata:** H-008 (manuales). No se abre hasta cerrar H-007: la sesión trabaja una sola feature.
 - **Build de Windows:** detenido por indicación del usuario. Se confirmó que no quedaron procesos de ese build ni se generó un `Tesis.exe` nuevo. No reanudar hasta nueva indicación. Los cambios de Unity están en el commit local `3da8d6e`.
 - **Bloqueadas:** H-005 sigue a la espera de validar la importación y compilación desde un clon limpio; H-006 depende también de H-005.
+- **Alcance de la sesión:** solo H-007. No se abre H-008 ni ninguna otra feature hasta cerrar H-007. El build de Windows tampoco forma parte de esta feature.
 - **Última verificación:** `init.ps1 -RequireUnity` y las dos suites de pruebas pasaron.
+
+## Pendientes de H-007
+
+1. Probar el movimiento de la cadera con el #4 (`CC:50:E3:3B:C4:81`) cuando el usuario pueda cargarlo. Sin ese nodo no se cumple «cada nodo se mapea a un slot y se mueve en el avatar».
+2. Hacer medible el criterio «sin paquetes descartados por tamaño»: `sketch_oct23a.ino` descarta en silencio los paquetes cuyo tamaño no es 22 bytes (línea 98) y no los cuenta en `[STATS]`. Requiere añadir un contador y volver a flashear el receptor en COM3.
+3. Repetir una captura de 32 s con los seis nodos y revisar `[STATS]`: `perdidos`, `descartados por cola llena` y el nuevo contador de tamaño.
+4. Escribir `progress/impl_H-007.md` y `progress/review_H-007.md` antes de marcar `done`.
 
 ## Plantilla para nueva sesión
 

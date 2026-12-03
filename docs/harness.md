@@ -6,7 +6,7 @@ Este workspace usa un arnés inspirado en `ejemplo-harness-subagentes-main`, ada
 
 1. **El repositorio es el sistema.** Durante cada sesión, actualiza `progress/current.md` con el avance, las decisiones y los bloqueos. Añade los resultados relevantes a `progress/history.md` sin reescribir entradas anteriores, y sincroniza `feature_list.json` y la documentación afectada cuando cambien.
 2. **Divulgación progresiva.** `AGENTS.md` es el mapa; los detalles viven en `docs/` y se leen bajo demanda.
-3. **Una feature a la vez.** `feature_list.json` no puede tener más de una `in_progress`.
+3. **Una feature por sesión, hasta completarla.** `feature_list.json` no puede tener más de una `in_progress`, y la sesión trabaja esa feature hasta cerrarla o declararla `blocked`. No se empieza otra feature en la misma sesión ni se mezcla trabajo de features distintas: si aparece algo fuera de alcance, se anota como feature nueva o como pendiente y se retoma en otra sesión.
 4. **Verificación ejecutable.** `init.ps1` corre validaciones y tests reales, no se fía de lo que diga el agente.
 5. **Anti teléfono descompuesto.** Los subagentes escriben su resultado en `progress/` y devuelven una referencia, no el contenido completo.
 6. **Líder, implementador y revisor.** El líder orquesta; el implementador escribe; el revisor valida. Nadie se autoaprueba.
@@ -52,6 +52,8 @@ Para tareas Unity, usa `.\init.ps1 -RequireUnity` al iniciar y al cerrar. Hay un
 | `tests/` | Pruebas ejecutables |
 
 ## Ciclo de una feature
+
+Una sesión equivale a una feature. Se abre al elegir la feature `pending` de menor `id` y se cierra cuando esa feature queda `done` (con review y `init.ps1` verde) o `blocked` con el motivo escrito. Mientras la sesión esté abierta no se implementa trabajo de otra feature; si aparece algo fuera de alcance, se anota como feature nueva o pendiente y se retoma en otra sesión.
 
 1. **Líder** elige la feature y escribe el plan en `progress/current.md`.
 2. **Implementador** cambia a `in_progress`, implementa, corre `init.ps1`, escribe `progress/impl_<id>.md` y devuelve `done -> progress/impl_<id>.md`.
