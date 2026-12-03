@@ -10,6 +10,23 @@ presets/presets_ejes.json
   exercises:  cada ejercicio con exactamente 6 slots
 ```
 
+## Identificación física de los sensores
+
+Marca los módulos con estos números. El número pertenece a la MAC, aunque el sensor cambie de parte del cuerpo o se reinicie la app.
+
+| Etiqueta | MAC |
+|---|---|
+| 1 | `5C:CF:7F:12:80:EF` |
+| 2 | `5C:CF:7F:12:85:17` |
+| 3 | `A4:CF:12:E8:A8:EA` |
+| 4 | `CC:50:E3:3B:C4:81` |
+| 5 | `CC:50:E3:6E:56:C8` |
+| 6 | `D8:F1:5B:15:3D:F1` |
+
+En **Captura**, escribe el número o la MAC en la fila de la parte del cuerpo y guarda. Si cambias un sensor de sitio, borra su asignación anterior o reemplázala antes de guardar: el mismo número no puede ocupar dos slots. Los mapas de ejes siguen siendo del slot corporal.
+
+Si necesitas identificar un módulo sin moverlo, lee su MAC con `macs_esp01.bat` en modo **Flasher** y consulta la tabla. Para añadir otro sensor, registra su MAC con un número nuevo en el inventario de `Tesis Unity/Assets/Configuracion de sensores/ConfiguracionSensores.asset`. Conserva los números ya usados.
+
 ## Comandos
 
 Menú para doble clic:

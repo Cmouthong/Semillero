@@ -70,10 +70,10 @@ Verifica los archivos de proyecto, la versión exacta del editor de `ProjectVers
 
 Para aceptar una entrega recuperada o un cambio Unity:
 
-1. Usa un clon o copia de trabajo nueva, sin `Library`, `UserSettings` ni builds. Recupera el manifiesto, los ajustes originales y los assets autorizados de terceros con sus `.meta` según [el inventario](unity-roadmap.md).
+1. Usa un clon o copia de trabajo nueva, sin `Library`, `UserSettings` ni builds. Instala la versión declarada por el proyecto con Unity Hub, activa la licencia del editor y recupera los assets faltantes con sus `.meta` según [el inventario](unity-roadmap.md).
 2. Abre `Tesis Unity/` con la versión declarada por el proyecto. Deja que el editor resuelva paquetes e importe assets. Comprueba que no haya errores de compilación ni componentes o prefabs faltantes. Ejecuta `.\init.ps1 -RequireUnity` tras la importación.
 3. En Unity, abre el perfil de build de Windows y comprueba que el menú sea la escena inicial y estén habilitadas las escenas de captura y comparación. Genera el ejecutable en `Tesis Unity/Builds/`.
-4. Abre el ejecutable y prueba **menú → captura → menú → comparación**, incluyendo la carga de un CSV de prueba en comparación. Registra versión del editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
+4. Abre el ejecutable y prueba **menú → captura → menú → comparación**. En comparación, selecciona dos CSV de prueba y pulsa **Iniciar**: comprueba que aparezcan el reporte y las barras para las articulaciones presentes en ambos archivos. Registra versión del editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
 
 El chequeo estático no inicia el editor ni acredita una compilación. Mientras falten los originales, registra la comprobación como bloqueada.
 

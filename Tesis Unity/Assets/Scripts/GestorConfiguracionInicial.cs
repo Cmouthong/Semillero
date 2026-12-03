@@ -111,7 +111,8 @@ public class GestorConfiguracionInicial : MonoBehaviour
                         huesoLibre,
                         lista13Huesos,
                         ocupados,
-                        AlCambiarHuesoEnFila
+                        AlCambiarHuesoEnFila,
+                        configuracionSensores
                     );
                 }
             }
@@ -159,7 +160,8 @@ public class GestorConfiguracionInicial : MonoBehaviour
                     huesoActual,
                     lista13Huesos,
                     ocupadosGlobal,
-                    AlCambiarHuesoEnFila
+                    AlCambiarHuesoEnFila,
+                    configuracionSensores
                 );
             }
         }
@@ -364,7 +366,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 FilaConfiguracionSensor scriptFila = nuevaFilaObj.GetComponent<FilaConfiguracionSensor>();
                 if (scriptFila != null)
                 {
-                    scriptFila.InicializarModoMac(slot);
+                    scriptFila.InicializarModoMac(slot, configuracionSensores);
                     filasMacInstanciadas.Add(scriptFila);
                 }
             }
@@ -386,7 +388,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 FilaConfiguracionSensor scriptFila = nuevaFilaObj.GetComponent<FilaConfiguracionSensor>();
                 if (scriptFila != null)
                 {
-                    scriptFila.InicializarModoEjes(slot, dropdownGlobalMapX);
+                    scriptFila.InicializarModoEjes(slot, dropdownGlobalMapX, configuracionSensores);
                     filasEjesInstanciadas.Add(scriptFila);
                 }
             }
@@ -406,6 +408,10 @@ public class GestorConfiguracionInicial : MonoBehaviour
         if (string.IsNullOrEmpty(puertoSeleccionado))
         {
             mensajeError = "No has ingresado ningún puerto COM válido (ej. COM3)";
+        }
+        else
+        {
+            mensajeError = ValidarNumerosSensores();
         }
 
         if (!string.IsNullOrEmpty(mensajeError))
@@ -462,6 +468,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             if (fila != null)
             {
                 SensorSlot slot = fila.ObtenerDatosActualizados();
+                fila.ActualizarEtiquetaSensor();
                 if (slot != null && !string.IsNullOrEmpty(slot.Nombre))
                 {
                     if (!string.IsNullOrEmpty(slot.mapX)) PlayerPrefs.SetString($"MoCap_MapX_{slot.Nombre}", slot.mapX);
@@ -513,5 +520,20 @@ public class GestorConfiguracionInicial : MonoBehaviour
         {
             controladorHuesos.CargarConfiguracionDesdeSO();
         }
+    }
+
+    private string ValidarNumerosSensores()
+    {
+        if (configuracionSensores == null) return null;
+        var asignados = new HashSet<int>();
+        foreach (var fila in filasMacInstanciadas)
+        {
+            if (fila == null) continue;
+            if (!fila.TryLeerMacConfigurada(out string mac, out string error)) return error;
+            int numero = configuracionSensores.ObtenerNumeroSensor(mac);
+            if (numero > 0 && !asignados.Add(numero))
+                return $"El sensor #{numero} está asignado a más de una parte del cuerpo.";
+        }
+        return null;
     }
 }

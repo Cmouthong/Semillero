@@ -39,6 +39,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
 
     // Referencia interna al slot que esta fila representa
     private SensorSlot slotAsociado;
+    private SensorConfig configuracionSensores;
     private string macRegistradaActual;
     private System.Action<string, string> callbackCambioHueso;
     private System.Collections.Generic.List<string> listaHuesosOpcionesInternal = new System.Collections.Generic.List<string>();
@@ -53,23 +54,26 @@ public class FilaConfiguracionSensor : MonoBehaviour
         string huesoSeleccionadoActual, 
         System.Collections.Generic.List<string> listaTodosLosHuesos, 
         System.Collections.Generic.HashSet<string> huesosOcupadosPorOtros, 
-        System.Action<string, string> alCambiarHueso)
+        System.Action<string, string> alCambiarHueso,
+        SensorConfig configuracion = null)
     {
         macRegistradaActual = mac;
         callbackCambioHueso = alCambiarHueso;
 
-        // Lado Izquierdo: Mostrar la dirección MAC detectada
+        int numero = configuracion == null ? 0 : configuracion.ObtenerNumeroSensor(mac);
+        string identificador = numero > 0 ? $"#{numero} · {mac}" : mac;
+        // Lado izquierdo: mostrar el identificador físico y la MAC.
         if (Extremidad != null)
         {
             Extremidad.gameObject.SetActive(true);
             Extremidad.enabled = true;
-            Extremidad.text = mac;
+            Extremidad.text = identificador;
             Extremidad.color = new Color(0.02f, 0.12f, 0.45f, 1f);
         }
         else if (inputFieldMac != null)
         {
             inputFieldMac.gameObject.SetActive(true);
-            inputFieldMac.text = mac;
+            inputFieldMac.text = identificador;
             inputFieldMac.readOnly = true;
         }
 
@@ -193,22 +197,25 @@ public class FilaConfiguracionSensor : MonoBehaviour
     /// <summary>
     /// Modo 1: Pantalla de Bienvenida (Nombre de extremidad + Campo para escribir la MAC)
     /// </summary>
-    public void InicializarModoMac(SensorSlot slot)
+    public void InicializarModoMac(SensorSlot slot, SensorConfig configuracion = null)
     {
         slotAsociado = slot;
+        configuracionSensores = configuracion;
         AutoDetectarReferencias();
         
         if (Extremidad != null)
         {
-            Extremidad.text = string.IsNullOrEmpty(slot.Nombre) ? slot.HuesoAsociado.ToString() : slot.Nombre;
             Extremidad.color = new Color(0.02f, 0.12f, 0.45f, 1f);
         }
 
         if (inputFieldMac != null)
         {
             inputFieldMac.gameObject.SetActive(true);
-            inputFieldMac.text = slot.MacAddress;
+            inputFieldMac.SetTextWithoutNotify(slot.MacAddress ?? "");
+            inputFieldMac.onValueChanged.RemoveListener(PrevisualizarNumeroSensor);
+            inputFieldMac.onValueChanged.AddListener(PrevisualizarNumeroSensor);
         }
+        ActualizarEtiquetaSensor();
 
         // Ocultar desplegables de ejes y dropdown de hueso/articulación si existen en este prefab
         if (dropdownMapX != null) dropdownMapX.gameObject.SetActive(false);
@@ -223,9 +230,10 @@ public class FilaConfiguracionSensor : MonoBehaviour
     /// Modo 2: Pantalla de Cambio de Ejes (Nombre de extremidad + 3 Desplegables alineados horizontalmente para X, Y, Z)
     /// Oculta el campo de la MAC para dejar espacio a los ejes.
     /// </summary>
-    public void InicializarModoEjes(SensorSlot slot, TMP_Dropdown plantillaDropdown = null)
+    public void InicializarModoEjes(SensorSlot slot, TMP_Dropdown plantillaDropdown = null, SensorConfig configuracion = null)
     {
         slotAsociado = slot;
+        configuracionSensores = configuracion;
         AutoDetectarReferencias();
 
         // Ocultar el campo de MAC en el panel de ejes
@@ -247,7 +255,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
         {
             Extremidad.gameObject.SetActive(true);
             Extremidad.enabled = true;
-            Extremidad.text = string.IsNullOrEmpty(slot.Nombre) ? slot.HuesoAsociado.ToString() : slot.Nombre;
+            ActualizarEtiquetaSensor();
             Extremidad.textWrappingMode = TextWrappingModes.NoWrap;
             Extremidad.overflowMode = TextOverflowModes.Overflow;
             Extremidad.alignment = TextAlignmentOptions.MidlineLeft;
@@ -432,6 +440,51 @@ public class FilaConfiguracionSensor : MonoBehaviour
         );
     }
 
+    public bool TryLeerMacConfigurada(out string mac, out string error)
+    {
+        mac = slotAsociado?.MacAddress;
+        error = null;
+        if (slotAsociado == null || inputFieldMac == null || !inputFieldMac.gameObject.activeSelf)
+            return true;
+
+        string entrada = inputFieldMac.text.Trim();
+        bool tienePrefijo = entrada.StartsWith("#");
+        string numeroTexto = tienePrefijo ? entrada.Substring(1).Trim() : entrada;
+        bool esNumero = numeroTexto.Length < 12 && int.TryParse(numeroTexto, out _);
+        if (configuracionSensores != null && (tienePrefijo || esNumero))
+        {
+            mac = int.TryParse(numeroTexto, out int numero) ? configuracionSensores.ObtenerMacPorNumero(numero) : null;
+            if (string.IsNullOrEmpty(mac))
+            {
+                error = $"{slotAsociado.Nombre}: número de sensor no registrado ({entrada}).";
+                return false;
+            }
+            return true;
+        }
+
+        mac = FormatearAMacEstandar(entrada);
+        return true;
+    }
+
+    public void ActualizarEtiquetaSensor()
+    {
+        MostrarEtiquetaSensor(slotAsociado?.MacAddress);
+    }
+
+    private void PrevisualizarNumeroSensor(string texto)
+    {
+        TryLeerMacConfigurada(out string mac, out _);
+        MostrarEtiquetaSensor(mac);
+    }
+
+    private void MostrarEtiquetaSensor(string mac)
+    {
+        if (Extremidad == null || slotAsociado == null) return;
+        string parte = string.IsNullOrEmpty(slotAsociado.Nombre) ? slotAsociado.HuesoAsociado.ToString() : slotAsociado.Nombre;
+        int numero = configuracionSensores == null ? 0 : configuracionSensores.ObtenerNumeroSensor(mac);
+        Extremidad.text = numero > 0 ? $"{parte} · #{numero}" : parte;
+    }
+
     /// <summary>
     /// Devuelve el slot de configuración actualizado con lo que el usuario haya escrito en la UI.
     /// Permite vaciar la MAC si el usuario la elimina en el campo de texto.
@@ -442,11 +495,12 @@ public class FilaConfiguracionSensor : MonoBehaviour
         if (slotAsociado != null)
         {
             // Actualizar MAC solo cuando el campo de texto esté visible en la pantalla
-            if (inputFieldMac != null && inputFieldMac.gameObject.activeSelf)
+            if (inputFieldMac != null && inputFieldMac.gameObject.activeSelf &&
+                TryLeerMacConfigurada(out string mac, out _))
             {
-                string formatted = FormatearAMacEstandar(inputFieldMac.text);
-                inputFieldMac.text = formatted; // Reflejar en la UI
-                slotAsociado.MacAddress = formatted; // Guardar
+                inputFieldMac.SetTextWithoutNotify(mac);
+                slotAsociado.MacAddress = mac;
+                ActualizarEtiquetaSensor();
             }
 
             // Obtener mapeos de ejes actualizados de la UI

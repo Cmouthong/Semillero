@@ -36,3 +36,20 @@
 - Se añadió `init.ps1 -RequireUnity`, una prueba automatizada de sus diagnósticos y el procedimiento de verificación desde un clon limpio.
 - El build instalado, los respaldos binarios, el ZIP, las fotos sueltas y los datos locales quedaron en `C:\Semillero-local\`. Los manuales quedaron en `docs/manuales/` y el firmware de referencia en `references/firmware-legacy/`.
 - H-005 y H-006 siguen bloqueadas por archivos originales ausentes y por la validación pendiente del proyecto Unity.
+
+## 2026-12-03 — Preparación de la compilación Unity
+
+- Reconstruidos el manifiesto, la versión del editor (6000.5.8f1) y el orden de escenas del último build; recuperados GUID originales y recursos de TextMesh Pro.
+- Corregida la incompatibilidad entre `GrabadorDatosCSV` y `SuperposicionAngulosArticulares`. Roslyn generó `Assembly-CSharp.dll` y `Assembly-CSharp-Editor.dll` de diagnóstico con referencias locales.
+- El editor instalado (6000.5.9f1) no dispone de licencia activa; el build de Windows y la prueba de escenas quedan pendientes.
+
+## 2026-12-03 — Comparación sin EasyChart
+
+- La gráfica de similitud muestra los porcentajes de cada articulación con uGUI y TextMesh Pro. Se sustituyeron también las referencias ausentes al botón **Iniciar** y al reporte de `EscenaComparacion`.
+- La copia parcial de EasyChart quedó archivada fuera del proyecto. El auxiliar de comparación archivado se ejecutó con dos CSV sintéticos y emitió los porcentajes esperados por articulación.
+- Se recuperó el `HumanM_Model.fbx` original desde Human Basic Motions FREE. En Unity 6000.5.8f1 se verificaron el prefab reconstruido, los huesos, la malla y los enlaces de la cámara, el grabador, la configuración de sensores y el botón de Captura. El empaquetado de Windows quedó en pausa.
+- Con un nodo conectado, COM3 recibió 664 tramas en 11 s. En Play Mode, la escena de Captura recibió lecturas de la MAC `A4:CF:12:E8:A8:EA` y registró 8,9° de giro en el brazo izquierdo, asignado solo en la copia de prueba. Unity registró el resultado, aunque la salida automatizada del Editor agotó su tiempo.
+- Se regeneraron el pipeline URP de PC y su renderer conservando los GUID originales. La vista Game de Captura mostró el avatar, el suelo y las paredes sin magenta tras actualizar los assets.
+- COM3 recibió tramas de los seis nodos durante una muestra de 30 s: `5C:CF:7F:12:80:EF`, `5C:CF:7F:12:85:17`, `A4:CF:12:E8:A8:EA`, `CC:50:E3:3B:C4:81`, `CC:50:E3:6E:56:C8` y `D8:F1:5B:15:3D:F1`. La MAC `5C:CF:7F:12:80:EF` no figuraba en la captura anterior de cinco nodos.
+- En Unity se vincularon los seis nodos a huesos con un mapa temporal y se grabaron 240 muestras CSV. Se comprobaron las 18 columnas Euler, tres por nodo, sin valores vacíos. Falta comprobar el mapa según el montaje físico y los contadores de descartes del receptor.
+- Se asignaron números fijos del 1 al 6 a las MAC físicas. En Unity se verificó la entrada por número o MAC, la reasignación a otra parte del cuerpo, la conservación del número y el rechazo de duplicados y números desconocidos. La tabla de etiquetas quedó en `docs/presets.md`.

@@ -5,34 +5,19 @@ using System.Diagnostics;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using EasyChart.UGUI; // Namespace del Asset EasyChart
-using EasyChart;
-
-
-[System.Serializable]
-public class BarraGraficaUI
-{
-    [Tooltip("El nombre exacto de la articulación en el CSV de Python (ej. Rodilla_Izq, Cadera_Der, Tobillo_Izq)")]
-    public string nombreArticulacion;
-
-    [Tooltip("El componente Image de la barra visual. Debe estar configurado como Image Type: Filled para escalar automáticamente.")]
-    public UnityEngine.UI.Image imagenBarra;
-
-    [Tooltip("El componente de texto (TextMeshPro) donde se mostrará el porcentaje de peso de desviación")]
-    public TMP_Text textoPorcentaje;
-}
+using UnityEngine.UI;
 
 /// <summary>
 /// Script de Unity para la escena de Comparación cinemática.
 /// Ejecuta de forma silenciosa el script de Machine Learning (Random Forest) en Python,
-/// decodifica los datos JSON en tiempo real e implementa una gráfica de barras nativa en Unity Canvas
-/// mediante EasyChart (JSON Injection) y selectores de archivos nativos de Windows en Standalone/Editor.
+/// muestra los resultados y los porcentajes de similitud en el Canvas.
 /// </summary>
 public class ComparadorSesionesMoCap : MonoBehaviour
 {
     [Header("Referencias de UI (Canvas Unity)")]
     [Tooltip("El componente de texto (TextMeshPro) en el panel izquierdo para mostrar el reporte de similitud")]
     public TMP_Text textResultados;
+    [SerializeField] private RectTransform panelReporte;
 
     [Header("Referencias de Inputs Opcionales")]
     [Tooltip("Campo de texto opcional para ingresar dinámicamente el nombre del archivo base (ej. Sesion_Referencia.csv)")]
@@ -41,13 +26,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     [Tooltip("Campo de texto opcional para ingresar dinámicamente el nombre del archivo a comparar (ej. Sesion_Evaluado.csv)")]
     public TMP_InputField inputArchivoComparar;
 
-    [Header("Integración con EasyChart (¡NUEVO!)")]
-    [Tooltip("El componente UGUIRuntimeJsonInjection del objeto EasyChart en tu Canvas")]
-    public UGUIRuntimeJsonInjection chartInjection;
-
-    [Header("Configuración de Gráfica de Barras Nativa (Fallback)")]
-    [Tooltip("Lista de barras visuales manuales en tu Canvas que se escalarán con los datos cinemáticos de IA (Opcional)")]
-    public List<BarraGraficaUI> barrasUI = new List<BarraGraficaUI>();
+    [SerializeField] private GraficoSimilitudMoCap graficoSimilitud;
 
     [Header("Configuración de Rutas y Archivos (Por Defecto)")]
     [Tooltip("Nombre de la sesión base/referencia (ubicada en Registros_MoCap)")]
@@ -151,7 +130,42 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     void Start()
     {
+        if (textResultados == null && panelReporte != null)
+            CrearReporte();
+
         AutoCurarReferencias();
+    }
+
+    private void CrearReporte()
+    {
+        var fondo = panelReporte.gameObject.AddComponent<Image>();
+        fondo.color = new Color32(34, 34, 34, 255);
+        panelReporte.gameObject.AddComponent<RectMask2D>();
+
+        var contenido = new GameObject("Texto del reporte", typeof(RectTransform), typeof(TextMeshProUGUI),
+            typeof(ContentSizeFitter));
+        contenido.layer = panelReporte.gameObject.layer;
+        var rect = (RectTransform)contenido.transform;
+        rect.SetParent(panelReporte, false);
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.sizeDelta = new Vector2(-32f, 0f);
+        rect.anchoredPosition = new Vector2(0f, -16f);
+        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        textResultados = contenido.GetComponent<TMP_Text>();
+        textResultados.fontSize = 24f;
+        textResultados.margin = new Vector4(0f, 0f, 0f, 24f);
+        textResultados.text = "Resultados de la comparación";
+        textResultados.raycastTarget = false;
+
+        var desplazamiento = panelReporte.gameObject.AddComponent<ScrollRect>();
+        desplazamiento.viewport = panelReporte;
+        desplazamiento.content = rect;
+        desplazamiento.horizontal = false;
+        desplazamiento.movementType = ScrollRect.MovementType.Clamped;
+        desplazamiento.scrollSensitivity = 32f;
     }
 
     /// <summary>
@@ -159,13 +173,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     /// </summary>
     public void AutoCurarReferencias()
     {
-        // 1. Curar UGUIRuntimeJsonInjection (Gráfico de EasyChart)
-        if (chartInjection == null)
-        {
-            chartInjection = FindAnyObjectByType<UGUIRuntimeJsonInjection>();
-        }
-
-        // 2. Curar textResultados (TMP_Text de la interfaz)
+        // Recuperar la referencia al reporte de texto.
         if (textResultados == null)
         {
             GameObject contentGo = GameObject.Find("Content");
@@ -306,15 +314,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         // Limpiar interfaz antes del análisis
         textResultados.text = "Iniciando analisis cinematico adversarial con Random Forest (IA)... Por favor espera.";
 
-        // Resetear visualmente las barras manuales
-        foreach (var barra in barrasUI)
-        {
-            if (barra != null)
-            {
-                if (barra.imagenBarra != null) barra.imagenBarra.fillAmount = 0f;
-                if (barra.textoPorcentaje != null) barra.textoPorcentaje.text = "0.0%";
-            }
-        }
+        graficoSimilitud?.Mostrar(null);
 
         // Iniciar corrutina para evitar congelar el hilo principal de Unity mientras corre Python
         StartCoroutine(ProcesarAnalisisAdversarial());
@@ -451,16 +451,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             // 4. Decodificar el JSON de importancias
             if (!string.IsNullOrEmpty(datosJsonString))
             {
-                Dictionary<string, float> importancias = ParsearImportanciasJson(datosJsonString);
-                
-                // 5. Inyectar datos dinámicamente en EasyChart
-                if (chartInjection != null)
-                {
-                    InyectarDatosEnEasyChart(importancias);
-                }
-
-                // 6. Actualizar las Barras UI nativas de fallback si están configuradas
-                ActualizarGraficoFallback(importancias);
+                graficoSimilitud?.Mostrar(ParsearImportanciasJson(datosJsonString));
             }
         }
         else
@@ -515,225 +506,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             UnityEngine.Debug.LogError($"[JSON] Error al parsear el JSON de importancias: {e.Message}");
         }
         return importanciasParseadas;
-    }
-
-    /// <summary>
-    /// Genera la estructura de inyección ChartFeed requerida por EasyChart en formato JSON y la aplica en tiempo de ejecución.
-    /// </summary>
-    private void InyectarDatosEnEasyChart(Dictionary<string, float> importancias)
-    {
-        if (chartInjection == null) return;
-
-        try
-        {
-            // 1. Mapear de forma estrictamente ordenada y anatómica las similitudes
-            float[] similitudes = new float[9];
-            for (int i = 0; i < 9; i++) similitudes[i] = 0f; // Iniciar en 0 para evitar barras fantasma de 100%
-
-            foreach (var kvp in importancias)
-            {
-                int index = ObtenerIndiceArticulacion(kvp.Key);
-                if (index >= 0 && index < 9)
-                {
-                    similitudes[index] = kvp.Value;
-                }
-            }
-
-            // 2. Personalizar las series y ejes del gráfico en tiempo de ejecución en memoria
-            UGUIChartBridge bridge = chartInjection.GetComponent<UGUIChartBridge>();
-            if (bridge != null && bridge.Profile != null)
-            {
-                // Clonar el perfil de diseño para no corromper el archivo .asset físico del disco
-                var originalProfile = bridge.Profile;
-                if ((originalProfile.hideFlags & HideFlags.DontSave) == 0)
-                {
-                    var runtimeProfile = ScriptableObject.Instantiate(originalProfile);
-                    runtimeProfile.name = originalProfile.name + " (Runtime)";
-                    runtimeProfile.hideFlags = HideFlags.DontSave;
-                    bridge.Profile = runtimeProfile;
-                    UnityEngine.Debug.Log($"<color=cyan>[DEBUG EASYCHART]</color> Creado clon de perfil en runtime: {runtimeProfile.name}");
-                }
-
-                bridge.Profile.EnsureRuntimeData();
-
-                // 3. Crear listas dinámicas de categorías (etiquetas) y valores según lo analizado por Python
-                List<string> etiquetasActivas = new List<string>();
-                List<float> valoresActivos = new List<float>();
-
-                if (importancias.ContainsKey("Cadera(deg)") || importancias.ContainsKey("Cadera")) { etiquetasActivas.Add("Cadera"); valoresActivos.Add(similitudes[0]); }
-                if (importancias.ContainsKey("Rodilla_Izq(deg)") || importancias.ContainsKey("Rodilla_Izq")) { etiquetasActivas.Add("Rodilla Izq"); valoresActivos.Add(similitudes[1]); }
-                if (importancias.ContainsKey("Tobillo_Izq(deg)") || importancias.ContainsKey("Tobillo_Izq")) { etiquetasActivas.Add("Tobillo Izq"); valoresActivos.Add(similitudes[2]); }
-                if (importancias.ContainsKey("Rodilla_Der(deg)") || importancias.ContainsKey("Rodilla_Der")) { etiquetasActivas.Add("Rodilla Der"); valoresActivos.Add(similitudes[3]); }
-                if (importancias.ContainsKey("Tobillo_Der(deg)") || importancias.ContainsKey("Tobillo_Der")) { etiquetasActivas.Add("Tobillo Der"); valoresActivos.Add(similitudes[4]); }
-                if (importancias.ContainsKey("Hombro_Izq(deg)") || importancias.ContainsKey("Hombro_Izq")) { etiquetasActivas.Add("Hombro Izq"); valoresActivos.Add(similitudes[5]); }
-                if (importancias.ContainsKey("Codo_Izq(deg)") || importancias.ContainsKey("Codo_Izq")) { etiquetasActivas.Add("Codo Izq"); valoresActivos.Add(similitudes[6]); }
-                if (importancias.ContainsKey("Hombro_Der(deg)") || importancias.ContainsKey("Hombro_Der")) { etiquetasActivas.Add("Hombro Der"); valoresActivos.Add(similitudes[7]); }
-                if (importancias.ContainsKey("Codo_Der(deg)") || importancias.ContainsKey("Codo_Der")) { etiquetasActivas.Add("Codo Der"); valoresActivos.Add(similitudes[8]); }
-
-                // Fallback de seguridad si no vino ninguna articulación
-                if (etiquetasActivas.Count == 0)
-                {
-                    etiquetasActivas = new List<string> { "Cadera", "Rodilla Izq", "Tobillo Izq", "Rodilla Der", "Tobillo Der" };
-                    valoresActivos = new List<float> { 0f, 0f, 0f, 0f, 0f };
-                }
-
-                // Configurar etiquetas de categorías en el eje X (XBottom) con tamaño de fuente menor para evitar solapamientos
-                if (bridge.Profile.axes != null)
-                {
-                    foreach (var axis in bridge.Profile.axes)
-                    {
-                        if (axis != null)
-                        {
-                            if (axis.id == AxisId.XBottom)
-                            {
-                                axis.axisType = AxisType.Category;
-                                axis.labels = etiquetasActivas;
-                                axis.fontSize = 8; // Reducir a 8pt para evitar solapamientos de letras
-                            }
-                            // Forzar rango de 0% a 100% en los ejes Y de valor
-                            else if (axis.id == AxisId.YLeft || axis.id == AxisId.YRight)
-                            {
-                                axis.autoRangeMin = false;
-                                axis.minValue = 0f;
-                                axis.autoRangeMax = false;
-                                axis.maxValue = 100f;
-                                axis.fontSize = 8; // Eje Y proporcional
-                            }
-                        }
-                    }
-                }
-
-                // Configurar la primera serie con los datos cinemáticos reales mapeados en C#
-                if (bridge.Profile.series != null && bridge.Profile.series.Count > 0)
-                {
-                    var s = bridge.Profile.series[0];
-                    if (s != null)
-                    {
-                        s.name = "Similitud Postural %";
-                        s.visible = true;
-                        s.type = SerieType.Bar;
-
-                        if (s.seriesData == null)
-                        {
-                            s.seriesData = new List<SeriesData>();
-                        }
-
-                        // Asegurar que la serie tenga exactamente la misma cantidad de puntos que las categorías activas
-                        int totalPuntos = etiquetasActivas.Count;
-                        while (s.seriesData.Count < totalPuntos) s.seriesData.Add(new SeriesData());
-                        if (s.seriesData.Count > totalPuntos) s.seriesData.RemoveRange(totalPuntos, s.seriesData.Count - totalPuntos);
-
-                        // Asignar coordenadas y valores directamente en memoria sin pasar por strings
-                        for (int i = 0; i < totalPuntos; i++)
-                        {
-                            var dp = s.seriesData[i];
-                            if (dp == null) dp = s.seriesData[i] = new SeriesData();
-                            dp.x = i;
-                            dp.y = valoresActivos[i];
-                            dp.value = valoresActivos[i];
-                        }
-
-                        // Registrar datos asignados reales en la consola para depuración
-                        System.Text.StringBuilder datasLog = new System.Text.StringBuilder();
-                        datasLog.AppendLine($"Datos asignados en {s.name} ({s.seriesData.Count} puntos):");
-                        for (int di = 0; di < s.seriesData.Count; di++)
-                        {
-                            var dp = s.seriesData[di];
-                            datasLog.AppendLine($"  Punto {di}: label={etiquetasActivas[di]}, y={dp.y}");
-                        }
-                        UnityEngine.Debug.Log($"<color=cyan>[DEBUG EASYCHART]</color> {datasLog.ToString()}");
-                    }
-
-                    // Ocultar y limpiar todas las demás series para evitar barras/leyendas redundantes (Serie 2, Serie 3)
-                    for (int i = 1; i < bridge.Profile.series.Count; i++)
-                    {
-                        var sExtra = bridge.Profile.series[i];
-                        if (sExtra != null)
-                        {
-                            sExtra.visible = false;
-                            sExtra.name = ""; // Vaciar nombre para eliminar Serie 2 y Serie 3 de la leyenda
-                            sExtra.seriesData?.Clear();
-                        }
-                    }
-                }
-
-                // Forzar la reconstrucción visual de la gráfica
-                bridge.Refresh();
-            }
-            
-            UnityEngine.Debug.Log("<color=green>[EASYCHART]</color> ¡Visualización asignada y renderizada con éxito en EasyChart!");
-        }
-        catch (System.Exception e)
-        {
-            UnityEngine.Debug.LogError($"[EASYCHART] Falló la inyección en memoria: {e.Message}\n{e.StackTrace}");
-        }
-    }
-
-    /// <summary>
-    /// Resuelve el índice anatómico estricto de la articulación (0 a 8).
-    /// </summary>
-    private int ObtenerIndiceArticulacion(string key)
-    {
-        string limpia = key.Replace("(deg)", "").Replace("_", "").Replace(" ", "").ToLower().Trim();
-
-        if (limpia.Equals("cadera")) return 0;
-        if (limpia.Contains("rodillaizq")) return 1;
-        if (limpia.Contains("tobilloizq")) return 2;
-        if (limpia.Contains("rodillader")) return 3;
-        if (limpia.Contains("tobilloder")) return 4;
-        if (limpia.Contains("hombroizq")) return 5;
-        if (limpia.Contains("codoizq")) return 6;
-        if (limpia.Contains("hombroder")) return 7;
-        if (limpia.Contains("cododer")) return 8;
-
-        return -1;
-    }
-
-    /// <summary>
-    /// Actualiza las barras UI tradicionales configuradas de forma manual en el Canvas.
-    /// </summary>
-    private void ActualizarGraficoFallback(Dictionary<string, float> importanciasParseadas)
-    {
-        foreach (var barra in barrasUI)
-        {
-            if (barra == null || string.IsNullOrEmpty(barra.nombreArticulacion)) continue;
-
-            string nombreClave = barra.nombreArticulacion.Trim();
-            float porcentaje = 0f;
-            bool encontrado = false;
-
-            foreach (var kvp in importanciasParseadas)
-            {
-                string keyLimpia = kvp.Key.Replace("(deg)", "").Replace("_", " ").Replace(" ", "").Trim().ToLower();
-                string inputLimpio = nombreClave.Replace("(deg)", "").Replace("_", " ").Replace(" ", "").Trim().ToLower();
-
-                if (keyLimpia.Equals(inputLimpio) || keyLimpia.Contains(inputLimpio) || inputLimpio.Contains(keyLimpia))
-                {
-                    porcentaje = kvp.Value;
-                    encontrado = true;
-                    break;
-                }
-            }
-
-            if (encontrado)
-            {
-                if (barra.imagenBarra != null)
-                {
-                    barra.imagenBarra.fillAmount = porcentaje / 100f;
-                    barra.imagenBarra.gameObject.SetActive(true);
-                }
-
-                if (barra.textoPorcentaje != null)
-                {
-                    barra.textoPorcentaje.text = $"{porcentaje:F1}%";
-                }
-            }
-            else
-            {
-                if (barra.imagenBarra != null) barra.imagenBarra.fillAmount = 0f;
-                if (barra.textoPorcentaje != null) barra.textoPorcentaje.text = "0.0%";
-            }
-        }
     }
 
     #region DIÁLOGO DE SELECCIÓN DE ARCHIVOS NATIVO (WIN32 P/INVOKE / EDITOR WINDOW)

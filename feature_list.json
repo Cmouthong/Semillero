@@ -83,7 +83,7 @@
       "title": "Pruebas de integración hardware con 6 nodos",
       "area": "integration",
       "priority": 2,
-      "status": "pending",
+      "status": "in_progress",
       "acceptance": [
         "6/6 MACs detectadas con macs_esp01.ps1 -Modo Receptor",
         "Cada nodo se mapea a un slot y se mueve en el avatar",

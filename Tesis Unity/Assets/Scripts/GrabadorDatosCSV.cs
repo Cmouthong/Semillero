@@ -68,17 +68,39 @@ public class GrabadorDatosCSV : MonoBehaviour
 
         foreach (var slot in configuracionSensores.sensores)
         {
-            if (slot == null) continue;
-            string mac = (slot.MacAddress != null) ? slot.MacAddress.Trim().ToUpper() : "";
-            if (string.IsNullOrEmpty(mac) || mac.Contains("INGRESE") || mac.Contains("MAC")) continue;
+            if (ObtenerMacDelSensor(slot, bone, palabraClave) != null) return true;
+        }
+        return false;
+    }
 
-            if (slot.HuesoAsociado == bone) return true;
-            if (slot.HuesoAsociado == HumanBodyBones.LastBone && !string.IsNullOrEmpty(slot.Nombre))
+    public bool TieneSensorActivoYTransmitiendo(HumanBodyBones bone, string palabraClave)
+    {
+        if (configuracionSensores?.sensores == null || sistemaConexion == null) return false;
+
+        foreach (var slot in configuracionSensores.sensores)
+        {
+            string mac = ObtenerMacDelSensor(slot, bone, palabraClave);
+            if (mac != null &&
+                sistemaConexion.SensoresActivos.TryGetValue(mac, out IMUData datos) && datos != null &&
+                sistemaConexion.UltimaVezVisto.TryGetValue(mac, out float ultimaVez) &&
+                Time.time - ultimaVez < 5f)
             {
-                if (slot.Nombre.ToLower().Contains(palabraClave.ToLower())) return true;
+                return true;
             }
         }
         return false;
+    }
+
+    private static string ObtenerMacDelSensor(SensorSlot slot, HumanBodyBones bone, string palabraClave)
+    {
+        string mac = slot?.MacAddress?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(mac) || mac.Contains("INGRESE") || mac.Contains("MAC")) return null;
+
+        bool coincide = slot.HuesoAsociado == bone ||
+            (slot.HuesoAsociado == HumanBodyBones.LastBone &&
+             !string.IsNullOrEmpty(slot.Nombre) &&
+             slot.Nombre.IndexOf(palabraClave, System.StringComparison.OrdinalIgnoreCase) >= 0);
+        return coincide ? mac : null;
     }
 
     public void IniciarGrabacion()

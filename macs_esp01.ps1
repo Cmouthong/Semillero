@@ -3,6 +3,8 @@
     Obtiene la direccion MAC de modulos ESP-01S (ESP8266) sin abrir Arduino IDE.
 
 .DESCRIPTION
+    Muestra el numero fijo por MAC del inventario de sensores de Unity.
+
     Modo Flasher:
         Lee la MAC directamente del ESP-01S colocado en el flasher FTDI (COM6).
         Usa esptool. No requiere receptor ni Arduino IDE.
@@ -54,6 +56,31 @@ function Normalizar-Mac {
         $partes += $hex.Substring($i, 2)
     }
     return ($partes -join ':')
+}
+
+function Leer-InventarioSensores {
+    $ruta = Join-Path $PSScriptRoot 'Tesis Unity\Assets\Configuracion de sensores\ConfiguracionSensores.asset'
+    $inventario = @{}
+    if (Test-Path -LiteralPath $ruta -PathType Leaf) {
+        $texto = Get-Content -LiteralPath $ruta -Raw
+        # Unity serializa el inventario como una lista entre campos de nivel superior.
+        $lista = [regex]::Match($texto, '(?ms)^  inventario:[ \t]*\r?\n(.*?)(?=^  \w+:|\z)')
+        $patron = '(?m)^  - numero: ([1-9][0-9]*)[ \t]*\r?\n    mac: ([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})[ \t]*\r?$'
+        foreach ($sensor in [regex]::Matches($lista.Groups[1].Value, $patron)) {
+            $inventario[(Normalizar-Mac $sensor.Groups[2].Value)] = $sensor.Groups[1].Value
+        }
+    }
+    if ($inventario.Count -eq 0) {
+        Write-Warning 'No se encontro el inventario de numeros de Unity. La lectura de MAC sigue disponible.'
+    }
+    return $inventario
+}
+
+function Obtener-NumeroSensor {
+    param([string]$Mac)
+
+    if ($numerosPorMac.ContainsKey($Mac)) { return $numerosPorMac[$Mac] }
+    return 'Sin asignar'
 }
 
 function Buscar-Esptool {
@@ -136,6 +163,7 @@ function Leer-DesdeFlasher {
     if ($mac) {
         Write-Host ''
         Write-Host "MAC del ESP-01S: $mac" -ForegroundColor Green
+        Write-Host "Numero asignado: $(Obtener-NumeroSensor $mac)" -ForegroundColor Green
     }
 }
 
@@ -182,11 +210,12 @@ function Leer-DesdeReceptor {
 
                         if (-not $macs.ContainsKey($mac)) {
                             $macs[$mac] = [pscustomobject]@{
+                                Numero    = Obtener-NumeroSensor $mac
                                 MAC       = $mac
                                 Paquetes  = 0
                                 UltimaVez = (Get-Date)
                             }
-                            Write-Host "Nuevo sensor: $mac" -ForegroundColor Green
+                            Write-Host "Nuevo sensor: $mac | Numero: $($macs[$mac].Numero)" -ForegroundColor Green
                         }
 
                         $macs[$mac].Paquetes++
@@ -224,7 +253,7 @@ function Leer-DesdeReceptor {
     $csv = Join-Path $PSScriptRoot 'macs_detectadas.csv'
     $macs.Values |
         Sort-Object MAC |
-        Select-Object MAC, Paquetes, UltimaVez |
+        Select-Object MAC, Paquetes, UltimaVez, Numero |
         Export-Csv -Path $csv -NoTypeInformation -Encoding UTF8
 
     Write-Host "Resultado guardado en: $csv" -ForegroundColor Cyan
@@ -271,17 +300,19 @@ function Invoke-Auditoria {
             continue
         }
 
+        $numero = Obtener-NumeroSensor $mac
         if ($detectadas.ContainsKey($mac)) {
-            Write-Host "OK: $mac SI transmitio en la ultima captura." -ForegroundColor Green
+            Write-Host "OK: $mac (numero: $numero) SI transmitio en la ultima captura." -ForegroundColor Green
             $estado = 'OK'
         }
         else {
-            Write-Host "ALERTA: $mac NO aparece en la ultima captura." -ForegroundColor Red
+            Write-Host "ALERTA: $mac (numero: $numero) NO aparece en la ultima captura." -ForegroundColor Red
             Write-Host '        Ese modulo no transmitio: revisa ESP-01S, alimentacion, antena o MAC destino.' -ForegroundColor Yellow
             $estado = 'NO_TRANSMITE'
         }
 
         $auditoria[$mac] = [pscustomobject]@{
+            Numero = $numero
             MAC    = $mac
             Estado = $estado
             Fecha  = (Get-Date)
@@ -305,18 +336,19 @@ function Invoke-Auditoria {
     if ($noAuditadas.Count -gt 0) {
         Write-Host ''
         Write-Host 'MACs detectadas que no pasaste por el flasher:' -ForegroundColor Yellow
-        $noAuditadas | Sort-Object | ForEach-Object { Write-Host " - $_" }
+        $noAuditadas | Sort-Object | ForEach-Object { Write-Host " - $_ (numero: $(Obtener-NumeroSensor $_))" }
     }
 
     $outCsv = Join-Path $PSScriptRoot 'macs_auditoria.csv'
     $auditoria.Values |
         Sort-Object MAC |
-        Select-Object MAC, Estado, Fecha |
+        Select-Object MAC, Estado, Fecha, Numero |
         Export-Csv -Path $outCsv -NoTypeInformation -Encoding UTF8
 
     Write-Host "Resultado guardado en: $outCsv" -ForegroundColor Cyan
 }
 
+$numerosPorMac = Leer-InventarioSensores
 switch ($Modo) {
     'Flasher'   { Leer-DesdeFlasher -Puerto $PuertoFlasher }
     'Receptor'  { Leer-DesdeReceptor -Puerto $PuertoReceptor -Segundos $Segundos }

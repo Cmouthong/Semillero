@@ -5,13 +5,13 @@ cd /d "%~dp0"
 :menu
 cls
 echo ============================================================
-echo   Obtener MAC de modulos ESP-01S - Tesis MoCap
+echo   Identificar modulos ESP-01S - Tesis MoCap
 echo ============================================================
 echo.
-echo   1. Leer MAC desde el flasher FTDI (COM6)
+echo   1. Leer MAC y numero asignado desde el flasher FTDI (COM6)
 echo      Un solo ESP-01S en modo PROG. No requiere Arduino.
 echo.
-echo   2. Detectar MACs desde el receptor (COM3, 1 Mbps)
+echo   2. Detectar MACs y numeros desde el receptor (COM3, 1 Mbps)
 echo      Todos los nodos encendidos. Cierra Tesis MoCap y Arduino.
 echo.
 echo   3. Auditar modulos: compara la ultima captura con el flasher

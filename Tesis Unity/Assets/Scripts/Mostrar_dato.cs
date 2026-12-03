@@ -27,10 +27,12 @@ public class Mostrar_dato : MonoBehaviour
 
         // 1. Mostrar el nombre SIEMPRE (incluso si no ha recibido datos ni está en el diccionario)
         string nombreSensor = "Desconocido";
+        int numeroSensor = 0;
         if (scriptConexion.configuracionSensores != null)
         {
             var slot = scriptConexion.configuracionSensores.ObtenerSensorPorMac(macLimpia);
             if (slot != null) nombreSensor = slot.Nombre;
+            numeroSensor = scriptConexion.configuracionSensores.ObtenerNumeroSensor(macLimpia);
         }
 
         // 2. Verificar estado de conexión
@@ -47,7 +49,9 @@ public class Mostrar_dato : MonoBehaviour
         // 3. Actualizar UI del Título (Se ejecuta SIEMPRE para evitar el "New Text")
         if (tituloTexto != null)
         {
-            tituloTexto.text = $"[{nombreSensor}] - {macLimpia}";
+            tituloTexto.text = numeroSensor > 0
+                ? $"[#{numeroSensor} · {nombreSensor}] - {macLimpia}"
+                : $"[{nombreSensor}] - {macLimpia}";
             tituloTexto.color = estaConectado ? new Color(0.2f, 0.8f, 0.2f) : Color.red; 
         }
 

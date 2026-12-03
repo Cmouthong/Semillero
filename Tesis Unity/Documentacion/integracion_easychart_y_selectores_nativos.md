@@ -1,5 +1,7 @@
 # Manual de Integración: EasyChart y Selectores de Archivos Nativos (Win32) en Unity 6
 
+> Referencia histórica: el proyecto actual usa el gráfico nativo descrito en el [roadmap de Unity](../../docs/unity-roadmap.md). Los pasos de EasyChart de este documento corresponden a la versión anterior.
+
 Este documento detalla la implementación, el flujo de arquitectura y los pasos paso a paso para configurar y utilizar el sistema de visualización interactiva **EasyChart** junto con los **Selectores de Archivos Nativos de WindowsExplorer** en la escena de comparación cinemática.
 
 ---

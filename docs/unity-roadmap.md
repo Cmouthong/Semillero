@@ -2,15 +2,21 @@
 
 ## Estado de la entrega
 
-`Tesis Unity/` es la fuente de trabajo. Se conservaron los siete scripts C# entregados en `Assets/Scripts` y se añadieron doce desde `Scripts_Unity`, con sus GUID originales. `ControladorHuesosMoCap`, `Conexion` y `MadgwickAHRS` ya están recuperados. El código recibido y el build 5.1.2 son referencias de versiones distintas; la combinación aún no se ha compilado.
+`Tesis Unity/` es la fuente de trabajo. Se conservaron los siete scripts C# entregados en `Assets/Scripts` y se añadieron doce desde `Scripts_Unity`, con sus GUID originales. `ControladorHuesosMoCap`, `Conexion` y `MadgwickAHRS` ya están recuperados y el proyecto compila en Unity 6000.5.8f1.
 
-Faltan `Packages/manifest.json`, `ProjectSettings/ProjectVersion.txt` y `ProjectSettings/EditorBuildSettings.asset`, además de assets y `.meta` referenciados por las escenas y prefabs. El archivo de proyecto generado daba **6000.5.8f1**; en este PC está **6000.5.9f1**. Recupera los originales antes de abrir la copia de trabajo por primera vez, especialmente los `.meta`, porque los GUID enlazan las escenas con los assets. `.\init.ps1 -RequireUnity` lista los problemas verificables. El ZIP `…-002.zip` archivado no contiene los tres archivos de configuración citados.
+Se reconstruyeron `Packages/manifest.json` a partir de `packages-lock.json`, `ProjectVersion.txt` a partir del log original y `EditorBuildSettings.asset` a partir del orden del último build y de los GUID registrados. Se restauraron también referencias de escenas y prefabs a partir de `Library/SourceAssetDB` y recursos de TextMesh Pro con los mismos GUID.
+
+El editor registrado es **6000.5.8f1 (5cb7df797b7d)** y está instalado en este PC. Unity en modo batch requiere una licencia activa.
+
+`EscenaComparacion` usa `GraficoSimilitudMoCap` (uGUI y TextMesh Pro) para mostrar los porcentajes que devuelve `comparar_sesiones.py`. Solo se dibujan las articulaciones con datos y cada barra usa una escala de 0 a 100 %. El botón **Iniciar** y el reporte desplazable de la escena usan controles nativos. La copia parcial de EasyChart quedó archivada en `C:\Semillero-local\EasyChart-parcial`.
+
+El botón **Guardar (aplicar cambios)** de `EscenaCapturaMoCap` conserva su enlace a `GuardarCambiosEIniciar`. Se reconstruyó `Assets/Prefabs/HumanM_Model.prefab` con el FBX humanoide original y se verificaron la malla, los huesos, la cámara, el grabador y el botón. Se regeneraron `Assets/Settings/PC_RPAsset.asset` y `PC_Renderer.asset` con los valores base de URP y sus GUID originales. En Unity se probó el movimiento de cinco segmentos por COM3 y el flujo de captura de dos CSV y comparación con reporte y cuatro barras. Falta repetir la prueba con el sensor de cadera activo y validar el ejecutable de Windows.
 
 ## Qué entra en Git
 
 - `Tesis Unity/Assets`, `Packages` y `ProjectSettings`: código, configuración, escenas y `.meta` originales. También se conservan las fuentes Python y la documentación técnica de la aplicación.
-- Quedan fuera los archivos generados (`Library`, `Logs`, `UserSettings`, proyectos de IDE y builds), el ejecutable instalado, archivos comprimidos de entrega y grabaciones. Para probar la comparación desde un clon, usa una captura de prueba o un CSV de referencia autorizado; para exportar video, prepara el auxiliar Python antes de empaquetar el build.
-- EasyChart, Kevin Iglesias Human Animations y RayznGames se conservan localmente en `Assets`; recupera los paquetes autorizados con sus `.meta` originales en esas mismas rutas al preparar otro equipo. No se incluyen en Git.
+- Quedan fuera los archivos generados (`Library`, `Logs`, `UserSettings`, proyectos de IDE y builds), el ejecutable instalado, archivos comprimidos de entrega y grabaciones. Para probar Comparación desde un clon, prepara el analizador con `codigos python/compilar_analizador.py` o coloca una copia autorizada de `comparar_sesiones.exe` en `codigos python/` antes de empaquetar. El postprocesador copia el auxiliar junto al ejecutable.
+- Kevin Iglesias Human Animations y RayznGames se conservan localmente en `Assets`. En otro equipo, descarga [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) y conserva `Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` con su `.meta` (GUID `2faa610713d3b3c439473daa55e8c60a`). El prefab de Tesis MoCap se versiona; el FBX y los demás assets de terceros quedan fuera de Git.
 - `C:\Semillero-local` conserva el ZIP recibido, las instantáneas, la copia del build, los archivos generados originales y los registros. Ver [verificación desde una copia limpia](verification.md#unity).
 
 ## H-005 — Calibración de montaje persistente por slot
