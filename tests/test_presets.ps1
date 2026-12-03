@@ -46,7 +46,7 @@ function Assert-Throws {
     }
 }
 
-$tempDir = Join-Path $root '.tmp-test'
+$tempDir = Join-Path ([IO.Path]::GetTempPath()) "mocap-presets-$([guid]::NewGuid())"
 $regTest = "HKCU:\Software\DefaultCompany\TesisHarnessTest_$PID"
 
 try {

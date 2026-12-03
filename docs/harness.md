@@ -26,6 +26,8 @@ Si `init.ps1` falla, no se avanza. Después:
 4. Cambiar su estado a `in_progress`.
 5. Anotar el plan en `progress/current.md`.
 
+Para tareas Unity, usa `.\init.ps1 -RequireUnity` al iniciar y al cerrar. Hay una comprobación estática y una aceptación por importación y build desde una copia limpia; ver [verificación de Unity](verification.md#unity). El entorno base sigue disponible para presets y firmware.
+
 ## Mapa de archivos
 
 | Ruta | Uso |

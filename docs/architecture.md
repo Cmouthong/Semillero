@@ -32,7 +32,7 @@
 - Mueve el avatar Humanoid.
 - Guarda MACs y mapas de ejes en PlayerPrefs.
 - No tiene selector de ejercicio. Sí tiene **auto-calibración T-pose** (`CalibrarTPose()`, tecla `C`) que captura una referencia por sensor y calcula la rotación relativa; lo que no persiste es un offset por slot entre sesiones.
-- Las fuentes están duplicadas: `TesisMoCap\Tesis_Data\` (copia del instalador) y `Scripts_Unity\` (otra instantánea del proyecto). Difieren en 12 de 17 archivos; ver `AGENTS.md` §5.6.
+- Las fuentes de trabajo están en `Tesis Unity\Assets\Scripts\`. Ver [el estado de recuperación](unity-roadmap.md).
 
 ### 4. Presets de ejes
 
@@ -53,7 +53,7 @@
 
 - **El receptor usa 1 Mbps**, no 921600. El manual de sistema está desactualizado.
 - **El paquete actual es de 22 bytes.** El código viejo de 20 bytes no es compatible.
-- **La app es un build de Unity.** Editar `.cs` en `Tesis_Data` o en `Scripts_Unity` no cambia el runtime.
+- **La app instalada es un build de Unity.** Los cambios en `Assets/Scripts` se incorporan al generar e instalar un nuevo build.
 - **Hay dos instalaciones de la app** con el mismo build (`Program Files (x86)` y la copia del workspace); el `Player.log` es compartido.
 - **Los presets se atan al slot corporal**, no al sensor físico, porque los sensores son intercambiables.
 - **La automatización real de ejes** requiere un offset persistente por slot; la auto-calibración T-pose ya existe en 5.1.2 (ver `docs/unity-roadmap.md`).

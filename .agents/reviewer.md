@@ -33,6 +33,6 @@ Devuelve solo: `done -> progress/review_<id>.md`.
 
 ## Reglas
 
-- No edites `scripts/`, `presets/`, `tests/` ni `TesisMoCap/`.
+- No edites `scripts/`, `presets/`, `tests/` ni `Tesis Unity/`.
 - Si falta evidencia, rechaza.
 - Si el problema es de entorno, recomienda `blocked`, no `done`.

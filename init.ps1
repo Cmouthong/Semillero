@@ -3,7 +3,10 @@
 # Ejecutar al comenzar una sesion y antes de declarar una feature como done.
 
 [CmdletBinding()]
-param()
+param(
+    [switch]$RequireUnity,
+    [string]$UnityEditorPath
+)
 
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
@@ -59,7 +62,9 @@ $required = @(
     'scripts\aplicar_preset_ejes.ps1',
     'scripts\capturar_preset_ejes.ps1',
     'scripts\presets_ejes.ps1',
+    'scripts\unity_preflight.ps1',
     'tests\test_presets.ps1',
+    'tests\test_unity_preflight.ps1',
     'tests\run_all.ps1',
     '.agents\leader.md',
     '.agents\implementer.md',
@@ -157,10 +162,37 @@ else {
     Write-Fail "No existe tests/run_all.ps1"
 }
 
-Write-Section "5. Hardware (solo advertencias)"
+Write-Section "5. Unity"
 
-$app = Join-Path $root 'TesisMoCap\Tesis.exe'
-if (Test-Path $app) { Write-Ok "Tesis.exe encontrado" } else { Write-Warn "No se encontro Tesis.exe" }
+if ($RequireUnity) {
+    try {
+        . (Join-Path $root 'scripts\unity_preflight.ps1')
+        $project = Join-Path $root 'Tesis Unity'
+        $issues = @(Get-UnityProjectIssues -Project $project -EditorPath $UnityEditorPath)
+        if ($issues.Count -eq 0) {
+            Write-Ok "Preflight de Unity paso (sin compilar ni ejecutar el editor)."
+        }
+        else {
+            $issues | ForEach-Object { Write-Fail $_ }
+        }
+    }
+    catch {
+        Write-Fail "No se pudo verificar Unity: $($_.Exception.Message)"
+    }
+}
+else {
+    Write-Host "       Sin verificar. Para trabajo en Unity: .\init.ps1 -RequireUnity"
+}
+
+Write-Section "6. Hardware (solo advertencias)"
+
+$app = Join-Path ${env:ProgramFiles(x86)} 'TesisMoCap\Tesis.exe'
+if (Test-Path -LiteralPath $app -PathType Leaf) {
+    Write-Ok "Tesis.exe instalado: $app"
+}
+else {
+    Write-Warn "No se encontro Tesis.exe en Program Files (x86)."
+}
 
 $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
 if (Test-Path $cli) { Write-Ok "arduino-cli encontrado" } else { Write-Warn "No se encontro arduino-cli" }
@@ -179,7 +211,7 @@ if (Get-Process -Name 'Tesis' -ErrorAction SilentlyContinue) {
     Write-Warn "Tesis esta abierto; cierralo antes de aplicar presets."
 }
 
-Write-Section "6. Resumen"
+Write-Section "7. Resumen"
 
 if ($script:ExitCode -eq 0) {
     Write-Ok "Entorno listo. Siguiente paso: leer feature_list.json y progress/current.md."

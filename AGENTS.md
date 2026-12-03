@@ -2,11 +2,11 @@
 
 > **Archivo de traspaso para agentes.** Léelo completo antes de tocar firmware, hardware o la aplicación.
 >
-> - **Última actualización:** 2026-12-02 (America/Bogota)
+> - **Última actualización:** 2026-12-03 (America/Bogota)
 > - **Estado:** firmware del receptor y de los nodos funcionando; la app `Tesis MoCap` ya recibe datos. Quedan pendientes la calibración de ejes por slot, la auditoría del sexto módulo y la integración con 6 nodos.
 > - **Objetivo inmediato:** mantener el sistema funcionando, calibrar ejes por slot y dejar lista la integración con 6 nodos. La app ya recibe datos; el siguiente trabajo es presets/montaje y auditoría de módulos.
-> - **Control de versiones:** repositorio git en rama `main` desde 2026-12-02; el build de la app está respaldado en `backups\` (ver `backups\MANIFEST.md`). No hay remoto configurado: el respaldo vive en este mismo disco.
-> - **Rutas verificadas:** las rutas de archivos y carpetas citadas en este documento se comprobaron contra el disco el 2026-12-02. `init.ps1` **no** valida estas rutas, solo el arnés: si mueves un archivo, actualiza este documento a mano (todavía no hay un test que detecte la deriva).
+> - **Control de versiones:** el código Unity se mantiene en `Tesis Unity\`. El ejecutable, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`. No hay remoto configurado.
+> - **Estado de Unity:** fuentes y escenas recuperadas parcialmente. `.\init.ps1 -RequireUnity` detalla los faltantes; ver `docs/unity-roadmap.md` antes de abrir el proyecto.
 
 ---
 
@@ -33,7 +33,7 @@ Reglas duras:
 - No declarar `done` sin `init.ps1` y tests verdes.
 - El líder no implementa; el implementador no se autoaprueba; el revisor no edita.
 - Los subagentes escriben en `progress/` y devuelven solo la ruta del reporte.
-- El proyecto Unity no está en el workspace; no intentar recompilar la app.
+- Para una tarea Unity, ejecutar `.\init.ps1 -RequireUnity` antes de editar y antes de cerrar. La verificación estática no sustituye importar, compilar y probar las escenas.
 
 ---
 
@@ -48,7 +48,7 @@ Reglas duras:
      Select-Object Status, Name, DeviceID
    ```
 3. Cierra el Monitor Serie de Arduino y desconecta el flasher FTDI antes de abrir `Tesis MoCap`.
-4. Abre `C:\Semillero\TesisMoCap\Tesis.exe`, entra a **Captura de datos**, escribe `COM3` y registra la MAC de cada nodo.
+4. Abre `C:\Program Files (x86)\TesisMoCap\Tesis.exe`, entra a **Captura de datos**, escribe `COM3` y registra la MAC de cada nodo.
 5. Si sigue sin funcionar, revisa `Player.log` y usa la sección 7 de este documento.
 
 ---
@@ -61,7 +61,7 @@ Sistema de captura de movimiento humano (MoCap) con:
 - **Estación central:** **ESP32 DevKit V1** (ESP32-WROOM-32 clásico, no ESP32-S3) + USB CP2102.
 - **Comunicación nodo → receptor:** **ESP-NOW**, canal 1, ~60 Hz.
 - **Comunicación receptor → PC:** serial USB a **1.000.000 baudios**, tramas de texto.
-- **Aplicación:** **Tesis MoCap 5.1.2** (Unity 6000.5.8f1), instalada en `C:\Semillero\TesisMoCap\`.
+- **Aplicación:** **Tesis MoCap 5.1.2** (Unity 6000.5.8f1), instalada en `C:\Program Files (x86)\TesisMoCap\`.
 - **Uso:** la app filtra los datos con Madgwick, mueve un avatar 3D y permite grabar/comparar sesiones.
 
 Flujo:
@@ -86,7 +86,7 @@ Flujo:
 | Flasher ESP-01S | **“ESP prog V1.0 IOTMCU”**, chip USB **FTDI FT232R**, puerto **COM6** |
 | Driver del flasher | FTDI VCP **2.12.36.20** ya instalado en este PC |
 | Driver del receptor | Silicon Labs **CP210x** ya instalado |
-| App | `C:\Semillero\TesisMoCap\Tesis.exe` |
+| App | `C:\Program Files (x86)\TesisMoCap\Tesis.exe` |
 
 > El flasher **no es CH340**. Es FTDI FT232R (`VID_0403&PID_6001`). Si se usa en otro PC, el driver oficial es
 > <https://ftdichip.com/drivers/vcp-drivers/>.
@@ -193,7 +193,7 @@ $sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
 ### 3.3 Compatibilidad crítica
 
 - El par **válido** es `sketch_oct23a.ino` (receptor) + `sketch_oct23b.ino` (emisor). Ambos usan el paquete de **22 bytes**.
-- El código viejo del repositorio `MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Emisor.cpp` y `Receptor.cpp` usa **20 bytes** y **no es compatible** con `sketch_oct23a`.
+- El código viejo en `references\firmware-legacy\ICM20948\Emisor.cpp` y `Receptor.cpp` usa **20 bytes** y **no es compatible** con `sketch_oct23a`.
 - El receptor descarta cualquier paquete cuyo tamaño no sea exactamente `sizeof(PacketEstruct) == 22`.
 - No mezclar versiones nuevas y viejas.
 
@@ -211,7 +211,7 @@ $sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
 | Fin de línea | `\n` |
 | Codificación | ASCII |
 
-La app `Tesis MoCap` y el visor HTML (`MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html`) abren a **1.000.000**. El manual de usuario también dice 1 Mbps. El “Manual de Sistema” menciona 921600 en una sección marcada `[CONFIRMAR]`; está desactualizado.
+La app `Tesis MoCap` y el visor HTML (`references\firmware-legacy\ICM20948\Test_dersarollo 2.html`) abren a **1.000.000**. El manual de usuario también dice 1 Mbps. El “Manual de Sistema” menciona 921600 en una sección marcada `[CONFIRMAR]`; está desactualizado.
 
 ---
 
@@ -222,17 +222,17 @@ La app `Tesis MoCap` y el visor HTML (`MOCAP_ESP-ESP32series_IMU_MPU9250_ICM2094
 - Instalador: `C:\Users\<usuario>\Downloads\Instalador_TesisMoCap_v5.1.2.exe` (en este PC está en `%USERPROFILE%\Downloads`).
 - **Hay dos copias de la app en este PC**, y son el mismo build (mismo `Assembly-CSharp.dll`):
   - `C:\Program Files (x86)\TesisMoCap\` — **instalación real** (fecha 2026-08-19), 353 MB.
-  - `C:\Semillero\TesisMoCap\` — copia de trabajo dentro del workspace (2026-12-02), 261 MB.
+  - `C:\Semillero-local\TesisMoCap\` — copia archivada fuera del repositorio (261 MB).
   - El `Player.log` es **único** para ambas (`%LOCALAPPDATA%Low\DefaultCompany\Tesis\Player.log`). Para saber cuál se ejecutó, mira la primera línea: `Mono path[0] = '...\Tesis_Data\Managed'`.
-- Ejecutable: `C:\Semillero\TesisMoCap\Tesis.exe` (o el de `Program Files (x86)`).
+- Ejecutable: `C:\Program Files (x86)\TesisMoCap\Tesis.exe`.
 - Versión: **5.1.2**
 - Motor: **Unity 6000.5.8f1**
-- Carpetas de la copia del workspace:
+- Carpetas de la copia archivada:
   - `Tesis_Data\` — datos y **archivos `.cs` de referencia**
   - `codigos python\` — scripts de comparación/video (`comparar_sesiones.py`, etc.)
   - `Registros_MoCap\` — grabaciones (vacía actualmente)
   - `Videos\`
-- **Importante:** los `.cs` dentro de `Tesis_Data` son código fuente de referencia, pero la app ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. **Editar un `.cs` no cambia la app** sin recompilar el proyecto Unity (que no está en el workspace). Ver 5.6 para la segunda copia de fuentes.
+- **Importante:** la app instalada ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. El código editable está en `Tesis Unity\Assets\Scripts\`; sus cambios requieren compilar e instalar un nuevo build. Ver 5.6.
 
 ### 5.2 Logs y configuración
 
@@ -260,7 +260,7 @@ Get-Content "$env:USERPROFILE\AppData\LocalLow\DefaultCompany\Tesis\Player.log" 
 
 ### 5.3 Cómo abre el puerto (`Conexion.cs`)
 
-Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\Conexion.cs`
+Archivo de referencia del ejecutable: `C:\Semillero-local\TesisMoCap\Tesis_Data\Conexion.cs`.
 
 - `portName` por defecto: `"COM2"`.
 - `BAUD_RATE = 1000000`.
@@ -287,7 +287,7 @@ Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\Conexion.cs`
 
 ### 5.4 Cómo se elige el puerto al iniciar (`GestorConfiguracionInicial.cs`)
 
-Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionInicial.cs`
+Archivo de referencia del ejecutable: `C:\Semillero-local\TesisMoCap\Tesis_Data\GestorConfiguracionInicial.cs`.
 
 - `InicializarPuertoCOM()`:
   - Obtiene `SerialPort.GetPortNames()`.
@@ -320,21 +320,11 @@ Archivo de referencia: `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionIn
 - La UI de MAC acepta texto sin colons y lo formatea (`FilaConfiguracionSensor.FormatearAMacEstandar`).
 - Las MAC se guardan en `PlayerPrefs` como `MoCap_MAC_<Nombre>`.
 
-### 5.6 Fuentes `.cs`: dos copias divergentes
+### 5.6 Fuente de trabajo de Unity
 
-Hay **dos** copias del código C# y no son iguales (verificado 2026-12-02):
-
-| Copia | Contenido | Qué es |
-|---|---|---|
-| `TesisMoCap\Tesis_Data\` | 17 `.cs` + 17 `.meta` | Copia que viaja con el instalador **5.1.2**. |
-| `Scripts_Unity\` | 19 `.cs` + 19 `.meta` | Otra instantánea del proyecto; **+2 scripts**: `ControladorVistaCamara.cs` y `SuperposicionAngulosArticulares.cs`. |
-
-- De los **17 archivos compartidos, 12 difieren**: `Conexion.cs`, `ControladorHuesosMoCap.cs`, `MadgwickAHRS.cs`, `Mostrar_dato.cs`, `GrabadorDatosCSV.cs`, `GrabadorVideoMoCap.cs`, `ComparadorSesionesMoCap.cs`, `CalculadorTallaBicicleta.cs`, `GestorMenuPrincipal.cs`, `Controlador_paneles.cs`, `SensorConfig.cs`, `UnityMcpBridge.cs`. Los 5 idénticos son `ControladorModoVentana.cs`, `ControladorSensibilidadUI.cs`, `FilaConfiguracionSensor.cs`, `GestorConfiguracionInicial.cs` y `GestorUI_MoCap.cs`.
-- En lo que importa al diagnóstico (apertura del puerto, `DtrEnable/RtsEnable`, fallback, `MoCap_COM`), **ambas copias se comportan igual**: `ConnectToPort()` y `InicializarPuertoCOM()` no cambiaron.
-- La app ejecuta `Tesis_Data\Managed\Assembly-CSharp.dll`. **Ninguna carpeta se ejecuta**; sirven para leer el comportamiento.
-- Comprobado en el DLL: existe la clase `ControladorVistaCamara` y **no** existe `SuperposicionAngulosArticulares`. O sea, el build es una mezcla y no coincide exactamente con ninguna de las dos carpetas.
-- **El build 5.1.2 ya trae auto-calibración T-pose**: `ControladorHuesosMoCap.cs` tiene `sensorRotCalibracion`, `sensorYawCalibracion` y `CalibrarTPose()` (tecla `C`). Ver 8.5.5 para lo que sí falta.
-- Regla: si hay que cambiar la app, la referencia válida es el proyecto Unity completo; estas carpetas solo documentan. Ver `docs/unity-roadmap.md`.
+- `Tesis Unity\Assets\Scripts\` conserva los siete scripts de la entrega e incorpora los doce que faltaban desde `Scripts_Unity`, con sus `.meta` originales. Cinco scripts presentes difieren de esa instantánea; se conservaron los de la entrega.
+- La instantánea completa `Scripts_Unity` quedó en `C:\Semillero-local\Scripts_Unity\`. Los `.cs` de la copia instalada se archivan con el ejecutable.
+- **El build 5.1.2 ya trae auto-calibración T-pose** (tecla `C`); el proyecto recuperado también contiene `CalibrarTPose()`. La persistencia por slot y la sustitución de los mapas siguen pendientes. Ver `docs/unity-roadmap.md`.
 
 ---
 
@@ -493,7 +483,7 @@ La app instalada es un build de Unity. Los `.cs` de `Tesis_Data` **no se ejecuta
 
 Para corregir de verdad el comportamiento de puerto habría que:
 
-1. Conseguir el proyecto Unity original (no está en `C:\Semillero`).
+1. Completar la entrega de `Tesis Unity\` y validar una importación limpia (faltantes en `docs/unity-roadmap.md`).
 2. Cambiar `Conexion.ConnectToPort()` para:
    - preferir explícitamente COM3 o el puerto configurado,
    - no abrir Bluetooth/flasher como fallback,
@@ -717,17 +707,15 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 | `C:\Semillero\presets_ejes.bat` | Menú para doble clic del gestor de presets |
 | `C:\Semillero\tests\test_presets.ps1` | Pruebas del gestor de presets (142 assertions) |
 | `C:\Semillero\tests\run_all.ps1` | Ejecuta todos los `test_*.ps1` |
-| `C:\Semillero\backups\` | Respaldo de `Assembly-CSharp.dll` + `MANIFEST.md` |
-| `C:\Semillero\Scripts_Unity\` | Segunda copia de fuentes C# de la app (19 `.cs`); no se ejecuta. Ver 5.6 |
-| `C:\Semillero\TesisMoCap\` | Copia de la app 5.1.2 (la instalación real está en `C:\Program Files (x86)\TesisMoCap\`) |
-| `C:\Semillero\TesisMoCap\Tesis_Data\Conexion.cs` | Lógica serial de referencia |
-| `C:\Semillero\TesisMoCap\Tesis_Data\GestorConfiguracionInicial.cs` | Selección de puerto/MAC |
-| `C:\Semillero\TesisMoCap\Tesis_Data\Mostrar_dato.cs` | Estado “SENSOR FUERA DE LÍNEA” |
-| `C:\Semillero\TesisMoCap\Tesis_Data\SensorConfig.cs` | Slots de sensores |
-| `C:\Semillero\MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\` | Repositorio viejo de referencia (20 bytes) |
-| `C:\Semillero\MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html` | Visor HTML de referencia (1 Mbps, formato actual) |
-| `C:\Semillero\Manual de Usuario Semillero.docx` | Manual de usuario (1 Mbps, hardware) |
-| `C:\Semillero\Manual de Sistema_Semillero_GIMATICA.docx` | Manual de sistema (tiene secciones desactualizadas) |
+| `Tesis Unity\` | Proyecto Unity parcialmente recuperado |
+| `Tesis Unity\Assets\Scripts\` | Fuente C# de trabajo (19 scripts) |
+| `scripts\unity_preflight.ps1` | Verificaciones estáticas del proyecto Unity |
+| `backups\MANIFEST.md` | Ubicación y SHA-256 del DLL archivado |
+| `C:\Semillero-local\` | Entrega original, respaldo y ejecutables locales |
+| `references\firmware-legacy\` | Firmware viejo de referencia (20 bytes) |
+| `references\firmware-legacy\ICM20948\Test_dersarollo 2.html` | Visor HTML de referencia (1 Mbps, formato actual) |
+| `docs\manuales\Manual de Usuario Semillero.docx` | Manual de usuario (1 Mbps, hardware) |
+| `docs\manuales\Manual de Sistema_Semillero_GIMATICA.docx` | Manual de sistema (tiene secciones desactualizadas) |
 
 ---
 
@@ -738,11 +726,8 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 - `Manual de Usuario Semillero.docx` sí coincide con 1 Mbps.
 - `sketch_oct23a.ino` dice “ESP32-S3” en el comentario, pero funciona en **ESP32 DevKit V1 clásica**.
 - El código viejo `ICM20948/Emisor.cpp` y `Receptor.cpp` usa **20 bytes**; el actual usa **22**.
-- El visor HTML `MOCAP_ESP-ESP32series_IMU_MPU9250_ICM20948_ESPNOW-main\ICM20948\Test_dersarollo 2.html` abre a **1.000.000** y parsea el formato actual; úsalo como referencia. (Antes este documento lo citaba como si estuviera en la raíz del workspace: no lo estaba.)
-- **Dos copias de fuentes C# divergentes** (`Tesis_Data\` y `Scripts_Unity\`, 12 de 17 archivos distintos). Decir “el código de la app” sin aclarar cuál es ambiguo; ver 5.6.
-- Este documento decía que la app estaba “instalada en `C:\Semillero\TesisMoCap\`”. La **instalación real** está en `C:\Program Files (x86)\TesisMoCap\`; la del workspace es una copia. Corregido en 5.1.
+- El visor HTML de `references\firmware-legacy\ICM20948\` abre a **1.000.000** y parsea el formato actual.
 - `docs/unity-roadmap.md` trataba H-005 como si el offset hubiera que “agregarlo”. El build 5.1.2 ya lo trae parcialmente (ver 8.5.5).
-- `docs/verification.md` y `init.ps1` solo validan el arnés y los presets: **ninguno detecta rutas rotas en los `.md`**.
 
 ---
 
@@ -753,9 +738,9 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 - **No** uses 5 V en el ESP-01S.
 - **No** grabes `sketch_oct23b` en la ESP32 ni `sketch_oct23a` en un ESP-01S.
 - **No** mezcles firmware de 20 bytes con el receptor de 22 bytes.
-- **No** edites los `.cs` de `Tesis_Data` **ni de `Scripts_Unity`** esperando cambios en runtime; hay que recompilar el proyecto Unity.
+- Cambia el código de la app en `Tesis Unity\Assets\Scripts\` y genera un nuevo build cuando se complete la entrega.
 - **No** cambies el baudios del receptor sin cambiar también la app y el visor.
-- **No** restaures `Assembly-CSharp.dll` solo en la copia del workspace: si lanzas la app de `Program Files (x86)`, esa es la que hay que restaurar.
+- Para restaurar `Assembly-CSharp.dll` en la copia que ejecutas, sigue `backups/MANIFEST.md`.
 - Antes de parchear `Assembly-CSharp.dll`, haz una copia de respaldo.
 
 ---
@@ -771,7 +756,7 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 - [ ] Probar con **un solo nodo** y una sola extremidad.
 - [ ] Verificar que el panel del sensor cambie de `SENSOR FUERA DE LÍNEA` a datos.
 - [ ] Si la app sigue sin datos, probar COM3 con PowerShell y revisar `DtrEnable/RtsEnable`.
-- [ ] Si se requiere una corrección permanente, conseguir el proyecto Unity y corregir `Conexion.ConnectToPort()` / `GestorConfiguracionInicial.InicializarPuertoCOM()`.
+- [ ] Completar la entrega Unity y validar el build antes de corregir `Conexion.ConnectToPort()` / `GestorConfiguracionInicial.InicializarPuertoCOM()`.
 
 ---
 

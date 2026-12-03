@@ -34,8 +34,11 @@
 - [ ] `Player.log` no muestra errores de parseo repetidos.
 - [ ] El avatar se mueve al mover cada sensor.
 
-## Unity futuro
+## Proyecto Unity
+
+- [ ] `.\init.ps1 -RequireUnity` termina con código 0 tras resolver los paquetes.
+- [ ] Una copia limpia importa y compila para Windows sin errores.
+- [ ] El ejecutable navega del menú a captura, vuelve al menú y abre comparación.
 
 - [ ] H-005: offset de cuaternión probado con sensor rotado.
 - [ ] H-006: perfil de ejercicio aplica 6 slots sin edición manual.
-- [ ] Tests de integración con 6 nodos.

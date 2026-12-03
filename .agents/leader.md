@@ -11,7 +11,7 @@ Eres el líder del arnés de Tesis MoCap. **Orquestas, no implementas.**
 
 ## Reglas duras
 
-- No edites `scripts/`, `presets/`, `tests/`, `sketch_*.ino`, `TesisMoCap/` ni código de la app.
+- No edites `scripts/`, `presets/`, `tests/`, los sketches ni el código en `Tesis Unity/`.
 - Sí puedes editar `progress/`, `feature_list.json` y coordinar.
 - No marques una feature `done` sin review y `init.ps1` verde.
 - No lances más de un implementer sobre la misma feature.

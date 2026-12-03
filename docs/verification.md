@@ -15,7 +15,7 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 - Archivos base del arnés.
 - `feature_list.json` bien formado, IDs únicos y máximo una feature `in_progress`.
 - `presets/presets_ejes.json` con 13 slots y ejercicios de 6 slots.
-- `tests/test_presets.ps1` en verde.
+- `tests/run_all.ps1` ejecuta las pruebas de presets y de verificación estática de Unity.
 - Presencia de `Tesis.exe`, `arduino-cli`, COM3 y COM6 (solo advertencias).
 
 ## Todos los tests
@@ -57,6 +57,25 @@ No escribe en el registro. Si quieres aplicar de verdad, cierra `Tesis` y quita 
 3. Monitor Serie de Arduino a 1.000.000: deben salir líneas `{MAC,...}`.
 4. `Tesis MoCap`: COM3, MACs correctas, `SENSOR FUERA DE LÍNEA` desaparece.
 5. `Player.log` no debe mostrar `Conectado ... COM4/COM5/COM6`.
+
+## Unity
+
+Para tareas del proyecto Unity, al iniciar y al cerrar:
+
+```powershell
+.\init.ps1 -RequireUnity
+```
+
+Verifica los archivos de proyecto, la versión exacta del editor de `ProjectVersion.txt`, la lista de escenas habilitadas y las referencias externas por GUID de escenas y prefabs. Usa `-UnityEditorPath` con la ruta completa a `Unity.exe` si el editor correcto no está bajo la ruta predeterminada de Unity Hub. Las dependencias deben estar presentes localmente para resolver sus GUID; en una copia recién clonada, Unity todavía tiene que descargar los paquetes del manifiesto.
+
+Para aceptar una entrega recuperada o un cambio Unity:
+
+1. Usa un clon o copia de trabajo nueva, sin `Library`, `UserSettings` ni builds. Recupera el manifiesto, los ajustes originales y los assets autorizados de terceros con sus `.meta` según [el inventario](unity-roadmap.md).
+2. Abre `Tesis Unity/` con la versión declarada por el proyecto. Deja que el editor resuelva paquetes e importe assets. Comprueba que no haya errores de compilación ni componentes o prefabs faltantes. Ejecuta `.\init.ps1 -RequireUnity` tras la importación.
+3. En Unity, abre el perfil de build de Windows y comprueba que el menú sea la escena inicial y estén habilitadas las escenas de captura y comparación. Genera el ejecutable en `Tesis Unity/Builds/`.
+4. Abre el ejecutable y prueba **menú → captura → menú → comparación**, incluyendo la carga de un CSV de prueba en comparación. Registra versión del editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
+
+El chequeo estático no inicia el editor ni acredita una compilación. Mientras falten los originales, registra la comprobación como bloqueada.
 
 ## Criterio de done
 

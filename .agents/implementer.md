@@ -12,7 +12,7 @@ Implementas **una sola feature** del arnés de Tesis MoCap.
 ## Reglas
 
 - Solo tocas los archivos de la feature.
-- No tocas `TesisMoCap/` sin autorización explícita.
+- En tareas de `Tesis Unity/`, ejecuta `.\init.ps1 -RequireUnity` y sigue `docs/verification.md`.
 - No mezclas features.
 - No marcas `done`; solo `in_progress` al empezar.
 - No inventas datos de hardware.

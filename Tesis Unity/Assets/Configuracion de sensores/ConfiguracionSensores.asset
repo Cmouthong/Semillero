@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 947c1656565163f4ea55a2c7e38964ea, type: 3}
+  m_Name: ConfiguracionSensores
+  m_EditorClassIdentifier: Assembly-CSharp::SensorConfig
+  sensores:
+  - Nombre: Cadera
+    MacAddress: 84:CC:A8:12:34:50
+    HuesoAsociado: 0
+  - Nombre: Pecho
+    MacAddress: 84:CC:A8:12:34:51
+    HuesoAsociado: 8
+  - Nombre: Cabeza
+    MacAddress: 84:CC:A8:12:34:52
+    HuesoAsociado: 10
+  - Nombre: Brazo Izquierdo
+    MacAddress: 84:CC:A8:12:34:53
+    HuesoAsociado: 13
+  - Nombre: Antebrazo Izquierdo
+    MacAddress: 84:CC:A8:12:34:54
+    HuesoAsociado: 15
+  - Nombre: Brazo Derecho
+    MacAddress: 84:CC:A8:12:34:55
+    HuesoAsociado: 14
+  - Nombre: Antebrazo Derecho
+    MacAddress: 84:CC:A8:12:34:56
+    HuesoAsociado: 16
+  - Nombre: Muslo Izquierdo
+    MacAddress: 84:CC:A8:12:34:57
+    HuesoAsociado: 1
+  - Nombre: Pierna Izquierda
+    MacAddress: 84:CC:A8:12:34:58
+    HuesoAsociado: 3
+  - Nombre: Pie Izquierdo
+    MacAddress: 84:CC:A8:12:34:59
+    HuesoAsociado: 5
+  - Nombre: Muslo Derecho
+    MacAddress: 84:CC:A8:12:34:60
+    HuesoAsociado: 2
+  - Nombre: Pierna Derecha
+    MacAddress: 84:CC:A8:12:34:61
+    HuesoAsociado: 4
+  - Nombre: Pie Derecho
+    MacAddress: 84:CC:A8:12:34:62
+    HuesoAsociado: 6

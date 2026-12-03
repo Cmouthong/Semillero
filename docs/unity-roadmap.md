@@ -1,12 +1,23 @@
 # Roadmap Unity
 
-El workspace **no** tiene el proyecto Unity (`Assets/`, `ProjectSettings/`, `Packages/`). Tiene el build instalado y dos copias de scripts C# (`TesisMoCap\Tesis_Data\`, 17 archivos; `Scripts_Unity\`, 19 archivos), que divergen entre sí. Para cambiar la app de verdad hace falta el proyecto completo. Este documento deja el plan para cuando esté disponible.
+## Estado de la entrega
 
-## H-005 — Offset de cuaternión por sensor
+`Tesis Unity/` es la fuente de trabajo. Se conservaron los siete scripts C# entregados en `Assets/Scripts` y se añadieron doce desde `Scripts_Unity`, con sus GUID originales. `ControladorHuesosMoCap`, `Conexion` y `MadgwickAHRS` ya están recuperados. El código recibido y el build 5.1.2 son referencias de versiones distintas; la combinación aún no se ha compilado.
+
+Faltan `Packages/manifest.json`, `ProjectSettings/ProjectVersion.txt` y `ProjectSettings/EditorBuildSettings.asset`, además de assets y `.meta` referenciados por las escenas y prefabs. El archivo de proyecto generado daba **6000.5.8f1**; en este PC está **6000.5.9f1**. Recupera los originales antes de abrir la copia de trabajo por primera vez, especialmente los `.meta`, porque los GUID enlazan las escenas con los assets. `.\init.ps1 -RequireUnity` lista los problemas verificables. El ZIP `…-002.zip` archivado no contiene los tres archivos de configuración citados.
+
+## Qué entra en Git
+
+- `Tesis Unity/Assets`, `Packages` y `ProjectSettings`: código, configuración, escenas y `.meta` originales. También se conservan las fuentes Python y la documentación técnica de la aplicación.
+- Quedan fuera los archivos generados (`Library`, `Logs`, `UserSettings`, proyectos de IDE y builds), el ejecutable instalado, archivos comprimidos de entrega y grabaciones. Para probar la comparación desde un clon, usa una captura de prueba o un CSV de referencia autorizado; para exportar video, prepara el auxiliar Python antes de empaquetar el build.
+- EasyChart, Kevin Iglesias Human Animations y RayznGames se conservan localmente en `Assets`; recupera los paquetes autorizados con sus `.meta` originales en esas mismas rutas al preparar otro equipo. No se incluyen en Git.
+- `C:\Semillero-local` conserva el ZIP recibido, las instantáneas, la copia del build, los archivos generados originales y los registros. Ver [verificación desde una copia limpia](verification.md#unity).
+
+## H-005 — Calibración de montaje persistente por slot
 
 Objetivo: eliminar los dropdowns de ejes y aceptar cualquier rotación de montaje.
 
-**Estado real (2026-12-02):** parte de esto **ya está implementado** en el build 5.1.2. `ControladorHuesosMoCap.cs` ya tiene `sensorRotCalibracion` y `CalibrarTPose()`, y calcula `qRelLocal = Inverse(sensorRotCalibracion[bone]) * rawSensorRot`. Por lo tanto H-005 no es “agregar el offset”, sino:
+**Estado:** `ControladorHuesosMoCap.cs` ya guarda `sensorRotCalibracion` al calibrar la T-pose y calcula una rotación relativa. H-005 sigue bloqueada hasta validar el proyecto recuperado. El trabajo pendiente es:
 
 1. persistir la referencia/el offset **por slot** (hoy se recalcula al arrancar o con `C`),
 2. hacer que **sustituya** a `mapX/mapY/mapZ` en vez de convivir con ellos,

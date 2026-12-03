@@ -16,11 +16,11 @@ Actúa como el rol `leader` de `.agents/leader.md`. **Orquestas, no implementas.
 
 ## Reglas
 
-- No edites `scripts/`, `presets/`, `tests/`, `sketch_*.ino` ni `TesisMoCap/`.
+- No edites `scripts/`, `presets/`, `tests/`, los sketches ni `Tesis Unity/`.
 - Usa un subagente `implementer` para código y uno `reviewer` para validar.
 - Los subagentes escriben en `progress/` y devuelven solo la ruta.
 - No marques `done` sin `init.ps1` verde y revisión.
-- El proyecto Unity no está en el workspace; no intentes recompilar la app.
+- Para tareas Unity, ejecuta `.\init.ps1 -RequireUnity` y aplica `docs/verification.md`.
 
 ## Handoff
 

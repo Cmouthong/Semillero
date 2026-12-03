@@ -16,18 +16,34 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# --- App Unity instalada (build de ~261 MB) ---
-# Se ignora el build completo; solo se conservan las fuentes de referencia .cs
-# y los scripts de Python, que son texto y documentan lo que ejecuta la app.
-TesisMoCap/*
-!TesisMoCap/Tesis_Data/
-!TesisMoCap/codigos python/
-TesisMoCap/Tesis_Data/*
-!TesisMoCap/Tesis_Data/*.cs
-!TesisMoCap/Tesis_Data/*.cs.meta
-TesisMoCap/codigos python/*
-!TesisMoCap/codigos python/*.py
-!TesisMoCap/codigos python/*.spec
+# --- Proyecto Unity: fuentes, escenas y configuracion ---
+/Tesis Unity/Library/
+/Tesis Unity/Temp/
+/Tesis Unity/Obj/
+/Tesis Unity/Logs/
+/Tesis Unity/UserSettings/
+/Tesis Unity/Builds/
+/Tesis Unity/.vs/
+/Tesis Unity/*.csproj
+/Tesis Unity/*.sln
+/Tesis Unity/*.slnx
+/Tesis Unity/codigos python/dist/
+/Tesis Unity/codigos python/*.exe
+/Tesis Unity/Registros_MoCap/
+/Tesis Unity/Videos/
+
+# Assets de terceros: importar localmente desde la distribucion autorizada.
+/Tesis Unity/Assets/EasyChart/
+/Tesis Unity/Assets/EasyChart.meta
+/Tesis Unity/Assets/Kevin Iglesias/
+/Tesis Unity/Assets/Kevin Iglesias.meta
+/Tesis Unity/Assets/RayznGames/
+/Tesis Unity/Assets/RayznGames.meta
+
+# Build instalado y entregas comprimidas.
+/TesisMoCap/
+/Tesis-*.zip
+/backups/*.dll
 
 # --- Driver de terceros (se descarga del fabricante) ---
 CP210x_Universal_Windows_Driver/

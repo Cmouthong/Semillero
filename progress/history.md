@@ -29,3 +29,10 @@
   - `MoCap_COM` está guardado como `COM3`.
 - Se alinearon `README.md`, `docs/architecture.md`, `docs/unity-roadmap.md`, `progress/current.md` y `backups/MANIFEST.md`.
 - Verificado: `sketch_oct23a` compila (880.332 bytes flash, 46.072 bytes RAM); el core `esp8266` **no** está instalado en este equipo.
+
+## 2026-12-03 — Recuperación y preparación de Unity para Git
+
+- Se integraron los doce scripts faltantes desde `Scripts_Unity` conservando sus GUID; se mantuvieron los siete scripts existentes. Se recuperaron las fuentes Python que faltaban.
+- Se añadió `init.ps1 -RequireUnity`, una prueba automatizada de sus diagnósticos y el procedimiento de verificación desde un clon limpio.
+- El build instalado, los respaldos binarios, el ZIP, las fotos sueltas y los datos locales quedaron en `C:\Semillero-local\`. Los manuales quedaron en `docs/manuales/` y el firmware de referencia en `references/firmware-legacy/`.
+- H-005 y H-006 siguen bloqueadas por archivos originales ausentes y por la validación pendiente del proyecto Unity.

@@ -1,13 +1,13 @@
 # Respaldos
 
-Copia de los artefactos binarios que no se pueden reconstruir desde este workspace.
+Inventario de los binarios archivados fuera de Git en `C:\Semillero-local\backups\`.
 
 ## Assembly-CSharp.dll — app Tesis MoCap 5.1.2
 
 | Campo | Valor |
 |---|---|
 | Archivo | `Assembly-CSharp_v5.1.2_original.dll` |
-| Origen | `TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
+| Origen | `C:\Semillero-local\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` (copia archivada) |
 | Version de Unity | 6000.5.8.6076383 |
 | Tamano | 134.656 bytes |
 | SHA256 | `6485E21C4D904CE021F002B1865BC03F686EA6BBDB12EE4CC21BE50B44038308` |
@@ -24,7 +24,7 @@ esta copia es la unica forma de volver al comportamiento original.
 ### Como verificar que sigue intacto
 
 ```powershell
-(Get-FileHash .\backups\Assembly-CSharp_v5.1.2_original.dll -Algorithm SHA256).Hash
+(Get-FileHash 'C:\Semillero-local\backups\Assembly-CSharp_v5.1.2_original.dll' -Algorithm SHA256).Hash
 # Debe devolver 6485E21C4D904CE021F002B1865BC03F686EA6BBDB12EE4CC21BE50B44038308
 ```
 
@@ -35,15 +35,16 @@ La app existe **dos veces** en este PC y el respaldo solo sobrescribe una copia 
 | Instalacion | Ruta del DLL |
 |---|---|
 | Instalacion real | `C:\Program Files (x86)\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
-| Copia del workspace | `C:\Semillero\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
+| Copia archivada | `C:\Semillero-local\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll` |
 
 ```powershell
-# Copia del workspace
-Copy-Item .\backups\Assembly-CSharp_v5.1.2_original.dll `
-  .\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll -Force
+$respaldo = 'C:\Semillero-local\backups\Assembly-CSharp_v5.1.2_original.dll'
+
+# Copia archivada
+Copy-Item $respaldo 'C:\Semillero-local\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll' -Force
 
 # Instalacion real (requiere permisos de administrador)
-Copy-Item .\backups\Assembly-CSharp_v5.1.2_original.dll `
+Copy-Item $respaldo `
   'C:\Program Files (x86)\TesisMoCap\Tesis_Data\Managed\Assembly-CSharp.dll' -Force
 ```
 
