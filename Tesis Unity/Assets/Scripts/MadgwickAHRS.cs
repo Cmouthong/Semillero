@@ -39,6 +39,7 @@ public class MadgwickAHRS
     private float _currentTrust = 1f;
     private int _initialConvergenceSamples = 0;
     private bool _initializedFromAccel = false;
+    private readonly bool preservarYawRelativo;
 
     // Campos de compatibilidad con telemetría de temperatura y calibración externa
     public float TemperaturaActual = 25f;
@@ -46,10 +47,13 @@ public class MadgwickAHRS
     private bool _temperaturaInicializada = false;
     public bool IsCalibratingGyro = false;
 
-    public MadgwickAHRS(float beta = 0.013f)
+    public MadgwickAHRS(float beta = 0.013f, bool preservarYawRelativo = false)
     {
         this.BetaBase = beta;
+        this.preservarYawRelativo = preservarYawRelativo;
     }
+
+    internal bool TieneReferenciaGravedad => _initializedFromAccel;
 
     /// <summary>
     /// Restablece el cuaternión a identidad y limpia acumuladores de calibración.
@@ -160,7 +164,9 @@ public class MadgwickAHRS
         float gyroMagCorrectedDeg = Mathf.Sqrt(gxCorr * gxCorr + gyCorr * gyCorr + gzCorr * gzCorr) * Mathf.Rad2Deg;
 
         // 3. Calibración automática continua del Bias en reposo
-        bool isStationary = (gyroMagCorrectedDeg < StationaryThreshold) &&
+        // Con 6-DoF el giro lento alrededor de gravedad no se distingue del sesgo.
+        // Montaje conserva el giro y usa el bias ya corregido en el emisor.
+        bool isStationary = !preservarYawRelativo && (gyroMagCorrectedDeg < StationaryThreshold) &&
                             (Mathf.Abs(accelMagnitude - gravityRef) < (gravityRef * 0.10f));
 
         if (isStationary)
@@ -219,7 +225,7 @@ public class MadgwickAHRS
         float gyroTiltDeg = Mathf.Sqrt(gxTilt * gxTilt + gyTilt * gyTilt + gzTilt * gzTilt) * Mathf.Rad2Deg;
         float omegaYawDeg = Mathf.Abs(omegaYawRad) * Mathf.Rad2Deg;
 
-        if (omegaYawDeg < 6.0f || omegaYawDeg < 0.65f * gyroTiltDeg)
+        if (!preservarYawRelativo && (omegaYawDeg < 6.0f || omegaYawDeg < 0.65f * gyroTiltDeg))
         {
             gxRad = gxTilt;
             gyRad = gyTilt;
@@ -228,7 +234,7 @@ public class MadgwickAHRS
 
         // Zona muerta general para inclinación (Pitch/Roll)
         float gyroMagnitude = Mathf.Sqrt(gxRad * gxRad + gyRad * gyRad + gzRad * gzRad) * Mathf.Rad2Deg;
-        if (gyroMagnitude < GyroDeadzone)
+        if (!preservarYawRelativo && gyroMagnitude < GyroDeadzone)
         {
             gxRad = 0f;
             gyRad = 0f;
@@ -304,7 +310,7 @@ public class MadgwickAHRS
         // Aplicamos una rotación inversa de gauge sobre el eje Z de la Tierra que preserva de forma 100% exacta
         // el vector de gravedad (gxGrav, gyGrav, gzGrav) mientras devuelve psi suavemente a 0° (QZ -> 0).
         float r14 = Mathf.Sqrt(q1 * q1 + q4 * q4);
-        if (r14 > 0.05f)
+        if (!preservarYawRelativo && r14 > 0.05f)
         {
             float halfPsi = Mathf.Atan2(q4, q1);
             float maxHalfPsi = 10.0f * Mathf.Deg2Rad; // Permite hasta ±20° de giro axial instantáneo

@@ -5,7 +5,7 @@
 > - **Última actualización:** 2026-12-03 (America/Bogota)
 > - **Estado:** firmware del receptor y de los nodos funcionando; la app `Tesis MoCap` ya recibe datos. Quedan pendientes la calibración de ejes por slot, la auditoría del sexto módulo y la integración con 6 nodos.
 > - **Objetivo inmediato:** mantener el sistema funcionando, calibrar ejes por slot y dejar lista la integración con 6 nodos. La app ya recibe datos; el siguiente trabajo es presets/montaje y auditoría de módulos.
-> - **Control de versiones:** el código Unity se mantiene en `Tesis Unity\`. El ejecutable, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`. No hay remoto configurado.
+> - **Control de versiones:** el código Unity se mantiene en `Tesis Unity\`. El ejecutable, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`. El repositorio tiene configurado el remoto `origin`.
 > - **Estado de Unity:** fuentes y escenas recuperadas parcialmente. `.\init.ps1 -RequireUnity` detalla los faltantes; ver `docs/unity-roadmap.md` antes de abrir el proyecto.
 
 ---
@@ -211,7 +211,7 @@ $sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
 | Fin de línea | `\n` |
 | Codificación | ASCII |
 
-La app `Tesis MoCap` y el visor HTML (`references\firmware-legacy\ICM20948\Test_dersarollo 2.html`) abren a **1.000.000**. El manual de usuario también dice 1 Mbps. El “Manual de Sistema” menciona 921600 en una sección marcada `[CONFIRMAR]`; está desactualizado.
+La app `Tesis MoCap` y el visor HTML (`references\firmware-legacy\ICM20948\Test_dersarollo 2.html`) abren a **1.000.000**, igual que indican ambos manuales. El valor `921600` que aparece como `Upload Speed` en la captura del manual de usuario se aplica a la carga del firmware.
 
 ---
 
@@ -395,7 +395,7 @@ La app `Tesis MoCap` no está mostrando los sensores / no mueve el avatar, aunqu
 
 6. **Baudios incorrectos.**
    - La app usa 1.000.000; el receptor usa 1.000.000. Si se cambia uno, no se comunican.
-   - El “Manual de Sistema” menciona 921600, pero el código y el manual de usuario usan 1 Mbps.
+   - Ambos manuales especifican 1 Mbps para la captura; la velocidad de carga del firmware se configura por separado.
 
 7. **Firmware viejo de 20 bytes.**
    - Si algún nodo tiene el `Emisor.cpp` viejo, el receptor descarta sus paquetes por tamaño.
@@ -715,15 +715,14 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 | `references\firmware-legacy\` | Firmware viejo de referencia (20 bytes) |
 | `references\firmware-legacy\ICM20948\Test_dersarollo 2.html` | Visor HTML de referencia (1 Mbps, formato actual) |
 | `docs\manuales\Manual de Usuario Semillero.docx` | Manual de usuario (1 Mbps, hardware) |
-| `docs\manuales\Manual de Sistema_Semillero_GIMATICA.docx` | Manual de sistema (tiene secciones desactualizadas) |
+| `docs\manuales\Manual de Sistema_Semillero_GIMATICA.docx` | Manual de sistema (protocolo actual y diagramas históricos identificados) |
 
 ---
 
 ## 10. Inconsistencias documentales
 
-- El `README.md` del repositorio viejo habla de **quaterniones de 16 bytes** y otro formato; no aplica al firmware actual.
-- `Manual de Sistema_Semillero_GIMATICA.docx` menciona **JSON** y **921600 baudios** con `[CONFIRMAR]`; el código actual usa **texto CSV** y **1.000.000**.
-- `Manual de Usuario Semillero.docx` sí coincide con 1 Mbps.
+- El `README.md` del repositorio viejo y los diagramas históricos del manual de sistema muestran **cuaterniones de 16 bytes**. La operación actual usa **22 bytes binarios por ESP-NOW** y **texto CSV por serial a 1.000.000 baudios**.
+- Ambos manuales describen el protocolo actual. Las figuras históricas y las capturas ilustrativas se identifican en sus respectivas secciones.
 - `sketch_oct23a.ino` dice “ESP32-S3” en el comentario, pero funciona en **ESP32 DevKit V1 clásica**.
 - El código viejo `ICM20948/Emisor.cpp` y `Receptor.cpp` usa **20 bytes**; el actual usa **22**.
 - El visor HTML de `references\firmware-legacy\ICM20948\` abre a **1.000.000** y parsea el formato actual.

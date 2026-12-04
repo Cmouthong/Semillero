@@ -58,6 +58,8 @@ No escribe en el registro. Si quieres aplicar de verdad, cierra `Tesis` y quita 
 4. `Tesis MoCap`: COM3, MACs correctas, `SENSOR FUERA DE LÍNEA` desaparece.
 5. `Player.log` no debe mostrar `Conectado ... COM4/COM5/COM6`.
 
+Para verificar descartes en H-007, captura 32 s de COM3 a 1.000.000 baudios con los seis nodos transmitiendo. Comprueba que las seis MAC esperadas aparecen en las tramas y que `rx` avanza en los informes `[STATS]` de cada nodo. Registra los contadores globales de descartes por tamaño y por cola llena: ambos deben indicar cero durante la prueba. Si el firmware no muestra un contador, su ausencia no demuestra que esté en cero.
+
 ## Unity
 
 Para tareas del proyecto Unity, al iniciar y al cerrar:

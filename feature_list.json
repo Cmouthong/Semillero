@@ -1,6 +1,6 @@
 {
   "project": "Tesis MoCap",
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -57,8 +57,8 @@
       "title": "Unity: persistir la calibración de montaje por slot",
       "area": "unity",
       "priority": 3,
-      "status": "blocked",
-      "blocked_by": "Unity 6000.5.8f1 ya compila y ejecuta las escenas en el Editor. Sigue pendiente validar la importación y compilación desde un clon limpio.",
+      "status": "in_progress",
+      "notes": "Detección de reposo validada con tramas reales. El control alineado recuperó la referencia exacta sin C, pero el neutro mundial varió 18,92°. El segundo remontaje conservó el neutro tras recalibrar (0,69° a 44,14°); el siguiente ajuste midió 56,05° frente al alineado. Falta comprobar el montaje a 30°, girar y reiniciar. Evidencia: progress/current.md.",
       "acceptance": [
         "En T-pose se guarda la referencia del sensor y del hueso por slot y se recupera tras reiniciar",
         "En runtime se aplica q_offset sin depender de mapX/mapY/mapZ",
@@ -71,7 +71,7 @@
       "area": "unity",
       "priority": 3,
       "status": "blocked",
-      "blocked_by": "Requiere una importación y compilación limpias del proyecto recuperado y que H-005 esté terminada.",
+      "blocked_by": "La importación y compilación limpias ya están verificadas. H-006 espera a que H-005 termine.",
       "acceptance": [
         "El perfil incluye slots activos, MACs, mapas y CSV de referencia",
         "Al cambiar de ejercicio se aplican los 6 slots sin editar dropdowns a mano",
@@ -83,8 +83,8 @@
       "title": "Pruebas de integración hardware con 6 nodos",
       "area": "integration",
       "priority": 2,
-      "status": "in_progress",
-      "notes": "COM3 detectó las seis MAC y se verificó el movimiento de cinco segmentos con el montaje real; el usuario confirmó que el #4 (cadera) funciona pero no puede cargarlo todavía. Pendientes: probar la cadera cuando esté disponible y verificar rechazos por tamaño, que el firmware actual no contabiliza.",
+      "status": "done",
+      "notes": "COM3 detectó las seis MAC y Unity verificó el movimiento individual de los seis segmentos con el montaje real. Tres informes completos registraron cero descartes por tamaño y por cola llena durante 32 s con los seis nodos. Revisión independiente aprobada en progress/review_H-007.md.",
       "acceptance": [
         "6/6 MACs detectadas con macs_esp01.ps1 -Modo Receptor",
         "Cada nodo se mapea a un slot y se mueve en el avatar",
@@ -96,7 +96,8 @@
       "title": "Actualizar manuales y README del proyecto",
       "area": "docs",
       "priority": 3,
-      "status": "pending",
+      "status": "done",
+      "notes": "README y ambos manuales alineados al protocolo vigente. Revisión independiente aprobada: 61 números de página y 8 vínculos de los índices verificados en Word.",
       "acceptance": [
         "README.md explica arranque, arnés, presets y hardware",
         "Manual de usuario y manual de sistema se alinean a 1 Mbps y al formato actual",

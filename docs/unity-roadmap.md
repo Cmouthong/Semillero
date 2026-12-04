@@ -21,30 +21,22 @@ El botón **Guardar (aplicar cambios)** de `EscenaCapturaMoCap` conserva su enla
 
 ## H-005 — Calibración de montaje persistente por slot
 
-Objetivo: eliminar los dropdowns de ejes y aceptar cualquier rotación de montaje.
+En el proyecto Unity, pulsa **C** en Captura con los sensores activos y quietos en T-pose. Se guardan en PlayerPrefs las orientaciones de referencia del sensor y del hueso bajo `MoCap_MontajeV1_<Slot>_<Hueso>_<MAC>`. Calibra de nuevo si cambias la orientación de montaje o usas otra MAC en ese slot. Volver a una combinación ya calibrada recupera su propia referencia; cambiar la MAC no borra la anterior. La calibración automática, los sensores fuera de línea y las tramas antiguas que ya traen cuaternión no escriben estas claves.
 
-**Estado:** `ControladorHuesosMoCap.cs` ya guarda `sensorRotCalibracion` al calibrar la T-pose y calcula una rotación relativa. H-005 sigue bloqueada hasta validar el proyecto recuperado. El trabajo pendiente es:
+**C** comprueba cada slot con una ventana móvil de 0,65–0,80 s de tramas crudas, sin huecos mayores de 150 ms y con la última muestra dentro de esos mismos 150 ms. Exige que la magnitud de la **media vectorial** del giroscopio sea ≤0,35 °/s, su RMS ≤1,25 °/s y ningún pico supere 3 °/s. La media detecta giros coherentes aunque sean lentos; el RMS evita que la agitación se cancele. Se mantiene la exigencia de aceleración cercana a 1 g (±8 %), dirección estable y concordancia con la gravedad estimada. Consulta `[MOCAP T-pose]` en el log para ver qué slots guardaron o por qué se rechazaron. Un rechazo conserva la referencia y la animación actual del slot. La ventana no prueba la postura ni distingue un giro por debajo de su umbral de un sesgo residual, o toda aceleración sostenida de la gravedad. **R** recarga la configuración. Si el slot, hueso, MAC y sesión no cambian, mantiene el neutro temporal legacy y no rearma la autocalibración.
 
-1. persistir la referencia/el offset **por slot** (hoy se recalcula al arrancar o con `C`),
-2. hacer que **sustituya** a `mapX/mapY/mapZ` en vez de convivir con ellos,
-3. verificar el resultado con sensores rotados.
+Para los slots calibrados, Captura calcula la orientación candidata como `q_sensor_actual * inverse(q_sensor_ref) * q_hueso_ref` en el marco del avatar, antes de aplicar las restricciones anatómicas, la estabilización opcional y el suavizado. El cuaternión del sensor usa una conversión fija de los ejes de Madgwick a los de Unity, independiente de los dropdowns. Los dropdowns siguen disponibles para slots sin referencia, tramas antiguas y consumidores del cuaternión legacy. El protocolo, las lecturas crudas y el formato de grabación no cambian. Este cambio requiere un nuevo build para llegar al ejecutable instalado.
 
-Diseño original (sirve igual, con la salvedad anterior):
+### Arranque y rumbo
 
-1. Agregar a `SensorSlot` un `Quaternion offset` o cuatro floats `offsetX/Y/Z/W`.
-2. En `ControladorHuesosMoCap`:
-   - En T-pose, guardar `q_sensor_ref` y `q_hueso_ref` por slot.
-   - Calcular `q_offset` de modo que el sensor y el hueso coincidan en la pose neutral.
-   - En runtime aplicar `q_hueso = q_sensor * inverse(q_sensor_ref) * q_hueso_ref` (ajustar según la convención de la app).
-3. Eliminar o dejar como override los `mapX/mapY/mapZ`.
-4. Guardar los offsets en el `SensorConfig` o en PlayerPrefs.
-5. Test: sensor rotado 30 grados en un banco; el avatar debe moverse igual que con el sensor alineado.
+Madgwick 6-DoF observa la gravedad y puede integrar giros relativos, pero **una T-pose inmóvil no determina el rumbo**. En la rama de montaje, el yaw lento necesita conservar el giro medido: no se emplean la zona muerta, el aprendizaje de sesgo en Unity, el retorno de yaw a cero ni la congelación visual de reposo de la rama legacy. Se usa el sesgo ya corregido en el emisor. Cualquier sesgo residual puede aparecer como deriva y el ruido puede verse en reposo; la gravedad no permite separar ambos de un giro vertical lento. El magnetómetro se sigue recibiendo como telemetría. El offset corrige la relación rígida sensor–hueso cuando el marco horizontal del filtro coincide con el marco de captura; no alinea por sí solo marcos con rumbos de origen distintos.
 
-Criterio de aceptación:
+1. Para una prueba reproducible con **30° de inclinación sin giro inicial de rumbo**, marca los ejes horizontales del banco y la pose neutra del segmento. Inicia la recepción con el segmento estable en esa pose, sin mover el sensor durante el arranque. En Captura, pulsa **C** cuando las lecturas estén estables.
+2. Prueba giros conocidos alrededor de dos ejes horizontales del banco (por ejemplo, X y Z). Vuelve a la pose neutra entre giros. Usa **Cadera** para una prueba de ejes sin las restricciones de codo y rodilla.
+3. Reinicia Captura o reconecta y repite exactamente el arranque en la pose marcada, antes de la primera trama. Repite los dos giros **sin pulsar C**. Un cambio en la inclinación inicial cambia el marco de arranque; esperar quieto después de haber empezado en otra pose no recupera el marco anterior.
+4. Si el montaje incluye un rumbo inicial desconocido, necesitas un segundo dato físico además de la gravedad. Una forma de darlo es iniciar cada sesión con el sensor quieto en una plantilla orientada respecto al banco/cuerpo (ejes de Madgwick convertidos a X derecha, Y arriba, Z frente), luego colocarlo en el montaje manteniendo el flujo y hacer la T-pose. Si reinicias el filtro, repite el arranque en esa plantilla y vuelve a colocar el sensor con el mismo montaje. Sin ese arranque referenciado, una calibración estática no garantiza que un giro real alrededor de X se represente alrededor de X. La plantilla y la deriva durante esa maniobra requieren verificación física.
 
-- No hace falta configurar ejes a mano.
-- El offset sobrevive a reinicios.
-- Funciona con los 6 sensores intercambiados.
+El banco programático de [H-005](../progress/impl_H-005.md) verifica dos ejes y persistencia entre procesos de Editor. La validación con el sensor físico se coordina aparte.
 
 ## H-006 — Selector de perfil de ejercicio
 

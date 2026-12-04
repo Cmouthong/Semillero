@@ -14,6 +14,8 @@ public class IMUData
     public float ax, ay, az, gx, gy, gz, mx, my, mz;
     public float qx, qy, qz, qw;
     public float temp;
+    [NonSerialized] internal bool muestraCruda;
+    [NonSerialized] internal Quaternion? orientacionFija;
 }
 
 public class Conexion : MonoBehaviour
@@ -89,6 +91,21 @@ public class Conexion : MonoBehaviour
     public float gyroDeadzoneGlobal = 1.0f;
 
     [System.NonSerialized] public Dictionary<string, MadgwickAHRS> filtrosMadgwick = new Dictionary<string, MadgwickAHRS>();
+    private sealed class EstadoMontaje
+    {
+        public MadgwickAHRS filtro;
+        public double ultimaMuestra = double.NegativeInfinity;
+        public readonly Queue<(double tiempo, Vector3 gyro, Vector3 gravedad)> quietud =
+            new Queue<(double tiempo, Vector3 gyro, Vector3 gravedad)>();
+    }
+
+    private const double VentanaQuietud = 0.65;
+    private const double MaximoIntervaloMuestra = 0.15;
+    private const float MaximoGiroMedio = 0.35f;
+    private const float MaximoGiroRms = 1.25f;
+    private const float MaximoPicoGiro = 3f;
+    private readonly Dictionary<string, EstadoMontaje> estadosMontaje = new Dictionary<string, EstadoMontaje>();
+    internal int SesionOrientacion { get; private set; }
     private Dictionary<string, float> ultimoTiempoTrama = new Dictionary<string, float>();
     private Dictionary<string, float> ultimoTimestampSensor = new Dictionary<string, float>();
     private Dictionary<string, int> contadorPaquetes = new Dictionary<string, int>();
@@ -112,6 +129,7 @@ public class Conexion : MonoBehaviour
                 filtro.Beta = betaFiltro;
             }
         }
+        foreach (var estado in estadosMontaje.Values) estado.filtro.Beta = betaFiltro;
         Debug.Log($"<color=cyan>[MADGWICK SENSIBILIDAD]</color> Beta ajustado a: {betaFiltro:F3}");
     }
 
@@ -187,9 +205,19 @@ public class Conexion : MonoBehaviour
     {
         Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
 
+        ReiniciarRecepcion();
+        CambiarSensibilidad(sensibilidadGlobal);
+        lastMessageTime = Time.time;
+        ConnectToPort();
+    }
+
+    private void ReiniciarRecepcion()
+    {
+        SesionOrientacion++;
         SensoresActivos.Clear();
         UltimaVezVisto.Clear();
         filtrosMadgwick.Clear();
+        estadosMontaje.Clear();
         ultimoTiempoTrama.Clear();
         ultimoTimestampSensor.Clear();
         contadorPaquetes.Clear();
@@ -211,10 +239,6 @@ public class Conexion : MonoBehaviour
                 }
             }
         }
-
-        CambiarSensibilidad(sensibilidadGlobal);
-        lastMessageTime = Time.time;
-        ConnectToPort();
     }
 
     void ConnectToPort()
@@ -371,6 +395,81 @@ public class Conexion : MonoBehaviour
         return true;
     }
 
+    private void ActualizarOrientacionFija(IMUData datos, float dt)
+    {
+        datos.muestraCruda = true;
+        if (!EsMacFormatoValido(datos.mac)) return;
+        estadosMontaje.TryGetValue(datos.mac, out EstadoMontaje estado);
+        float aceleracion2 = datos.ax * datos.ax + datos.ay * datos.ay + datos.az * datos.az;
+        if (!float.IsFinite(aceleracion2) || aceleracion2 < 0.00000001f ||
+            !float.IsFinite(datos.gx) || !float.IsFinite(datos.gy) || !float.IsFinite(datos.gz) ||
+            !float.IsFinite(dt))
+        {
+            estado?.quietud.Clear();
+            return;
+        }
+
+        if (estado == null)
+        {
+            estado = new EstadoMontaje { filtro = new MadgwickAHRS(betaFiltro, preservarYawRelativo: true) };
+            estadosMontaje.Add(datos.mac, estado);
+        }
+
+        MadgwickAHRS filtro = estado.filtro;
+        filtro.Update6DoF(datos.gx, datos.gy, datos.gz, datos.ax, datos.ay, datos.az, dt);
+        if (filtro.TieneReferenciaGravedad)
+        {
+            // Ejes polares (X,Y,Z) de Madgwick -> (X,Z,Y) de Unity (Z arriba -> Y arriba).
+            // Al cambiar de mano, la parte vectorial del cuaternión se transforma como pseudovector.
+            datos.orientacionFija = new Quaternion(-filtro.QuaternionX, -filtro.QuaternionZ,
+                -filtro.QuaternionY, filtro.QuaternionW);
+        }
+
+        double ahora = Time.realtimeSinceStartupAsDouble;
+        float magnitud = Mathf.Sqrt(aceleracion2);
+        float gravedad = magnitud > 100f ? 1000f : magnitud > 4f ? 9.81f : 1f;
+        Vector3 accelUnity = new Vector3(datos.ax, datos.az, datos.ay) / magnitud;
+        Vector3 giro = new Vector3(datos.gx, datos.gy, datos.gz);
+        if (ahora - estado.ultimaMuestra > MaximoIntervaloMuestra) estado.quietud.Clear();
+        estado.ultimaMuestra = ahora;
+        if (datos.orientacionFija is Quaternion fija &&
+            giro.sqrMagnitude <= MaximoPicoGiro * MaximoPicoGiro &&
+            Mathf.Abs(magnitud - gravedad) <= 0.08f * gravedad &&
+            Vector3.Dot(fija * accelUnity, Vector3.up) >= 0.9986f) // ≈ 3° respecto a la gravedad del filtro
+        {
+            while (estado.quietud.Count > 0 &&
+                ahora - estado.quietud.Peek().tiempo > VentanaQuietud + MaximoIntervaloMuestra)
+                estado.quietud.Dequeue();
+
+            estado.quietud.Enqueue((ahora, giro, accelUnity));
+        }
+        else
+        {
+            estado.quietud.Clear();
+        }
+    }
+
+    internal bool HayQuietudParaMontaje(string mac)
+    {
+        if (!estadosMontaje.TryGetValue(mac, out EstadoMontaje estado) || estado.quietud.Count == 0 ||
+            Time.realtimeSinceStartupAsDouble - estado.ultimaMuestra > MaximoIntervaloMuestra ||
+            estado.ultimaMuestra - estado.quietud.Peek().tiempo < VentanaQuietud) return false;
+
+        // El promedio vectorial detecta giro coherente; el RMS impide que mucha agitación se cancele.
+        Vector3 gravedadInicial = estado.quietud.Peek().gravedad;
+        Vector3 sumaGiro = Vector3.zero;
+        float sumaCuadrados = 0f;
+        foreach (var muestra in estado.quietud)
+        {
+            if (Vector3.Dot(muestra.gravedad, gravedadInicial) < 0.9998f) return false; // ≈ 1.1°
+            sumaGiro += muestra.gyro;
+            sumaCuadrados += muestra.gyro.sqrMagnitude;
+        }
+        int total = estado.quietud.Count;
+        return sumaGiro.sqrMagnitude <= MaximoGiroMedio * MaximoGiroMedio * total * total &&
+            sumaCuadrados <= MaximoGiroRms * MaximoGiroRms * total;
+    }
+
     void ProcessData(string rawData)
     {
         try 
@@ -459,6 +558,7 @@ public class Conexion : MonoBehaviour
 
                         if (sensorData.temp > 0f) filtro.UpdateTemperature(sensorData.temp);
                         filtro.Update6DoF(sensorData.gx, sensorData.gy, sensorData.gz, sensorData.ax, sensorData.ay, sensorData.az, dt);
+                        ActualizarOrientacionFija(sensorData, dt);
 
                         float qwRaw = filtro.QuaternionW;
                         float qxRaw = filtro.QuaternionX;
@@ -652,6 +752,7 @@ public class Conexion : MonoBehaviour
                         // Ejecutar filtro Madgwick 6-DoF con seguimiento térmico sobre los ejes raw (para estabilidad matemática de las ecuaciones)
                         if (sensorData.temp > 0f) filtro.UpdateTemperature(sensorData.temp);
                         filtro.Update6DoF(sensorData.gx, sensorData.gy, sensorData.gz, sensorData.ax, sensorData.ay, sensorData.az, dt);
+                        ActualizarOrientacionFija(sensorData, dt);
 
                         float qwRaw = filtro.QuaternionW;
                         float qxRaw = filtro.QuaternionX;
@@ -693,6 +794,8 @@ public class Conexion : MonoBehaviour
             }
 
             string macRecibida = sensorData.mac.Trim().ToUpper();
+            if (!sensorData.muestraCruda && estadosMontaje.TryGetValue(macRecibida, out EstadoMontaje estado))
+                estado.quietud.Clear();
             RegistrarMacDetectada(macRecibida);
 
             if (!SensoresActivos.ContainsKey(macRecibida))
@@ -714,6 +817,8 @@ public class Conexion : MonoBehaviour
                     existData.qx = sensorData.qx;
                     existData.qy = sensorData.qy;
                     existData.qz = sensorData.qz;
+                    existData.muestraCruda = sensorData.muestraCruda;
+                    existData.orientacionFija = sensorData.orientacionFija;
                     // Persistir lecturas de telemetría y datos crudos para grabación CSV
                     existData.ax = sensorData.ax;
                     existData.ay = sensorData.ay;
@@ -755,6 +860,10 @@ public class Conexion : MonoBehaviour
             serialPort.Close();
             Debug.Log("<color=yellow>[SERIAL]</color> Puerto cerrado correctamente.");
         }
+
+        while (messageQueue.TryDequeue(out _)) { }
+        foreach (var mac in SensoresActivos.Keys) UltimaVezVisto[mac] = float.NegativeInfinity;
+        foreach (var estado in estadosMontaje.Values) estado.quietud.Clear();
     }
 
     void OnApplicationQuit() 

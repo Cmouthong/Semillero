@@ -63,3 +63,51 @@
 - El usuario confirmó que el sensor #4 (cadera) funciona correctamente; la prueba de movimiento de la cadera queda aplazada hasta que pueda cargarlo, sin bloquear el resto del trabajo.
 - **Cierre de sesión:** el usuario pidió dejar H-007 en pausa y terminar la sesión. No se modificó el firmware del receptor; el contador de paquetes rechazados por tamaño sigue pendiente. H-007 permanece como única feature `in_progress` y es el punto de retoma. El build abortado en `C:\Semillero-local\tesis-release-3da8d6e` terminó con Unity exit=1 y sin `Tesis.exe`; no es una entrega.
 - Se fijó en `docs/harness.md` y `.agents/leader.md` la regla de una feature por sesión, trabajada hasta cerrarla o declararla `blocked`, sin mezclar trabajo de otras features.
+
+## 2026-12-04 — Reanudación de H-007
+
+- Se retomó H-007 como única feature activa. La siguiente tarea es comprobar en Unity que el sensor #4, montado en la cadera, mueve el segmento correcto del avatar. Se inició `init.ps1 -RequireUnity`.
+- `init.ps1 -RequireUnity` y las dos suites pasaron. Windows no detectó COM3 ni COM6 durante el arranque; la prueba de cadera quedó pendiente de que el receptor aparezca como COM3 y el #4 esté encendido.
+- Con el receptor conectado, Unity recibió el #4 (`CC:50:E3:3B:C4:81`) por COM3 y verificó que el hueso `Hips` giró 5,1°. Quedó validado el movimiento individual de los seis segmentos. H-007 sigue abierta por la comprobación pendiente de descartes por tamaño.
+
+## 2026-12-04 — Diagnóstico de descartes del receptor
+
+- Se continuó H-007 con la instrumentación de descartes por tamaño. `init.ps1` y las dos suites pasaron al iniciar.
+- Tras reconectar el receptor y encender los seis sensores, se recibieron entre 735 y 747 tramas por sensor en 12 s a 1.000.000 baudios. Los seis reportaron `perdidos=0` en el firmware anterior.
+- La captura de control de 32 s con el firmware anterior recibió 1.956–2.053 tramas por nodo. Los cuatro reportes por nodo mostraron `perdidos=0`; no hubo avisos de cola llena. La comprobación de descartes por tamaño queda para la versión instrumentada.
+- Se instrumentaron los descartes por tamaño y por cola llena, con reportes explícitos aunque estén en cero. Arduino CLI compiló para el ESP32 DevKit V1 con core 3.3.12; el informe de implementación quedó en `progress/impl_H-007.md`. La carga al receptor y la prueba de seis nodos siguen pendientes.
+- La compilación de confirmación generó los binarios del receptor (67 % de flash y 14 % de RAM). No se cargó el firmware a COM3.
+- Arduino CLI cargó y verificó el firmware por COM3. En una captura de 32 s con las seis MAC, tres informes completos indicaron cero descartes por tamaño y por cola llena. Los 5–8 saltos de secuencia incluidos en el primer informe de cada nodo permanecieron sin cambios en los siguientes.
+- La revisión independiente aprobó los tres criterios de H-007; `init.ps1 -RequireUnity` y las dos suites pasaron. H-007 se cerró como `done`. H-008 queda pendiente para una nueva sesión y el build de Windows sigue en pausa.
+
+## 2026-12-04 — Inicio de H-008
+
+- `init.ps1` y las dos suites pasaron. Se abrió H-008 como única feature activa y comenzó la actualización del README y los dos manuales.
+- Se actualizaron el README y ambos manuales con el protocolo vigente: tramas CSV a 1.000.000 baudios por USB y paquetes binarios ESP-NOW de 22 bytes. Se identificaron las figuras históricas y se sincronizaron `AGENTS.md` y `docs/architecture.md`.
+- Word abrió ambos manuales y la verificación estructural confirmó que se conservaron sus tablas, secciones e imágenes. `init.ps1` y las dos suites pasaron tras los cambios. Evidencia: `progress/impl_H-008.md`.
+- Se inició la revisión independiente. Además del contenido técnico, se está verificando si el índice guardado del manual de sistema coincide con la nueva paginación (37 páginas, antes 38). H-008 continúa `in_progress`.
+- La primera revisión confirmó los criterios de contenido, pero no aprobó el cierre: encontró 15 de 21 entradas incorrectas en el índice de contenido del sistema, 1 de 2 en su índice de figuras y 18 de 36 en el de contenido del usuario. Se devolvió H-008 a corrección dentro de la misma sesión. Evidencia: `progress/review_H-008.md`.
+- Se encargó al implementador corregir los tres índices y la errata junto a la figura 3 del manual de sistema, y reabrir ambos documentos en Word para comprobar los destinos. Se confirmó la corrección de `AGENTS.md` sobre el remoto `origin`; la verificación de los índices sigue pendiente.
+- Se corrigieron 34 números de página y la errata «diseño conceptual». El implementador reabrió ambos archivos en Word y verificó 61 números de página y 8 vínculos sin desajustes; `init.ps1` y las dos suites pasaron. Se solicitó la segunda revisión independiente.
+- La segunda revisión confirmó los tres criterios de aceptación y verificó de forma independiente los 61 números de página y 8 vínculos de ambos manuales en Word. `init.ps1` y las dos suites pasaron. Se cerró la sesión y H-008 quedó `done`. Evidencia: `progress/review_H-008.md`.
+
+## 2026-12-04 — Desbloqueo de H-005 y H-006
+
+- Se inició la validación del proyecto Unity desde una copia limpia, sin generar un ejecutable de Windows. `init.ps1 -RequireUnity` y las dos suites pasaron; todavía falta la verificación en el Editor.
+- Unity importó 58 paquetes, compiló el código y abrió las tres escenas habilitadas sin scripts ni prefabs faltantes. Se verificó el avatar humanoide. La prueba identificó un include de TextMesh Pro y su `.meta` ausentes en el proyecto; se recuperaron del paquete oficial en la copia de validación. El siguiente paso es incorporarlos en la fuente y repetir la importación. Evidencia: `progress/preflight_H-005.md`.
+- Se incorporaron `TMPro_Mobile.cginc` y su `.meta` al proyecto y se repitió la prueba en una copia limpia con el FBX y su `.meta` externos. Unity 6000.5.8f1 importó, compiló y abrió las tres escenas sin scripts ni prefabs faltantes; `init.ps1 -RequireUnity` y las dos suites pasaron. Se desbloqueó y abrió H-005. H-006 ahora depende solo de su cierre.
+- Se implementó la calibración persistente en Captura. El banco de Unity, con tramas sintéticas y dos procesos independientes, verificó el montaje de 30°, dos ejes de movimiento y la recuperación tras reiniciar, con error máximo de 0,575°. `init.ps1 -RequireUnity` y las dos suites pasaron. Se solicitó revisión independiente; el banco físico sigue pendiente. Evidencia: `progress/impl_H-005.md`.
+- Se inició la preparación del banco físico aislado para el sensor #4. La prueba tendrá una fase para guardar la calibración y otra para comprobar su recuperación tras reiniciar Unity, con las preferencias del usuario separadas.
+- La primera revisión independiente reprodujo la persistencia tras reiniciar, pero no aprobó el cierre. Falta el banco físico y hay tres hallazgos de código: guardado durante movimiento, atenuación de giros verticales lentos y pérdida del neutro temporal al recargar un vínculo sin cambios. Evidencia: `progress/review_H-005.md`.
+- El implementador corrigió los tres hallazgos y reprodujo Guardar y Recuperar en dos procesos de Unity. Se compiló, sin abrir COM3, el banco físico aislado del #4 en `C:\Semillero-local\H5-fis`. Se solicitó una nueva revisión de código y queda pendiente ejecutar el ensayo físico.
+- La segunda revisión aprobó las tres correcciones de código y reprodujo el banco sintético en dos procesos. Comprobó la preparación del verificador físico sin abrir COM3. H-005 no se cierra hasta medir el comportamiento del #4 con el montaje a 30° y verificar el neutro tras reiniciar.
+- Con el #4 alineado se abrió COM3 para el control físico. La adquisición se detuvo antes de calibrar porque el umbral individual de 0,5°/s no admitió el ruido del giroscopio: 252 de 481 tramas lo cumplieron en 8 s, con aceleración de 1,009–1,027 g. Se guardó `reposo-diagnostico.csv` en `C:\Semillero-local\H5-fis\Guardar` para reproducir el caso.
+- Se repitió la lectura directa del #4 por COM3: 601 tramas en 10 s, con movimiento al comienzo y una ventana continua máxima de solo 0,015 s por debajo del límite anterior. No se guardó calibración. La segunda captura queda en `C:\Semillero-local\H5-fis\Guardar\reposo-reintento.csv`.
+- Un nuevo reintento por COM3 recibió 721 tramas en 12 s. El máximo de reposo continuo con la regla anterior fue de 0,016 s, frente a los 0,65 s exigidos. Se conservó `reposo-20261204-124855.csv`; no se inició el guardado en Unity.
+- La detección de reposo por ventana pasó Guardar, Recuperar y la reproducción del CSV real: 368 ventanas elegibles con la muestra original y ninguna al añadir un giro sostenido de 1°/s. Evidencia: `C:\Semillero-local\H5-Q01`.
+- El primer control físico con la nueva regla se interrumpió al desaparecer COM3. En el reintento se completaron Guardar y Recuperar con el montaje alineado. El segundo proceso recuperó la referencia exacta sin **C**, pero el neutro mundial de `Hips` cambió 18,92°. Evidencia: `C:\Semillero-local\H5-fis2`.
+- En una captura aparte, el cambio de montaje seguido de **C** dejó el neutro del avatar dentro de 0,17°. La orientación del sensor cambió 136,52° y la dirección de la gravedad 99,15°. El aviso `PASS montaje` no verificaba cercanía a 30°; el ensayo físico a 30° sigue pendiente. Evidencia: `C:\Semillero-local\H5-fis2\Montaje`.
+- Se archivó esa captura en `C:\Semillero-local\H5-fis2\Montaje-previo-*` y se inició una nueva fase `Montaje`. Unity guardó la referencia alineada por COM3 y espera el remontaje con una guía de 30°.
+- El segundo remontaje conservó el neutro del avatar dentro de 0,69° tras recalibrar. El cambio de gravedad fue de 44,14° y el cambio de orientación estimada de 45,39°. Queda pendiente ajustar y comprobar la inclinación de 30° antes de los giros y el reinicio. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\muestras.csv`.
+- Tras el siguiente ajuste, la lectura directa por COM3 dio 56,05° respecto a la referencia alineada en 181 tramas del tramo final. No se recalibró. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\inclinacion-20261204-140155.csv`.
+- Se preparó el checkpoint para trasladar la sesión a otro equipo. H-005 queda abierta por la prueba física a 30° y la comparación del neutro tras el reinicio; H-006 sigue bloqueada y el build de Windows sigue en pausa. Instrucciones: `docs/traslado-unity.md`.

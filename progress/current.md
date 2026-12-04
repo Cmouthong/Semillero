@@ -1,40 +1,22 @@
 # Sesión actual
 
-- **Estado:** H-007 **en pausa**. La captura de 32 s por COM3 detectó los seis nodos, sin descartes de cola reportados y sin incremento de pérdidas en los tres reportes del receptor. Se comprobó el movimiento de cinco segmentos con el montaje confirmado; falta la cadera. El firmware actual no contabiliza los paquetes rechazados por tamaño. La sesión se cerró por indicación del usuario el 2026-12-03 sin tocar el firmware.
-- **Montaje confirmado y guardado en las preferencias locales del Editor:** #1 antebrazo izquierdo, #2 antebrazo derecho, #3 brazo izquierdo, #4 cadera, #5 brazo derecho y #6 pecho; los demás slots quedan vacíos.
-- **Prueba con el montaje confirmado:** Unity cargó los seis vínculos, pero la prueba de grabación agotó su tiempo. Dos lecturas directas de COM3 detectaron cinco nodos; el #4 (`CC:50:E3:3B:C4:81`, cadera) no envió tramas y su contador `rx` no avanzó entre reportes. El usuario confirmó que el #4 funciona bien y que no puede cargarlo ahora; la prueba de cadera sigue pendiente para cuando esté disponible.
-- **Repetición sin el #4 (batería descargada):** Unity recibió los otros cinco nodos y verificó sus vínculos con los huesos asignados. El CSV de prueba contiene 239 muestras y 15 columnas Euler con todos los valores numéricos. Se conservó el mapa de seis sensores en el Editor.
-- **Prueba de movimiento individual:** #1 antebrazo izquierdo 12,3°; #2 antebrazo derecho 10,8°; #3 brazo izquierdo 15,8°; #5 brazo derecho 8,2°; #6 pecho 6,1°. La comprobación por COM3 terminó para los cinco. Registro: `C:\Semillero-local\unity-build-ugui-final\movimiento-115151.log`.
-- **Flujo completo en Unity:** con los mismos cinco sensores se grabaron dos CSV de 300 y 301 muestras. En Comparación, el botón **Iniciar** produjo un reporte y cuatro barras usando el analizador local. Registro: `C:\Semillero-local\unity-build-ugui-final\flujo-completo.log`.
-- **Última feature cerrada:** H-004 (herramientas de MAC y auditoría de módulos). H-001 y H-003 también están `done`.
-- **Siguiente candidata:** H-008 (manuales). No se abre hasta cerrar H-007: la sesión trabaja una sola feature.
-- **Build de Windows:** detenido por indicación del usuario. Se confirmó que no quedaron procesos de ese build ni se generó un `Tesis.exe` nuevo. No reanudar hasta nueva indicación. Los cambios de Unity están en el commit local `3da8d6e`.
-- **Bloqueadas:** H-005 sigue a la espera de validar la importación y compilación desde un clon limpio; H-006 depende también de H-005.
-- **Alcance de la sesión:** solo H-007. No se abre H-008 ni ninguna otra feature hasta cerrar H-007. El build de Windows tampoco forma parte de esta feature.
-- **Última verificación:** `init.ps1 -RequireUnity` y las dos suites de pruebas pasaron.
-
-## Pendientes de H-007
-
-1. Probar el movimiento de la cadera con el #4 (`CC:50:E3:3B:C4:81`) cuando el usuario pueda cargarlo. Sin ese nodo no se cumple «cada nodo se mapea a un slot y se mueve en el avatar».
-2. Hacer medible el criterio «sin paquetes descartados por tamaño»: `sketch_oct23a.ino` descarta en silencio los paquetes cuyo tamaño no es 22 bytes (línea 98) y no los cuenta en `[STATS]`. Requiere añadir un contador y volver a flashear el receptor en COM3.
-3. Repetir una captura de 32 s con los seis nodos y revisar `[STATS]`: `perdidos`, `descartados por cola llena` y el nuevo contador de tamaño.
-4. Escribir `progress/impl_H-007.md` y `progress/review_H-007.md` antes de marcar `done`.
-
-## Cómo retomar esta sesión
-
-- Abrir con `.\init.ps1 -RequireUnity` y leer este archivo; H-007 sigue `in_progress` y es la única feature abierta.
-- El usuario decidió no modificar el firmware del receptor por ahora: el contador de descartes por tamaño queda como pendiente 2 y no se tocó `sketch_oct23a.ino`.
-- El clon de build de `C:\Semillero-local\tesis-release-3da8d6e` quedó sin `Tesis.exe` (build detenido, Unity salió con código 1). No se reutiliza como entrega.
-
-## Plantilla para nueva sesión
-
-```
-- Fecha:
-- Feature:
-- Estado: in_progress
-- Plan:
-  1.
-  2.
-- Riesgos:
-- Archivos previstos:
-```
+- **Fecha:** 2026-12-04.
+- **Objetivo:** desbloquear H-005 y, después de completarla, dejar H-006 lista para su propia sesión.
+- **Estado:** H-005 `in_progress` como única feature activa. H-006 solo espera a que H-005 termine.
+- **Último resultado:** se incorporaron `TMPro_Mobile.cginc` y su `.meta`. Una segunda copia limpia importó 58 paquetes y compiló en Unity 6000.5.8f1 con el FBX externo documentado. Las tres escenas abrieron sin scripts ni prefabs faltantes y el avatar humanoide pasó la comprobación. `init.ps1 -RequireUnity` y dos suites pasaron. Evidencia: `progress/preflight_H-005.md`.
+- **Último avance:** la tecla **C** guarda las referencias de montaje en Captura. Dos procesos independientes del Editor probaron la calibración con tramas sintéticas, un montaje de 30° y movimientos en dos ejes. La calibración se recuperó tras reiniciar y cambiar los mapas; el mayor error medido fue de 0,575°. `init.ps1 -RequireUnity` y las dos suites pasaron. Evidencia: `progress/impl_H-005.md`.
+- **Revisión recibida:** el revisor reprodujo la prueba sintética y confirmó la persistencia. H-005 todavía no se puede cerrar: falta el banco físico y se encontraron tres problemas que deben corregirse antes de usarlo: **C** puede guardar mientras el sensor se mueve, los giros lentos sobre el eje vertical se atenúan y **R** puede cambiar el neutro de un slot sin calibrar aunque su vínculo no haya cambiado.
+- **Último avance:** el implementador corrigió los tres hallazgos. El banco de Editor pasó en dos procesos, incluyendo rechazo de calibración en movimiento, giros verticales lentos y recarga con **R** sin cambiar el neutro. `init.ps1 -RequireUnity` y las dos suites pasaron. Evidencia: `progress/impl_H-005.md`.
+- **Revisión de código aprobada:** el revisor reprodujo las tres correcciones y verificó la preparación del banco aislado en `C:\Semillero-local\H5-fis`, sin abrir COM3. Evidencia: `progress/review_H-005.md`.
+- **Prueba física en curso, fase de control alineado:** el usuario confirmó el montaje. Unity abrió COM3 y recibió el #4, pero el banco no alcanzó la condición de reposo; se detuvo antes de guardar la calibración. Una lectura directa de 8 s obtuvo 481 tramas: aceleración estable de 1,009–1,027 g, giro medio de 0,568°/s y picos de 2,739°/s. Solo 252 tramas cumplieron el límite por muestra de 0,5°/s. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-diagnostico.csv`.
+- **Reintento por COM3:** se recibieron 601 tramas en 10 s. Hubo movimiento al principio y el tramo final tampoco superó la condición anterior: la ventana continua máxima por debajo de 0,5°/s en toda la muestra fue de 0,015 s. No se guardó calibración. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-reintento.csv`.
+- **Último reintento por COM3:** 721 tramas en 12 s. La ventana continua máxima por debajo de 0,5°/s fue de 0,016 s, frente a los 0,65 s requeridos por la regla anterior. No se inició el guardado en Unity. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-20261204-124855.csv`.
+- **Detección de reposo corregida y validada:** la ventana de 0,65 s ahora usa giro medio ≤0,35°/s, RMS ≤1,25°/s y pico ≤3°/s, con continuidad de muestras y coherencia de gravedad. El banco sintético volvió a pasar Guardar y Recuperar, y la reproducción del CSV real obtuvo 368 ventanas elegibles (la primera a 0,658 s) y 0 ventanas al sumar un giro sostenido de 1°/s. Evidencia: `C:\Semillero-local\H5-Q01`.
+- **Primer intento físico completo abortado por USB:** en `C:\Semillero-local\H5-fis2` el control alineado calibró con **C** y registró X (69,82°, eje −0,96/0,26/−0,06), neutro tras X (28,65°) y Z (82,49°, eje −0,15/−0,98/0,15). A los 25 s de la marca Z el CP210x desapareció de Windows (`COM3` no existía) y la fase terminó con «No llegan tramas crudas válidas». No hubo `PASS.flag`. Evidencia: `C:\Semillero-local\H5-fis2\Guardar-intento1-USBcaido\` (3.331 filas de `muestras.csv` y `referencia-playerprefs.txt`).
+- **Hallazgo del intento:** con el sensor quieto el avatar derivó 7,1° en 70 s (≈0,10°/s), coherente con el sesgo de giroscopio medido (0,096°/s) y con la limitación ya documentada del rumbo 6-DoF sin referencia absoluta. El neutro tras X quedó a 28,65°, muy por encima de esa deriva, así que la posición neutra del operador no fue repetible.
+- **Control alineado y reinicio:** se completaron ambas adquisiciones y el segundo proceso recuperó la referencia exacta sin **C**. El neutro mundial de `Hips` difirió 18,92° entre procesos; las causas de los residuos del control no se aislaron. Evidencia: `C:\Semillero-local\H5-fis2\Guardar` y `Recuperar`.
+- **Medición anterior:** la recalibración del #4 mantuvo el neutro del avatar dentro de 0,17°, pero el cuaternión del sensor cambió 136,52° y la dirección de la gravedad 99,15°. El aviso `PASS montaje` solo comprobaba un cambio mínimo de 10° en el sensor. Esta captura no valida un montaje a 30°; se archivó en `C:\Semillero-local\H5-fis2\Montaje-previo-*`.
+- **Reintento de remontaje:** la gravedad cambió 44,14° y la orientación estimada del sensor 45,39°. Tras recalibrar, el neutro del avatar quedó a 0,69° del alineado. El verificador terminó; falta ajustar la inclinación y comprobarla por COM3 contra la gravedad de `ALINEADO` en `C:\Semillero-local\H5-fis2\Montaje\muestras.csv` antes de probar los giros y el reinicio sin **C**.
+- **Comprobación tras el ajuste:** COM3 midió 56,05° de media respecto a `ALINEADO` en 181 tramas del tramo final (55,73–56,42°). No se recalibró. Se requiere volver al plano alineado y usar la guía de 30° desde ese plano. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\inclinacion-20261204-140155.csv`.
+- **Alcance:** solo H-005. El build de Windows sigue en pausa.
+- **Checkpoint para traslado:** H-005 queda `in_progress` y H-006 espera su cierre. No queda una adquisición activa que transferir; se retoma con un banco nuevo y el montaje comprobado. Archivos, instalación y pasos: [Traslado a otro equipo](../docs/traslado-unity.md).
