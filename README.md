@@ -1,6 +1,6 @@
 # Tesis MoCap — workspace
 
-Sistema de captura de movimiento con ESP-01S + ICM-20948, receptor ESP32 y la app Unity **Tesis MoCap 5.1.2**.
+Sistema de captura de movimiento con nodos ESP-01S + ICM-20948, receptor ESP32 DevKit V1 y la app Unity **Tesis MoCap 5.1.2**.
 
 ## Arranque rápido
 
@@ -9,7 +9,7 @@ cd C:\Semillero
 .\init.ps1
 ```
 
-Si `init.ps1` está verde, abre [AGENTS.md](AGENTS.md) y sigue el mapa.
+Si `init.ps1` termina con `[OK] Entorno listo`, consulta [AGENTS.md](AGENTS.md) y [`progress/current.md`](progress/current.md) para retomar el trabajo. Si la política local impide ejecutar el script, usa `powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1`.
 
 ## Componentes
 
@@ -30,16 +30,13 @@ Si `init.ps1` está verde, abre [AGENTS.md](AGENTS.md) y sigue el mapa.
 
 ## Arnés
 
-- `init.ps1` valida el entorno base. Para Unity, usa `.\init.ps1 -RequireUnity`.
-- `feature_list.json` define el backlog.
-- `progress/current.md` y `progress/history.md` conservan el estado.
-- `.agents/` define líder, implementador y revisor.
-- `CHECKPOINTS.md` define el estado final correcto.
-- El workspace es un repo git (rama `main`) desde 2026-12-02. Sin remoto: configura uno con `git remote add origin <url>` si quieres respaldo fuera del disco.
+Trabaja una sola feature por sesión: [`feature_list.json`](feature_list.json) admite como máximo una `in_progress`. Registra la sesión en [`progress/current.md`](progress/current.md) y el cierre en [`progress/history.md`](progress/history.md).
+
+Ejecuta `.\init.ps1` al iniciar y antes de cerrar. Antes de marcar una feature `done`, deben pasar las pruebas y la revisión independiente según [el arnés](docs/harness.md) y [los checkpoints](CHECKPOINTS.md).
 
 ## Unity
 
-Edita los scripts en `Tesis Unity\Assets\Scripts\`. El proyecto todavía necesita archivos originales antes de poder compilarse; consulta [el inventario y la política de Git](docs/unity-roadmap.md) y [la verificación desde una copia limpia](docs/verification.md#unity).
+El proyecto recuperado está en `Tesis Unity\` y ya compila y ejecuta las escenas en el Editor **Unity 6000.5.8f1**. Quedan pendientes la validación desde un clon limpio y la del ejecutable de Windows. Para trabajar en Unity, ejecuta `.\init.ps1 -RequireUnity` antes de editar y antes de cerrar. Consulta [el inventario de recursos](docs/unity-roadmap.md) y [la verificación desde una copia limpia](docs/verification.md#unity).
 
 La app instalada se abre desde `C:\Program Files (x86)\TesisMoCap\Tesis.exe`. La copia del build, `Scripts_Unity` y el ZIP quedaron fuera de Git en `C:\Semillero-local\`.
 
@@ -49,14 +46,15 @@ La app instalada se abre desde `C:\Program Files (x86)\TesisMoCap\Tesis.exe`. La
 .\presets_ejes.bat
 ```
 
-Calibra una vez cada grupo en la app, captura con la opción C y luego aplica el ejercicio. Ver [docs/presets.md](docs/presets.md).
+Calibra los ejes de cada slot corporal en la app y guarda los cambios. Captura los mapas con la opción **C** del menú de presets. Con `Tesis.exe` cerrado, aplica el preset del ejercicio y vuelve a abrir la app. Los mapas quedan asociados al slot y al montaje; puedes intercambiar nodos conservando la orientación de montaje. Ver [la guía de presets](docs/presets.md).
 
 ## Hardware
 
-- Receptor: ESP32 DevKit V1, COM3, MAC `68:09:47:9E:79:6C`.
-- Nodos: ESP-01S, flasher FTDI, COM6.
-- Monitor serial: **1.000.000**.
-- Solo un programa puede abrir COM3 a la vez.
+- Receptor: **ESP32 DevKit V1** (ESP32-WROOM-32 con CP2102), `COM3` en el equipo del proyecto, MAC `68:09:47:9E:79:6C`.
+- Nodos: **ESP-01S + ICM-20948**; el flasher FTDI (`COM6` en este equipo) se usa para programar los ESP-01S a 3,3 V.
+- Nodo → receptor: **ESP-NOW**, canal 1, paquetes binarios de **22 bytes** a unos **60 Hz** por nodo. Usa el par `sketch_oct23b` / `sketch_oct23a`; el firmware legado de 20 bytes no es compatible.
+- Receptor → PC: **1.000.000 baudios**. Cada muestra es una línea de texto CSV: `{MAC,timestamp,ax,ay,az,gx,gy,gz,mx,my,mz,t}`.
+- Para capturar, cierra el Monitor Serie de Arduino, desconecta el flasher y selecciona en **Captura de datos** el puerto real del receptor. Registra la MAC de cada nodo en su slot y pulsa **Guardar e Iniciar**.
 
 ## Documentación
 
@@ -64,3 +62,5 @@ Calibra una vez cada grupo en la app, captura con la opción C y luego aplica el
 - [docs/harness.md](docs/harness.md) — cómo trabaja el arnés.
 - [docs/verification.md](docs/verification.md) — cómo verificar.
 - [docs/unity-roadmap.md](docs/unity-roadmap.md) — trabajo futuro en Unity.
+- [Manual de Usuario Semillero](docs/manuales/Manual%20de%20Usuario%20Semillero.docx) — montaje, conexión y captura.
+- [Manual de Sistema — GIMATICA](docs/manuales/Manual%20de%20Sistema_Semillero_GIMATICA.docx) — arquitectura y protocolo.

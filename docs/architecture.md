@@ -51,7 +51,7 @@
 
 ## Decisiones
 
-- **El receptor usa 1 Mbps**, no 921600. El manual de sistema está desactualizado.
+- **El enlace serial del receptor a la PC usa 1 Mbps.** La opción `Upload Speed` del IDE (por ejemplo, 921600) solo se aplica al cargar firmware.
 - **El paquete actual es de 22 bytes.** El código viejo de 20 bytes no es compatible.
 - **La app instalada es un build de Unity.** Los cambios en `Assets/Scripts` se incorporan al generar e instalar un nuevo build.
 - **Hay dos instalaciones de la app** con el mismo build (`Program Files (x86)` y la copia del workspace); el `Player.log` es compartido.
