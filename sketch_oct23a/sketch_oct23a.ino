@@ -13,9 +13,8 @@
  *   t         : °C
  *
  * Mejoras de fiabilidad:
- *  - El callback de ESP-NOW solo encola el paquete; la impresión serial se
- *    hace en loop(). Así el hilo de radio nunca se bloquea esperando al
- *    puerto serie y no se descartan paquetes.
+ *  - El callback de ESP-NOW valida el tamaño, encola sin esperar y cuenta
+ *    los descartes. La impresión serial se hace en loop().
  *  - Contador de secuencia por nodo: reporta paquetes perdidos.
  */
 
@@ -26,7 +25,7 @@
 #define WIFI_CHANNEL 1
 #define BAUDIOS 1000000
 
-// 1 = imprime cada 10 s una línea "[STATS] ..." por nodo.
+// 1 = imprime cada 10 s estadísticas por nodo y descartes globales.
 // Unity debe ignorar las líneas que no empiecen por '{'.
 #define IMPRIMIR_ESTADISTICAS 1
 const unsigned long PERIODO_STATS_MS = 10000;
@@ -56,7 +55,9 @@ QueueHandle_t cola;
 const int TAM_COLA = 128;   // ~0.5 s de holgura con 4 nodos a 60 Hz
 
 unsigned long tiempoInicio = 0;
-volatile unsigned long descartadosCola = 0;
+portMUX_TYPE mutexDescartes = portMUX_INITIALIZER_UNLOCKED;
+unsigned long descartadosTamano = 0;
+unsigned long descartadosCola = 0;
 
 // --- ESTADÍSTICAS POR NODO ---
 const int MAX_NODOS = 16;
@@ -93,9 +94,14 @@ void actualizarEstadisticas(const uint8_t *mac, uint16_t seq) {
   }
 }
 
-// --- CALLBACK DE RECEPCIÓN: solo valida y encola ---
+// --- CALLBACK DE RECEPCIÓN: valida, encola y cuenta descartes ---
 void OnDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-  if (len != sizeof(PacketEstruct)) return;
+  if (len != sizeof(PacketEstruct)) {
+    portENTER_CRITICAL(&mutexDescartes);
+    descartadosTamano++;
+    portEXIT_CRITICAL(&mutexDescartes);
+    return;
+  }
 
   if (tiempoInicio == 0) tiempoInicio = millis();
 
@@ -105,7 +111,9 @@ void OnDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   memcpy(&item.datos, data, sizeof(PacketEstruct));
 
   if (xQueueSend(cola, &item, 0) != pdTRUE) {
+    portENTER_CRITICAL(&mutexDescartes);
     descartadosCola++;
+    portEXIT_CRITICAL(&mutexDescartes);
   }
 }
 
@@ -139,8 +147,8 @@ void setup() {
 void loop() {
   ItemCola item;
 
-  // Vaciar la cola e imprimir en formato texto
-  while (xQueueReceive(cola, &item, 0) == pdTRUE) {
+  // Limitar cada lote permite reportar estadísticas aunque la cola siga recibiendo.
+  for (int i = 0; i < TAM_COLA && xQueueReceive(cola, &item, 0) == pdTRUE; i++) {
     const PacketEstruct &d = item.datos;
     const uint8_t *m = item.mac;
 
@@ -174,9 +182,13 @@ void loop() {
                     nodos[i].mac[3], nodos[i].mac[4], nodos[i].mac[5],
                     nodos[i].recibidos, nodos[i].perdidos, pct);
     }
-    if (descartadosCola) {
-      Serial.printf("[STATS] descartados por cola llena=%lu\n", descartadosCola);
-    }
+    portENTER_CRITICAL(&mutexDescartes);
+    const unsigned long totalTamano = descartadosTamano;
+    const unsigned long totalCola = descartadosCola;
+    portEXIT_CRITICAL(&mutexDescartes);
+
+    Serial.printf("[STATS] descartados por tamano invalido=%lu\n", totalTamano);
+    Serial.printf("[STATS] descartados por cola llena=%lu\n", totalCola);
   }
 #endif
 
