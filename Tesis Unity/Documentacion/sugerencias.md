@@ -1,5 +1,7 @@
 # Sugerencias de Optimización del Firmware (Arduino) para Tesis MoCap
 
+> **Borrador histórico.** Los ajustes propuestos aquí no son la configuración ni calibraciones validadas del catálogo. Consulta [Entrenamiento en Tesis MoCap](Perfiles%20de%20ejercicio.md) para el montaje actual.
+
 Este documento contiene el diagnóstico y las sugerencias técnicas para mejorar la estabilidad de las rotaciones y eliminar el drift (desviación) en el traje MoCap.
 
 ---

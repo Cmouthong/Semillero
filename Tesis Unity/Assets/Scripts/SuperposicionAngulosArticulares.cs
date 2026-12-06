@@ -22,7 +22,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     public bool mostrar = false;
     [Tooltip("Tecla para alternar la superposición (por defecto F9)")]
     public KeyCode teclaAlternar = KeyCode.F9;
-    [Tooltip("Mostrar controles interactivos en pantalla (Ángulos F9 y Check de pedaleo)")]
+    [Tooltip("Mostrar el control de ángulos en pantalla (F9)")]
     public bool mostrarBotonUI = false;
     [Tooltip("Si es true y hay sensores transmitiendo, dibuja solo las articulaciones con sensor activo. Si ningún sensor transmite (traje offline), se dibujan todas.")]
     public bool soloArticulacionesConSensorActivo = false;
@@ -109,7 +109,6 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     private Vector3[] bufferArco;
 
     private Animator animator;
-    private ControladorHuesosMoCap controladorMoCap;
     private Transform huesoPelvis;
     private Transform huesoPecho;
     private GrabadorDatosCSV grabador;
@@ -120,7 +119,6 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     private TMP_FontAsset fuenteTMP;
     private bool alternarPendiente = false;
     private float proximaBusquedaReferencias = 0f;
-    private GUIStyle estiloToggleBox;
     private GUIStyle estiloBotonAngulos;
 
     private const string PrefsKey = "MoCap_AngulosOverlay";
@@ -128,8 +126,6 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     void Start()
     {
         animator = GetComponent<Animator>();
-        controladorMoCap = GetComponent<ControladorHuesosMoCap>();
-        if (controladorMoCap == null) controladorMoCap = FindAnyObjectByType<ControladorHuesosMoCap>();
 
         if (animator == null || !animator.isHuman)
         {
@@ -320,7 +316,6 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         proximaBusquedaReferencias = Time.unscaledTime + 1.0f;
 
         if (grabador == null) grabador = FindAnyObjectByType<GrabadorDatosCSV>();
-        if (controladorMoCap == null) controladorMoCap = FindAnyObjectByType<ControladorHuesosMoCap>();
 
         if (camara == null || !camara.isActiveAndEnabled)
         {
@@ -753,47 +748,18 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
             };
         }
 
-        if (estiloToggleBox == null)
-        {
-            estiloToggleBox = new GUIStyle(GUI.skin.button)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = true,
-                padding = new RectOffset(8, 8, 4, 4)
-            };
-        }
-
-        // Ubicados en el espacio libre debajo de "Cambiar EJES" a la derecha para no tapar ningún botón ni el modelo 3D
         float ancho = 235f;
         float altoBoton = 32f;
-        float altoCheck = 42f;
         float x = Screen.width - ancho - 16f;
         float yBase = Mathf.Clamp(Screen.height * 0.48f, 260f, Screen.height - 150f);
 
         Color colorPrevio = GUI.backgroundColor;
 
-        // 1. Botón de Ángulos [F9]
         GUI.backgroundColor = mostrar ? new Color(0.18f, 0.80f, 0.32f, 0.95f) : new Color(0.30f, 0.30f, 0.36f, 0.90f);
         string labelAngulos = mostrar ? "Ángulos [F9]: ON" : "Ángulos [F9]: OFF";
         if (GUI.Button(new Rect(x, yBase, ancho, altoBoton), labelAngulos, estiloBotonAngulos))
         {
             Alternar();
-        }
-
-        // 2. Check interactivo para activar/desactivar la atenuación de apertura lateral en pedaleo (factorPedaleoSagital)
-        if (controladorMoCap != null)
-        {
-            bool activo = controladorMoCap.estabilizarAperturaEnPedaleo;
-            GUI.backgroundColor = activo ? new Color(0.15f, 0.65f, 0.95f, 0.95f) : new Color(0.25f, 0.25f, 0.32f, 0.90f);
-            string iconoCheck = activo ? "☑" : "☐";
-            string textoCheck = $"{iconoCheck} Limitar apertura en pedaleo\n     (Muslo >20° atenúa 85% lateral)";
-
-            if (GUI.Button(new Rect(x, yBase + altoBoton + 6f, ancho, altoCheck), textoCheck, estiloToggleBox))
-            {
-                controladorMoCap.EstablecerEstabilizarPedaleo(!activo);
-            }
         }
 
         GUI.backgroundColor = colorPrevio;

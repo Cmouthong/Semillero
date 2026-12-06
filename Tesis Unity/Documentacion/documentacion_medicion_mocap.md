@@ -1,5 +1,7 @@
 # Documentación Técnica: Flujo de Medición, Cálculo y Exportación Biomecánica (MoCap)
 
+> **Referencia histórica.** Describe una versión anterior del grabador y del analizador. Consulta [Registro y análisis de sesiones](manual_calculo_angulos_y_ia.md) para los formatos y el proceso actuales.
+
 Este documento detalla la adquisición de datos, el modelado geométrico y el proceso de persistencia que permite registrar el movimiento del ciclista en archivos CSV para su posterior análisis con Inteligencia Artificial.
 
 ---

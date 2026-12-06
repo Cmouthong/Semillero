@@ -36,15 +36,8 @@ public class Mostrar_dato : MonoBehaviour
         }
 
         // 2. Verificar estado de conexión
-        bool estaConectado = false;
-        IMUData data = null;
-
-        if (scriptConexion.SensoresActivos.TryGetValue(macLimpia, out data))
-        {
-            float ultimaVez = scriptConexion.UltimaVezVisto[macLimpia];
-            float tiempoInactivo = Time.time - ultimaVez;
-            estaConectado = data != null && tiempoInactivo < 1.0f; // Timeout de 1 segundo
-        }
+        bool estaConectado = scriptConexion.TryObtenerLecturaReciente(
+            macLimpia, Conexion.SegundosSensorEnLinea, out IMUData data);
 
         // 3. Actualizar UI del Título (Se ejecuta SIEMPRE para evitar el "New Text")
         if (tituloTexto != null)

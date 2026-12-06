@@ -1,5 +1,7 @@
 # Documentación de Actualizaciones - Sistema MoCap y Biomecánica (Tesis 2026)
 
+> **Bitácora histórica.** Documenta componentes de una versión anterior. La aplicación vigente y sus funciones se describen en [Entrenamiento en Tesis MoCap](Perfiles%20de%20ejercicio.md) y [Registro y análisis de sesiones](manual_calculo_angulos_y_ia.md).
+
 Este documento detalla las nuevas características, scripts y correcciones de estabilidad implementadas en el proyecto de captura de movimiento (MoCap) para optimizar el análisis biomecánico del ciclista y la persistencia de datos.
 
 ---

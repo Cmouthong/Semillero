@@ -111,3 +111,33 @@
 - El segundo remontaje conservó el neutro del avatar dentro de 0,69° tras recalibrar. El cambio de gravedad fue de 44,14° y el cambio de orientación estimada de 45,39°. Queda pendiente ajustar y comprobar la inclinación de 30° antes de los giros y el reinicio. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\muestras.csv`.
 - Tras el siguiente ajuste, la lectura directa por COM3 dio 56,05° respecto a la referencia alineada en 181 tramas del tramo final. No se recalibró. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\inclinacion-20261204-140155.csv`.
 - Se preparó el checkpoint para trasladar la sesión a otro equipo. H-005 queda abierta por la prueba física a 30° y la comparación del neutro tras el reinicio; H-006 sigue bloqueada y el build de Windows sigue en pausa. Instrucciones: `docs/traslado-unity.md`.
+
+## 2026-12-05 — H-005 aplazada; inicio de H-006
+
+- El usuario indicó que el sensor #4 no está disponible y que la calibración física se retomará solo cuando él lo indique. H-005 queda bloqueada por esa verificación, que no impide avanzar con el selector de ejercicio H-006. Pasaron el preflight estático de Unity y las dos suites del arnés.
+- Se cerró H-006 tras la revisión independiente y `init.ps1 -RequireUnity` en verde. En Play Mode, Captura aplicó los seis slots y recuperó la última selección, las MAC y los mapas editados; Comparación usó la referencia CSV del perfil. El botón de ejes guarda para el modo activo y vuelve a Captura. Evidencia: `progress/review_H-006.md`. La prueba física del #4 sigue aplazada.
+
+## 2026-12-05 - Catalogo de entrenamiento y retiro del pedaleo (H-009)
+
+- El usuario pidió orientar la aplicación al entrenamiento con pesas y a variantes de calistenia, y retirar el pedaleo heredado de otra base de código. Se abrió H-009 y se verificó el entorno con init.ps1 -RequireUnity.
+- Implementación: catálogo de banca plana, banca inclinada y press de hombros de pie en Empuje, sentadilla y peso muerto. La composición entrega el perfil a Captura y Comparación sin condicionar por nombre. Sin carga externa es una condición de sesión. Se retiraron el calculador de bicicleta, los controles de pedaleo, las métricas no angulares del analizador y sus ejemplos.
+- La primera revisión rechazó dos hallazgos: el analizador había dejado de aceptar grabaciones válidas de una muestra y el catálogo admitía referencias con solo cabecera. Se corrigieron y se añadieron pruebas de regresión.
+- La revisión final aprobó H-009. Pasaron el banco de Unity en copia limpia, la suite del analizador con fuente y auxiliar recompilado y init.ps1 -RequireUnity. Sin hardware, sin build distribuible. Evidencia: progress/review_H-009.md.
+- Los manuales DOCX se conservaron sin cambios porque no hay Word ni LibreOffice para verificar paginación e índices. La prueba física del #4 sigue aplazada.
+
+## 2026-12-06 — Cierre de H-012
+
+- Se priorizó la revisión de captura sin telemetría. La revisión independiente aprobó H-012: Unity rechazó el inicio con una MAC sin asignar, grabó con una lectura reciente y guardó las seis muestras válidas al simular la pérdida total. El preflight pasó. Evidencia: `progress/review_H-012.md`.
+- H-010 y H-011 ya tienen implementación y pruebas; falta su revisión independiente. H-005 sigue aplazada y el distribuible de Windows permanece en pausa.
+
+## 2026-12-06 — Revisión de H-010
+
+- La revisión independiente reprodujo el 100 % del caso de cadera en ambos órdenes, confirmó el soporte bilateral y legado y verificó la visualización en Unity. H-010 quedó bloqueada porque el promedio derivado convierte valores booleanos `True`/`False` en ángulos. Evidencia: `progress/review_H-010.md`.
+
+## 2026-12-06 — Cierre de H-010
+
+- El analizador conserva los valores angulares como texto hasta validarlos, también cuando pandas lee un CSV largo por bloques. La revisión final confirmó que los datos inválidos no emiten puntajes, que el promedio válido cuenta una vez y que los archivos anteriores compatibles siguen funcionando. Pasaron el preflight, la suite fuente y las pruebas focalizadas del auxiliar. Evidencia: `progress/review_H-010.md`.
+
+## 2026-12-06 — Cierre de H-011
+
+- La revisión independiente confirmó que únicamente cambiaron los dos codos de la referencia sintética de banca plana. Unity recuperó el perfil tras reiniciar, precargó y analizó el CSV corregido. Pasaron el preflight y las suites del analizador y de Unity. Las grabaciones compatibles conservaron sus ángulos. Evidencia: `progress/review_H-011.md`.

@@ -22,6 +22,13 @@ public class ControladorVistaCamara : MonoBehaviour
     private TipoVista vistaActual = TipoVista.Frente;
     private Vector3 posicionObjetivo;
     private Quaternion rotacionObjetivo;
+
+    public void ConfigurarVistaInicial(TipoVista vista, float distanciaInicial, float alturaInicial)
+    {
+        vistaActual = vista;
+        distancia = Mathf.Max(0.1f, distanciaInicial);
+        alturaOffset = alturaInicial;
+    }
     
     private void Start()
     {
@@ -35,8 +42,7 @@ public class ControladorVistaCamara : MonoBehaviour
             }
         }
 
-        // Posicionar inicialmente la cámara en la vista de frente (de forma instantánea al inicio)
-        CambiarVista(TipoVista.Frente, true);
+        CambiarVista(vistaActual, true);
     }
 
     private void Update()

@@ -1,6 +1,6 @@
 {
   "project": "Tesis MoCap",
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -57,7 +57,8 @@
       "title": "Unity: persistir la calibración de montaje por slot",
       "area": "unity",
       "priority": 3,
-      "status": "in_progress",
+      "status": "blocked",
+      "blocked_by": "Validación física del sensor #4 aplazada por el usuario hasta que indique retomarla. No bloquea H-006.",
       "notes": "Detección de reposo validada con tramas reales. El control alineado recuperó la referencia exacta sin C, pero el neutro mundial varió 18,92°. El segundo remontaje conservó el neutro tras recalibrar (0,69° a 44,14°); el siguiente ajuste midió 56,05° frente al alineado. Falta comprobar el montaje a 30°, girar y reiniciar. Evidencia: progress/current.md.",
       "acceptance": [
         "En T-pose se guarda la referencia del sensor y del hueso por slot y se recupera tras reiniciar",
@@ -70,8 +71,8 @@
       "title": "Unity: selector de perfil de ejercicio",
       "area": "unity",
       "priority": 3,
-      "status": "blocked",
-      "blocked_by": "La importación y compilación limpias ya están verificadas. H-006 espera a que H-005 termine.",
+      "status": "done",
+      "notes": "Selector de Press banca plano, Sentadilla y configuración manual. Revisión independiente aprobó los seis slots, la persistencia tras reinicio, el guardado de ejes y la referencia CSV en Play Mode sin hardware. Evidencia: progress/review_H-006.md.",
       "acceptance": [
         "El perfil incluye slots activos, MACs, mapas y CSV de referencia",
         "Al cambiar de ejercicio se aplican los 6 slots sin editar dropdowns a mano",
@@ -102,6 +103,59 @@
         "README.md explica arranque, arnés, presets y hardware",
         "Manual de usuario y manual de sistema se alinean a 1 Mbps y al formato actual",
         "Se eliminan referencias a JSON/quaterniones de 16 bytes del firmware actual"
+      ]
+    },
+    {
+      "id": "H-009",
+      "title": "Unity: catálogo extensible de entrenamiento y retiro del pedaleo residual",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Catálogo de banca plana, banca inclinada, hombros de pie (Empuje), sentadilla y peso muerto, ampliable por asset. Sin carga externa es una condición de sesión. Retirados el calculador de bicicleta, los controles de pedaleo y las métricas no relacionadas del analizador. Revisión independiente aprobada. Evidencia: progress/review_H-009.md.",
+      "acceptance": [
+        "El menú ofrece banca plana, banca inclinada, sentadilla, peso muerto y press de hombros de pie, con los tres presses agrupados como Empuje",
+        "Captura y Comparación consumen configuraciones de ejercicio sin codificar los nombres de las variantes; agregar un perfil normalmente solo requiere un asset",
+        "Sin carga externa es una opción sencilla de sesión y no requiere duplicar perfiles ni registrar kilos",
+        "La aplicación, el analizador y la documentación vigentes dejan de exponer funciones de pedaleo, conservando lectura de grabaciones existentes compatibles",
+        "Los recorridos del Editor y el análisis se verifican sin el sensor #4"
+      ]
+    },
+    {
+      "id": "H-010",
+      "title": "DTW: comparar el promedio de cadera sin duplicarlo por lado",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. El promedio cuenta una sola vez y los ángulos se validan antes de operar, incluso en CSV largos. Pasaron la suite fuente, el preflight y las pruebas focalizadas del auxiliar. Evidencia: progress/review_H-010.md.",
+      "acceptance": [
+        "Un CSV con Cadera(deg) se compara con un promedio equivalente y aporta una sola puntuación de cadera",
+        "Si ambos CSV tienen los dos lados, el analizador conserva las puntuaciones bilaterales independientes",
+        "Se mantienen compatibles las grabaciones anteriores sin alterar los CSV originales"
+      ]
+    },
+    {
+      "id": "H-011",
+      "title": "Banca plana: alinear el ejemplo de codo con Captura",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Unity precargó y analizó el CSV corregido; las grabaciones compatibles conservaron sus ángulos. Evidencia: progress/review_H-011.md.",
+      "acceptance": [
+        "La referencia sintética de banca plana usa un ángulo de codo menor en extensión y mayor en flexión, como Captura",
+        "Se conservan el asset del perfil, el resto de la señal y la lectura de grabaciones existentes"
+      ]
+    },
+    {
+      "id": "H-012",
+      "title": "Impedir grabaciones MoCap sin telemetría",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron el preflight y el banco en Unity, con rechazo de MAC no asignada y detención por pérdida total simulada. Evidencia: progress/review_H-012.md.",
+      "acceptance": [
+        "Captura no inicia ni exporta un CSV si ningún sensor asignado aporta datos recientes",
+        "Si la sesión pierde toda la señal, termina y guarda solo las muestras ya registradas",
+        "La comprobación funciona con telemetría sintética y conserva la lectura de CSV anteriores"
       ]
     }
   ]

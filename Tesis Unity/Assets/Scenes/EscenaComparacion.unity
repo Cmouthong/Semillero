@@ -1877,6 +1877,7 @@ GameObject:
   - component: {fileID: 1366928663}
   - component: {fileID: 1366928666}
   - component: {fileID: 1366928667}
+  - component: {fileID: 894013760}
   m_Layer: 0
   m_Name: EventSystem
   m_TagString: Untagged
@@ -1960,7 +1961,6 @@ MonoBehaviour:
   escenaMenuPrincipal: MenuPrincipal
   escenaTomarDatos: EscenaCapturaMoCap
   escenaComparacion: EscenaComparacion
-  escenaCalcular: EscenaCalcular
 --- !u!114 &1366928667
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1978,8 +1978,22 @@ MonoBehaviour:
   inputArchivoBase: {fileID: 1878275323}
   inputArchivoComparar: {fileID: 929117021}
   graficoSimilitud: {fileID: 950065120}
-  archivoBase: Sesion_Referencia.csv
-  archivoComparar: Sesion_Evaluado.csv
+  archivoBase: Ejemplo_sintetico_referencia.csv
+  archivoComparar: Ejemplo_sintetico_evaluado.csv
+--- !u!114 &894013760
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1366928662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3917d5e938134efabb35946d13f3ff26, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ConfigurarEscenaEjercicio
+  captura: {fileID: 0}
+  comparacion: {fileID: 1366928667}
 --- !u!1 &1370570367
 GameObject:
   m_ObjectHideFlags: 0
@@ -2667,7 +2681,7 @@ PrefabInstance:
       objectReference: {fileID: 1366928667}
     - target: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: EjecutarComparacionConIA
+      value: EjecutarComparacion
       objectReference: {fileID: 0}
     - target: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
@@ -2744,7 +2758,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Comparacion
+  m_text: "Comparaci\xF3n"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

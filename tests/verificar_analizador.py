@@ -1,0 +1,150 @@
+"""Verifica el analizador DTW con archivos sintéticos en una carpeta aislada."""
+import argparse
+import csv
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def ejecutar(comando, *argumentos, codigo=0):
+    entorno = dict(os.environ, PYTHONIOENCODING="utf-8")
+    resultado = subprocess.run([*comando, *map(str, argumentos)], capture_output=True, encoding="utf-8", env=entorno)
+    assert resultado.returncode == codigo, resultado.stdout + resultado.stderr
+    return resultado.stdout
+
+
+def verificar(comando, articulaciones, *argumentos):
+    reporte = ejecutar(comando, *argumentos)
+    prefijo = "__JSON_DATA__:"
+    datos = json.loads(next(linea[len(prefijo):] for linea in reporte.splitlines() if linea.startswith(prefijo)))
+    assert set(datos) == {"similitud", "nombre_sesion", "carpeta_graficos", "importancias"}, datos
+    assert set(datos["importancias"]) == set(articulaciones), datos
+    assert all(0 <= valor <= 100 for valor in datos["importancias"].values()), datos
+    graficas = list(Path(datos["carpeta_graficos"]).glob("*.png"))
+    assert len(graficas) == len(articulaciones) + 1, graficas
+    assert "cadencia" not in reporte.casefold() and "pedaleo" not in reporte.casefold()
+    return datos
+
+
+def verificar_cadera_larga(comando, registros):
+    # Con 22 columnas, esta última fila cae en otro bloque del parser de pandas 2.3.
+    primer_bloque = 32_768
+    cadera_booleana = registros / "Cadera_booleana_larga.csv"
+    extras = ",".join(f"Euler_{i}" for i in range(18))
+    ceros = ",0" * 18
+    with cadera_booleana.open("w", encoding="utf-8") as archivo:
+        archivo.write(f"Tiempo(s),Cadera_Izq(deg),Cadera_Der(deg),Rodilla_Izq(deg),{extras}\n")
+        archivo.writelines(f"{i},True,30,40{ceros}\n" for i in range(primer_bloque))
+        archivo.write(f"{primer_bloque},15,30,40{ceros}\n")
+
+    promedio_erroneo = registros / "Cadera_promedio_largo_erroneo.csv"
+    with promedio_erroneo.open("w", encoding="utf-8") as archivo:
+        archivo.write("Tiempo(s),Cadera(deg),Rodilla_Izq(deg)\n")
+        archivo.writelines(f"{i},15.5,40\n" for i in range(primer_bloque))
+        archivo.write(f"{primer_bloque},22.5,40\n")
+    reporte = ejecutar(comando, cadera_booleana, promedio_erroneo, codigo=1)
+    assert "no numéricos o no finitos" in reporte and "__JSON_DATA__:" not in reporte, reporte
+
+    rodilla = registros / "Rodilla_comun.csv"
+    rodilla.write_text("Tiempo(s),Rodilla_Izq(deg)\n0,40\n", encoding="utf-8")
+    datos = verificar(comando, ["Rodilla_Izq(deg)"], cadera_booleana, rodilla)
+    assert datos["similitud"] == 100, datos
+
+
+def main(ejecutable):
+    fuente = Path(__file__).resolve().parents[1] / "Tesis Unity" / "codigos python"
+    recursos = fuente.parent / "Assets" / "Resources" / "PerfilesEjercicio"
+    with TemporaryDirectory(prefix="mocap-analizador-") as raiz:
+        raiz = Path(raiz)
+        auxiliares = raiz / "codigos python"
+        auxiliares.mkdir()
+        registros = raiz / "Registros_MoCap"
+        generador = shutil.copy2(fuente / "generar_datos_prueba.py", auxiliares)
+        if ejecutable:
+            comando = [shutil.copy2(ejecutable, auxiliares)]
+        else:
+            comando = [sys.executable, shutil.copy2(fuente / "comparar_sesiones.py", auxiliares)]
+        ejecutar([sys.executable, generador])
+        empuje = ["Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"]
+        datos = verificar(comando, empuje)
+        assert 0 < datos["similitud"] < 100, datos
+        for referencia in recursos.glob("*.csv"):
+            columnas = referencia.read_text(encoding="utf-8").splitlines()[0].split(",")[1:]
+            datos = verificar(comando, columnas, referencia, referencia)
+            assert datos["similitud"] == 100, datos
+
+        banca_plana = recursos / "Ejemplo sintetico - Press banca.csv"
+        with banca_plana.open(encoding="utf-8", newline="") as archivo:
+            filas = list(csv.DictReader(archivo))
+        for codo in ("Codo_Izq(deg)", "Codo_Der(deg)"):
+            angulos = [float(fila[codo]) for fila in filas]
+            assert angulos[0] == angulos[-1] == min(angulos) and max(angulos) > angulos[0], (codo, angulos)
+
+        una_fila = registros / "AnalisisPedaleo_una_fila.csv"
+        una_fila.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,42\n", encoding="utf-8")
+        datos = verificar(comando, ["Rodilla_Izq(deg)"], una_fila, una_fila)
+        assert datos["similitud"] == 100, datos
+
+        dos_filas = registros / "AnalisisPedaleo_dos_filas.csv"
+        dos_filas.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,40\n0.032,42\n", encoding="utf-8")
+        datos = verificar(comando, ["Rodilla_Izq(deg)"], una_fila, dos_filas)
+        assert 0 < datos["similitud"] < 100, datos
+
+        solo_cabecera = registros / "AnalisisPedaleo_solo_cabecera.csv"
+        solo_cabecera.write_text("Tiempo(s),Rodilla_Izq(deg)\n", encoding="utf-8")
+        reporte = ejecutar(comando, solo_cabecera, una_fila, codigo=1)
+        assert "no contiene muestras" in reporte and "__JSON_DATA__:" not in reporte, reporte
+
+        no_finita = registros / "AnalisisPedaleo_no_finita.csv"
+        no_finita.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,NaN\n", encoding="utf-8")
+        reporte = ejecutar(comando, no_finita, una_fila, codigo=1)
+        assert "no numéricos o no finitos" in reporte and "__JSON_DATA__:" not in reporte, reporte
+
+        legado = registros / "AnalisisPedaleo_sintetico.csv"
+        legado.write_text("Tiempo(s),Cadera(deg),Rodilla_Izq(deg),SinCargaExterna\n0,5,4,1\n1,40,49,1\n",
+                          encoding="utf-8")
+        verificar(comando, ["Cadera(deg)", "Rodilla_Izq(deg)"],
+                  recursos / "Ejemplo sintetico - Sentadilla.csv", legado)
+        cadera_bilateral = registros / "Cadera_bilateral.csv"
+        cadera_bilateral.write_text(
+            "Tiempo(s),Cadera_Izq(deg),Cadera_Der(deg),Rodilla_Izq(deg)\n0,10,50,40\n1,20,60,70\n",
+            encoding="utf-8",
+        )
+        cadera_promedio = registros / "Cadera_promedio.csv"
+        cadera_promedio.write_text("Tiempo(s),Cadera(deg),Rodilla_Izq(deg)\n0,30,40\n1,40,70\n", encoding="utf-8")
+        for referencia, evaluada in [(cadera_bilateral, cadera_promedio), (cadera_promedio, cadera_bilateral)]:
+            datos = verificar(comando, ["Cadera(deg)", "Rodilla_Izq(deg)"], referencia, evaluada)
+            assert datos["similitud"] == 100, datos
+
+        cadera_booleana = registros / "Cadera_booleana.csv"
+        cadera_booleana.write_text(
+            "Tiempo(s),Cadera_Izq(deg),Cadera_Der(deg),Rodilla_Izq(deg)\n0,True,50,40\n1,False,60,70\n",
+            encoding="utf-8",
+        )
+        promedio_erroneo = registros / "Cadera_promedio_erroneo.csv"
+        promedio_erroneo.write_text("Tiempo(s),Cadera(deg),Rodilla_Izq(deg)\n0,25.5,40\n1,30,70\n", encoding="utf-8")
+        for evaluada in (promedio_erroneo, cadera_bilateral):
+            reporte = ejecutar(comando, cadera_booleana, evaluada, codigo=1)
+            assert "no numéricos o no finitos" in reporte and "__JSON_DATA__:" not in reporte, reporte
+        verificar(comando, ["Rodilla_Izq(deg)"], cadera_booleana, dos_filas)
+        verificar_cadera_larga(comando, registros)
+
+        otro_legado = raiz / legado.name
+        otro_legado.write_text("Cadera(deg)\n20\n30\n", encoding="utf-8")
+        datos = verificar(comando, ["Cadera(deg)"], legado, otro_legado)
+        assert datos["similitud"] < 100 and legado.read_text().endswith("1,40,49,1\n"), datos
+        reporte = ejecutar(comando, raiz / "inexistente" / legado.name, legado, codigo=1)
+        assert "no existe" in reporte and "__JSON_DATA__:" not in reporte, reporte
+        reporte = ejecutar(comando, registros / "Ejemplo_sintetico_referencia.csv", legado, codigo=1)
+        assert "columnas biomecánicas comunes" in reporte and "__JSON_DATA__:" not in reporte, reporte
+    print("PASS: DTW de los perfiles y ejemplos, CSV legado, gráficas, JSON y errores de entrada.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ejecutable", type=Path)
+    main(parser.parse_args().ejecutable)

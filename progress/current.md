@@ -1,22 +1,37 @@
 # Sesión actual
 
+- **H-012 cerrada:** la revisión independiente reprodujo el rechazo sin señal, la detención automática y el guardado del tramo válido. Pasaron el banco de Unity y el preflight. La señal parcial sigue permitida. Evidencia: [review_H-012.md](review_H-012.md).
+- **H-011 cerrada:** la revisión independiente confirmó la convención de ambos codos, la carga y el análisis del CSV corregido en Unity y la compatibilidad con grabaciones anteriores. Pasaron la suite del analizador, el preflight y el banco de Unity. Evidencia: [review_H-011.md](review_H-011.md).
+- **H-010 cerrada:** el promedio de cadera cuenta una vez y los ángulos se conservan como texto hasta validarlos. La revisión independiente confirmó el rechazo de booleanos incluso en el CSV de 32 769 muestras, la compatibilidad con CSV anteriores y el caso numérico válido con el auxiliar. Evidencia: [review_H-010.md](review_H-010.md).
+
+## Checkpoint anterior — H-009
+
+- **2026-12-05 — H-009 cerrada:** la revisión independiente aprobó el catálogo extensible y el retiro del pedaleo residual. `init.ps1 -RequireUnity` y las dos suites pasaron.
+- **Alcance entregado:** menú con banca plana, banca inclinada y press de hombros de pie en **Empuje**, sentadilla en **Piernas** y peso muerto en **Bisagra de cadera**. Añadir una variante de pesas o calistenia solo requiere un asset. **Sin carga externa** es una condición de sesión que no duplica perfiles ni registra kilos.
+- **Retiro:** se eliminaron el calculador de bicicleta, los controles de estabilización de pedaleo, la visualización de RPM/potencia y los ejemplos asociados. Se conserva la lectura de grabaciones anteriores compatibles.
+- **Analizador:** `comparar_sesiones.py` y `analizador_mocap_dtw.exe` solo producen análisis angular DTW. El auxiliar actualizado se genera con `compilar_analizador.py`; `comparar_sesiones.exe` es de una entrega anterior.
+- **Verificación:** banco de Unity en copia limpia (perfiles, guardado de ejes, Sin carga externa, persistencia, H-005 sintética y comparación), suite del analizador con fuente y auxiliar recompilado, y `init.ps1 -RequireUnity`. Sin hardware, sin build distribuible.
+- **Evidencia:** [impl_H-009.md](impl_H-009.md) y [review_H-009.md](review_H-009.md). Dirección del catálogo en [Roadmap Unity](../docs/unity-roadmap.md#dirección-del-catálogo-de-entrenamiento).
+
+## Pendientes
+
+- **H-005:** la prueba física del sensor #4 está aplazada hasta que el usuario indique retomarla. Falta validar el montaje de 30°, los giros y el neutro tras reiniciar. Pasos en [Traslado a otro equipo](../docs/traslado-unity.md).
+- **Build de Windows:** en pausa por decisión del usuario.
+- **Manuales DOCX:** conservan el alcance histórico de artes marciales y menciones a ciclismo. No hay Word ni LibreOffice en el equipo para verificar paginación e índices; editar el XML sin esa verificación puede desalinear los índices.
+
+## Checkpoint anterior — H-006
+
+- **2026-12-05 — H-006 cerrada:** la revisión independiente aprobó el selector y su regresión en una copia limpia de Unity. `init.ps1 -RequireUnity` y las dos suites pasaron.
+- **Implementación:** el selector cargó seis slots, MACs y mapas por perfil, recuperó la selección tras reiniciar y Comparación usó el CSV del perfil. Evidencia: [impl_H-006.md](impl_H-006.md).
+- **Correcciones:** **Guardar ejes y volver** persistió mapas independientes para el perfil y para Manual. El menú rechazó perfiles sin CSV y Comparación pidió una referencia manual si la selección era inválida. Evidencia: [review_H-006.md](review_H-006.md).
+- **Dirección del equipo:** priorizar banca, sentadilla, peso muerto y press de hombros de pie. Ver [Roadmap Unity](../docs/unity-roadmap.md#dirección-del-catálogo-de-entrenamiento).
+
+## Checkpoint anterior — H-005
+
 - **Fecha:** 2026-12-04.
-- **Objetivo:** desbloquear H-005 y, después de completarla, dejar H-006 lista para su propia sesión.
-- **Estado:** H-005 `in_progress` como única feature activa. H-006 solo espera a que H-005 termine.
-- **Último resultado:** se incorporaron `TMPro_Mobile.cginc` y su `.meta`. Una segunda copia limpia importó 58 paquetes y compiló en Unity 6000.5.8f1 con el FBX externo documentado. Las tres escenas abrieron sin scripts ni prefabs faltantes y el avatar humanoide pasó la comprobación. `init.ps1 -RequireUnity` y dos suites pasaron. Evidencia: `progress/preflight_H-005.md`.
-- **Último avance:** la tecla **C** guarda las referencias de montaje en Captura. Dos procesos independientes del Editor probaron la calibración con tramas sintéticas, un montaje de 30° y movimientos en dos ejes. La calibración se recuperó tras reiniciar y cambiar los mapas; el mayor error medido fue de 0,575°. `init.ps1 -RequireUnity` y las dos suites pasaron. Evidencia: `progress/impl_H-005.md`.
-- **Revisión recibida:** el revisor reprodujo la prueba sintética y confirmó la persistencia. H-005 todavía no se puede cerrar: falta el banco físico y se encontraron tres problemas que deben corregirse antes de usarlo: **C** puede guardar mientras el sensor se mueve, los giros lentos sobre el eje vertical se atenúan y **R** puede cambiar el neutro de un slot sin calibrar aunque su vínculo no haya cambiado.
-- **Último avance:** el implementador corrigió los tres hallazgos. El banco de Editor pasó en dos procesos, incluyendo rechazo de calibración en movimiento, giros verticales lentos y recarga con **R** sin cambiar el neutro. `init.ps1 -RequireUnity` y las dos suites pasaron. Evidencia: `progress/impl_H-005.md`.
-- **Revisión de código aprobada:** el revisor reprodujo las tres correcciones y verificó la preparación del banco aislado en `C:\Semillero-local\H5-fis`, sin abrir COM3. Evidencia: `progress/review_H-005.md`.
-- **Prueba física en curso, fase de control alineado:** el usuario confirmó el montaje. Unity abrió COM3 y recibió el #4, pero el banco no alcanzó la condición de reposo; se detuvo antes de guardar la calibración. Una lectura directa de 8 s obtuvo 481 tramas: aceleración estable de 1,009–1,027 g, giro medio de 0,568°/s y picos de 2,739°/s. Solo 252 tramas cumplieron el límite por muestra de 0,5°/s. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-diagnostico.csv`.
-- **Reintento por COM3:** se recibieron 601 tramas en 10 s. Hubo movimiento al principio y el tramo final tampoco superó la condición anterior: la ventana continua máxima por debajo de 0,5°/s en toda la muestra fue de 0,015 s. No se guardó calibración. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-reintento.csv`.
-- **Último reintento por COM3:** 721 tramas en 12 s. La ventana continua máxima por debajo de 0,5°/s fue de 0,016 s, frente a los 0,65 s requeridos por la regla anterior. No se inició el guardado en Unity. Evidencia: `C:\Semillero-local\H5-fis\Guardar\reposo-20261204-124855.csv`.
-- **Detección de reposo corregida y validada:** la ventana de 0,65 s ahora usa giro medio ≤0,35°/s, RMS ≤1,25°/s y pico ≤3°/s, con continuidad de muestras y coherencia de gravedad. El banco sintético volvió a pasar Guardar y Recuperar, y la reproducción del CSV real obtuvo 368 ventanas elegibles (la primera a 0,658 s) y 0 ventanas al sumar un giro sostenido de 1°/s. Evidencia: `C:\Semillero-local\H5-Q01`.
-- **Primer intento físico completo abortado por USB:** en `C:\Semillero-local\H5-fis2` el control alineado calibró con **C** y registró X (69,82°, eje −0,96/0,26/−0,06), neutro tras X (28,65°) y Z (82,49°, eje −0,15/−0,98/0,15). A los 25 s de la marca Z el CP210x desapareció de Windows (`COM3` no existía) y la fase terminó con «No llegan tramas crudas válidas». No hubo `PASS.flag`. Evidencia: `C:\Semillero-local\H5-fis2\Guardar-intento1-USBcaido\` (3.331 filas de `muestras.csv` y `referencia-playerprefs.txt`).
-- **Hallazgo del intento:** con el sensor quieto el avatar derivó 7,1° en 70 s (≈0,10°/s), coherente con el sesgo de giroscopio medido (0,096°/s) y con la limitación ya documentada del rumbo 6-DoF sin referencia absoluta. El neutro tras X quedó a 28,65°, muy por encima de esa deriva, así que la posición neutra del operador no fue repetible.
-- **Control alineado y reinicio:** se completaron ambas adquisiciones y el segundo proceso recuperó la referencia exacta sin **C**. El neutro mundial de `Hips` difirió 18,92° entre procesos; las causas de los residuos del control no se aislaron. Evidencia: `C:\Semillero-local\H5-fis2\Guardar` y `Recuperar`.
-- **Medición anterior:** la recalibración del #4 mantuvo el neutro del avatar dentro de 0,17°, pero el cuaternión del sensor cambió 136,52° y la dirección de la gravedad 99,15°. El aviso `PASS montaje` solo comprobaba un cambio mínimo de 10° en el sensor. Esta captura no valida un montaje a 30°; se archivó en `C:\Semillero-local\H5-fis2\Montaje-previo-*`.
-- **Reintento de remontaje:** la gravedad cambió 44,14° y la orientación estimada del sensor 45,39°. Tras recalibrar, el neutro del avatar quedó a 0,69° del alineado. El verificador terminó; falta ajustar la inclinación y comprobarla por COM3 contra la gravedad de `ALINEADO` en `C:\Semillero-local\H5-fis2\Montaje\muestras.csv` antes de probar los giros y el reinicio sin **C**.
-- **Comprobación tras el ajuste:** COM3 midió 56,05° de media respecto a `ALINEADO` en 181 tramas del tramo final (55,73–56,42°). No se recalibró. Se requiere volver al plano alineado y usar la guía de 30° desde ese plano. Evidencia: `C:\Semillero-local\H5-fis2\Montaje\inclinacion-20261204-140155.csv`.
-- **Alcance:** solo H-005. El build de Windows sigue en pausa.
-- **Checkpoint para traslado:** H-005 queda `in_progress` y H-006 espera su cierre. No queda una adquisición activa que transferir; se retoma con un banco nuevo y el montaje comprobado. Archivos, instalación y pasos: [Traslado a otro equipo](../docs/traslado-unity.md).
+- **Estado:** bloqueada por la prueba física del #4. El código y la persistencia sintética están aprobados.
+- **Último montaje medido:** 56,05° respecto al plano alineado; falta volver al plano, usar la guía de 30° y repetir los giros.
+- **Neutro entre procesos:** el control alineado recuperó la referencia exacta sin **C**, pero el neutro mundial de `Hips` difirió 18,92°. La deriva de ≈0,10°/s en reposo es coherente con el sesgo del giroscopio y la limitación 6-DoF.
+- **Detección de reposo:** ventana de 0,65 s con giro medio ≤0,35°/s, RMS ≤1,25°/s y pico ≤3°/s. La reproducción del CSV real dio 368 ventanas elegibles y ninguna con un giro sostenido de 1°/s.
+- **Evidencia:** `C:\Semillero-local\H5-fis2`, `C:\Semillero-local\H5-Q01` y `progress/impl_H-005.md`.
+- **Alcance:** el build de Windows sigue en pausa.

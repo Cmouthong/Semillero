@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public class GestorUI_MoCap : MonoBehaviour
 {
     [Header("Configuración")]
-    [Tooltip("El archivo de configuración de los sensores (TrajeCiclistaConfig)")]
+    [Tooltip("El archivo de configuración de los sensores")]
     public SensorConfig configuracionSensores;
 
     [Tooltip("El Prefab que creaste que contiene el script Mostrar_dato.cs")]

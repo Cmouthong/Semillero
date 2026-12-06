@@ -80,5 +80,3 @@ MonoBehaviour:
   sistemaConexion: {fileID: 0}
   configuracionSensores: {fileID: 11400000, guid: 0d4e5986837a7a44481c9877b6e03b23, type: 2}
   sensibilidadFiltro: 50
-  estabilizarAperturaEnPedaleo: 0
-  mostrarBotonEstabilizarPedaleo: 1

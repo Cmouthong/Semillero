@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO.Ports;
 using TMPro;
 
+[DefaultExecutionOrder(-100)]
 public class GestorConfiguracionInicial : MonoBehaviour
 {
     [Header("Base de Datos")]
@@ -46,6 +47,17 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
     private List<FilaConfiguracionSensor> filasMacInstanciadas = new List<FilaConfiguracionSensor>();
     private List<FilaConfiguracionSensor> filasEjesInstanciadas = new List<FilaConfiguracionSensor>();
+    private SensorConfig configuracionRuntime;
+    private List<SensorSlot> valoresPerfil;
+    public PerfilEjercicio PerfilAplicado { get; private set; }
+    private PerfilEjercicio ejercicioSeleccionado;
+    private bool sinCargaExterna;
+
+    public void ConfigurarEjercicio(PerfilEjercicio perfil, bool sinCarga)
+    {
+        ejercicioSeleccionado = perfil;
+        sinCargaExterna = sinCarga;
+    }
 
     private Dictionary<string, string> asignacionesMacAHueso = new Dictionary<string, string>();
     private Dictionary<string, FilaConfiguracionSensor> filasAutoDetectadasMap = new Dictionary<string, FilaConfiguracionSensor>();
@@ -207,29 +219,121 @@ public class GestorConfiguracionInicial : MonoBehaviour
         // Limitar tasa de refresco a 60 FPS y desactivar VSync para optimizar consumo de CPU y GPU
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = 60;
+
+        if (enabled && configuracionSensores != null)
+            CargarConfiguracion();
+    }
+
+    private void CargarConfiguracion()
+    {
+        var fuente = configuracionSensores;
+        configuracionRuntime = Instantiate(fuente);
+        configuracionSensores = configuracionRuntime;
+        var seleccionado = ejercicioSeleccionado;
+        if (seleccionado != null)
+        {
+            if (seleccionado.TryValidarReferencia(out string error) &&
+                seleccionado.TryResolverSlots(fuente, out valoresPerfil, out error))
+            {
+                PerfilAplicado = seleccionado;
+                configuracionSensores.sensores = valoresPerfil.ConvertAll(slot => slot.Copiar());
+            }
+            else
+            {
+                Debug.LogWarning($"[MoCap Perfil] {error} Se usará la configuración manual.");
+            }
+        }
+
+        foreach (var slot in configuracionSensores.sensores)
+        {
+            slot.MacAddress = PlayerPrefs.GetString(ClaveSlot("MAC", slot.Nombre), slot.MacAddress);
+            slot.mapX = LeerEje("MapX", slot.Nombre, string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX);
+            slot.mapY = LeerEje("MapY", slot.Nombre, string.IsNullOrEmpty(slot.mapY) ? "z" : slot.mapY);
+            slot.mapZ = LeerEje("MapZ", slot.Nombre, string.IsNullOrEmpty(slot.mapZ) ? "-y" : slot.mapZ);
+        }
+
+        if (PerfilAplicado != null)
+        {
+            var macs = new HashSet<string>();
+            if (configuracionSensores.sensores.Exists(slot => !PerfilEjercicio.EsMacValida(slot.MacAddress) || !macs.Add(slot.MacAddress)))
+            {
+                Debug.LogWarning($"[MoCap Perfil] Asignaciones guardadas inválidas en «{PerfilAplicado.Nombre}». Se usarán las MAC del perfil.");
+                for (int i = 0; i < valoresPerfil.Count; i++)
+                    configuracionSensores.sensores[i].MacAddress = valoresPerfil[i].MacAddress;
+            }
+        }
+
+        // Los consumidores de Captura deben compartir la copia antes de OnEnable/Start.
+        foreach (var conexion in FindObjectsByType<Conexion>(FindObjectsInactive.Include))
+        {
+            if (conexion.gameObject.scene == gameObject.scene && conexion.configuracionSensores == fuente)
+                conexion.configuracionSensores = configuracionRuntime;
+        }
+        foreach (var avatar in FindObjectsByType<ControladorHuesosMoCap>(FindObjectsInactive.Include))
+        {
+            if (avatar.gameObject.scene == gameObject.scene && avatar.configuracionSensores == fuente)
+                avatar.configuracionSensores = configuracionRuntime;
+        }
+        foreach (var grabador in FindObjectsByType<GrabadorDatosCSV>(FindObjectsInactive.Include))
+        {
+            if (grabador.gameObject.scene == gameObject.scene && grabador.configuracionSensores == fuente)
+            {
+                grabador.configuracionSensores = configuracionRuntime;
+                grabador.SinCargaExterna = PerfilAplicado != null && sinCargaExterna;
+            }
+        }
+        foreach (var paneles in FindObjectsByType<GestorUI_MoCap>(FindObjectsInactive.Include))
+        {
+            if (paneles.gameObject.scene == gameObject.scene && paneles.configuracionSensores == fuente)
+                paneles.configuracionSensores = configuracionRuntime;
+        }
+        if (PerfilAplicado != null)
+        {
+            foreach (var camara in FindObjectsByType<ControladorVistaCamara>(FindObjectsInactive.Include))
+            {
+                if (camara.gameObject.scene == gameObject.scene)
+                    camara.ConfigurarVistaInicial(PerfilAplicado.vistaInicial, PerfilAplicado.distanciaCamara, PerfilAplicado.alturaCamara);
+            }
+        }
+    }
+
+    private string ClaveSlot(string campo, string slot)
+    {
+        return PerfilAplicado != null ? $"MoCap_Perfil_{PerfilAplicado.name}_{campo}_{slot}" : $"MoCap_{campo}_{slot}";
+    }
+
+    private string LeerEje(string campo, string slot, string defecto)
+    {
+        string eje = PlayerPrefs.GetString(ClaveSlot(campo, slot), defecto);
+        return PerfilAplicado == null || PerfilEjercicio.EsEjeValido(eje) ? eje : defecto;
+    }
+
+    private void GuardarValorSlot(string campo, string slot, string valor, string defecto)
+    {
+        if (string.IsNullOrEmpty(valor) && campo != "MAC") return;
+        string clave = ClaveSlot(campo, slot);
+        if (PerfilAplicado != null && valor == defecto) PlayerPrefs.DeleteKey(clave);
+        else PlayerPrefs.SetString(clave, valor);
+    }
+
+    private void GuardarEjes(SensorSlot slot)
+    {
+        var defecto = PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre) : null;
+        GuardarValorSlot("MapX", slot.Nombre, slot.mapX, defecto?.mapX);
+        GuardarValorSlot("MapY", slot.Nombre, slot.mapY, defecto?.mapY);
+        GuardarValorSlot("MapZ", slot.Nombre, slot.mapZ, defecto?.mapZ);
+    }
+
+    private void OnDestroy()
+    {
+        if (configuracionRuntime != null) Destroy(configuracionRuntime);
     }
 
     void Start()
     {
+        if (configuracionRuntime == null && configuracionSensores != null)
+            CargarConfiguracion();
         InicializarDropdownsGlobales();
-
-        if (configuracionSensores != null)
-        {
-            foreach (var slot in configuracionSensores.sensores)
-            {
-                string macGuardada = PlayerPrefs.GetString($"MoCap_MAC_{slot.Nombre}", slot.MacAddress);
-                slot.MacAddress = macGuardada;
-
-                string defX = string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX;
-                string defY = string.IsNullOrEmpty(slot.mapY) ? "z" : slot.mapY;
-                string defZ = string.IsNullOrEmpty(slot.mapZ) ? "-y" : slot.mapZ;
-
-                slot.mapX = PlayerPrefs.GetString($"MoCap_MapX_{slot.Nombre}", defX);
-                slot.mapY = PlayerPrefs.GetString($"MoCap_MapY_{slot.Nombre}", defY);
-                slot.mapZ = PlayerPrefs.GetString($"MoCap_MapZ_{slot.Nombre}", defZ);
-            }
-        }
-
         GenerarVistaConfiguracion();
         InicializarPuertoCOM();
     }
@@ -439,7 +543,8 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 if (slot != null)
                 {
                     slot.MacAddress = mac;
-                    PlayerPrefs.SetString($"MoCap_MAC_{slot.Nombre}", mac);
+                    GuardarValorSlot("MAC", slot.Nombre, mac,
+                        PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre)?.MacAddress : null);
                 }
             }
         }
@@ -453,30 +558,14 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 {
                     string mac = slot.MacAddress != null ? slot.MacAddress.Trim().ToUpper() : "";
                     slot.MacAddress = mac;
-                    PlayerPrefs.SetString($"MoCap_MAC_{slot.Nombre}", mac);
-
-                    if (!string.IsNullOrEmpty(slot.mapX)) PlayerPrefs.SetString($"MoCap_MapX_{slot.Nombre}", slot.mapX);
-                    if (!string.IsNullOrEmpty(slot.mapY)) PlayerPrefs.SetString($"MoCap_MapY_{slot.Nombre}", slot.mapY);
-                    if (!string.IsNullOrEmpty(slot.mapZ)) PlayerPrefs.SetString($"MoCap_MapZ_{slot.Nombre}", slot.mapZ);
+                    GuardarValorSlot("MAC", slot.Nombre, mac,
+                        PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre)?.MacAddress : null);
+                    GuardarEjes(slot);
                 }
             }
         }
 
-        // 2. Guardar Ejes de la pantalla de cambio de ejes
-        foreach (var fila in filasEjesInstanciadas)
-        {
-            if (fila != null)
-            {
-                SensorSlot slot = fila.ObtenerDatosActualizados();
-                fila.ActualizarEtiquetaSensor();
-                if (slot != null && !string.IsNullOrEmpty(slot.Nombre))
-                {
-                    if (!string.IsNullOrEmpty(slot.mapX)) PlayerPrefs.SetString($"MoCap_MapX_{slot.Nombre}", slot.mapX);
-                    if (!string.IsNullOrEmpty(slot.mapY)) PlayerPrefs.SetString($"MoCap_MapY_{slot.Nombre}", slot.mapY);
-                    if (!string.IsNullOrEmpty(slot.mapZ)) PlayerPrefs.SetString($"MoCap_MapZ_{slot.Nombre}", slot.mapZ);
-                }
-            }
-        }
+        GuardarEjesDeLasFilas();
 
         GestorUI_MoCap gestorUI = FindAnyObjectByType<GestorUI_MoCap>();
         if (gestorUI != null)
@@ -506,6 +595,31 @@ public class GestorConfiguracionInicial : MonoBehaviour
             controladorPaneles.ActivarSensores();
         }
 
+        ReiniciarConexionYActualizarAvatar();
+    }
+
+    public void GuardarEjesYVolver()
+    {
+        GuardarEjesDeLasFilas();
+        PlayerPrefs.Save();
+        controladorPaneles?.CerrarPanelCambioEjes();
+        ReiniciarConexionYActualizarAvatar();
+    }
+
+    private void GuardarEjesDeLasFilas()
+    {
+        foreach (var fila in filasEjesInstanciadas)
+        {
+            if (fila == null) continue;
+            SensorSlot slot = fila.ObtenerDatosActualizados();
+            fila.ActualizarEtiquetaSensor();
+            if (slot != null && !string.IsNullOrEmpty(slot.Nombre))
+                GuardarEjes(slot);
+        }
+    }
+
+    private void ReiniciarConexionYActualizarAvatar()
+    {
         if (sistemaConexion != null)
         {
             if (sistemaConexion.enabled)
@@ -526,10 +640,14 @@ public class GestorConfiguracionInicial : MonoBehaviour
     {
         if (configuracionSensores == null) return null;
         var asignados = new HashSet<int>();
+        var macsPerfil = new HashSet<string>();
         foreach (var fila in filasMacInstanciadas)
         {
             if (fila == null) continue;
             if (!fila.TryLeerMacConfigurada(out string mac, out string error)) return error;
+            if (PerfilAplicado != null && (!PerfilEjercicio.EsMacValida(mac?.ToUpperInvariant()) ||
+                !macsPerfil.Add(mac.ToUpperInvariant())))
+                return "El perfil requiere seis MAC válidas y distintas.";
             int numero = configuracionSensores.ObtenerNumeroSensor(mac);
             if (numero > 0 && !asignados.Add(numero))
                 return $"El sensor #{numero} está asignado a más de una parte del cuerpo.";

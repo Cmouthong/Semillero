@@ -15,7 +15,7 @@ El botón **Guardar (aplicar cambios)** de `EscenaCapturaMoCap` conserva su enla
 ## Qué entra en Git
 
 - `Tesis Unity/Assets`, `Packages` y `ProjectSettings`: código, configuración, escenas y `.meta` originales. También se conservan las fuentes Python y la documentación técnica de la aplicación.
-- Quedan fuera los archivos generados (`Library`, `Logs`, `UserSettings`, proyectos de IDE y builds), el ejecutable instalado, archivos comprimidos de entrega y grabaciones. Para probar Comparación desde un clon, prepara el analizador con `codigos python/compilar_analizador.py` o coloca una copia autorizada de `comparar_sesiones.exe` en `codigos python/` antes de empaquetar. El postprocesador copia el auxiliar junto al ejecutable.
+- Quedan fuera los archivos generados (`Library`, `Logs`, `UserSettings`, proyectos de IDE y builds), el ejecutable instalado, archivos comprimidos de entrega y grabaciones. Para probar Comparación desde un clon, instala las dependencias de Python o genera `analizador_mocap_dtw.exe` con `codigos python/compilar_analizador.py`. El postprocesador copia el auxiliar actual, si está presente, junto al ejecutable. Consulta la [guía de traslado](traslado-unity.md).
 - Kevin Iglesias Human Animations y RayznGames se conservan localmente en `Assets`. En otro equipo, descarga [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) y conserva `Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` con su `.meta` (GUID `2faa610713d3b3c439473daa55e8c60a`). El prefab de Tesis MoCap se versiona; el FBX y los demás assets de terceros quedan fuera de Git.
 - `C:\Semillero-local` conserva el ZIP recibido, las instantáneas, la copia del build, los archivos generados originales y los registros. Ver [verificación desde una copia limpia](verification.md#unity).
 
@@ -64,6 +64,16 @@ Criterio de aceptación:
 - Cambiar de ejercicio no requiere editar dropdowns.
 - El perfil se puede duplicar y editar sin tocar código.
 - La app recuerda el último perfil.
+
+### Dirección del catálogo de entrenamiento
+
+El equipo probará cuatro movimientos prioritarios: **press de banca, sentadilla, peso muerto y press de hombros de pie**. El press de banca plano y el inclinado son variantes del mismo movimiento. Ambas variantes y el press de hombros de pie pertenecen a **Empuje**; sentadilla y peso muerto conservan familias distintas. El catálogo debe permitir añadir variantes con pesas y perfiles de calistenia sin cambiar el flujo de Captura o Comparación. Cuando sea aplicable, **Sin carga externa** será una opción de sesión, sin duplicar el perfil ni requerir registrar kilogramos.
+
+Los perfiles editables de H-006 son el punto de extensión. El modelo debe distinguir el ejercicio y su variante de la asignación de sensores y de la carga de la sesión. Dos variantes pueden compartir los slots y usar distintas referencias o articulaciones destacadas. Mantener la calibración asociada al vínculo físico `slot + hueso + MAC`: cambiar de variante o de carga no requiere recalibrar si el vínculo y el montaje siguen iguales.
+
+Aplicar inversión de dependencias en los límites que ya cambian: Captura y Comparación consumen la configuración seleccionada; los componentes de Unity resuelven catálogo y preferencias (`Resources`, `PlayerPrefs`). Evitar condiciones por nombre de ejercicio en la recepción, el avatar o el comparador. H-009 separa estas responsabilidades y retira los controles, métricas y ejemplos heredados ajenos al entrenamiento de fuerza.
+
+La incorporación de un perfil debería poder probarse añadiendo un asset sin editar las escenas ni los algoritmos. Validar primero los tres perfiles de empuje del equipo y después completar el catálogo con peso muerto; sentadilla ya existe. Los CSV sintéticos sirven para verificar el flujo. Las pruebas de movimiento del equipo requieren referencias representativas por variante.
 
 ## H-007 — Integración hardware
 

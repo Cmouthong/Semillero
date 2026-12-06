@@ -12,14 +12,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
     [Range(1f, 100f)]
     public float sensibilidadFiltro = 50f;
 
-    [Header("Estabilización Opcional en Pedaleo")]
-    [Tooltip("Si está activo, al detectar que el muslo sube más de 20° multiplica el ángulo lateral por 0.15 (bloqueando el 85% de la apertura lateral cuando el muslo está arriba).")]
-    public bool estabilizarAperturaEnPedaleo = false;
-    [Tooltip("Mostrar botón en pantalla para activar/desactivar la estabilización lateral en pedaleo.")]
-    public bool mostrarBotonEstabilizarPedaleo = true;
-    private const string PrefsKeyEstabilizarPedaleo = "MoCap_EstabilizarPedaleo";
-    private GUIStyle estiloTogglePedaleoUI;
-
     private Animator animator;
     
     private sealed class VinculoSensor
@@ -93,11 +85,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
             sistemaConexion = FindAnyObjectByType<Conexion>();
         }
 
-        if (PlayerPrefs.HasKey(PrefsKeyEstabilizarPedaleo))
-        {
-            estabilizarAperturaEnPedaleo = PlayerPrefs.GetInt(PrefsKeyEstabilizarPedaleo, 0) == 1;
-        }
-
         animator = GetComponent<Animator>();
         if (animator == null || !animator.isHuman)
         {
@@ -132,15 +119,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
             superposicionExistente.mostrarBotonUI = false;
             superposicionExistente.enabled = false;
         }
-    }
-
-    public void EstablecerEstabilizarPedaleo(bool activo)
-    {
-        if (estabilizarAperturaEnPedaleo == activo) return;
-        estabilizarAperturaEnPedaleo = activo;
-        PlayerPrefs.SetInt(PrefsKeyEstabilizarPedaleo, activo ? 1 : 0);
-        PlayerPrefs.Save();
-        Debug.Log($"<color=cyan>[MOCAP]</color> Estabilización lateral en pedaleo (>20° -> x0.15): {(activo ? "ACTIVADA" : "DESACTIVADA")}");
     }
 
     [ContextMenu("Recargar Configuración")]
@@ -461,15 +439,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
             qRelLocal = new Quaternion(-qRelLocal.x, -qRelLocal.y, -qRelLocal.z, -qRelLocal.w);
         }
 
-        // Si el check de estabilización en pedaleo está activo, proyectar qRelLocal eliminando el giro horizontal (Yaw)
-        // de forma puramente geométrica y sin memoria, evitando deriva lateral o inversión de ejes sin causar temblor.
-        if (estabilizarAperturaEnPedaleo &&
-            (bone == HumanBodyBones.LeftUpperLeg || bone == HumanBodyBones.RightUpperLeg ||
-             bone == HumanBodyBones.LeftLowerLeg || bone == HumanBodyBones.RightLowerLeg))
-        {
-            qRelLocal = EliminarTwistYawLocal(qRelLocal);
-        }
-
         ultimasRotacionesRelativasEstables[bone] = qRelLocal;
         Quaternion relativeRotGlobal = transform.rotation * qRelLocal * Quaternion.Inverse(transform.rotation);
         Quaternion rotSensorCandidata = relativeRotGlobal * rotOriginalGlobal;
@@ -501,25 +470,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
         float mag = Mathf.Sqrt(q.y * q.y + q.w * q.w);
         if (mag < 0.0001f) return Quaternion.identity;
         return new Quaternion(0f, q.y / mag, 0f, q.w / mag);
-    }
-
-    /// <summary>
-    /// Descomposición Swing-Twist sobre el eje Y local (q_swing = q * Inverse(q_twist)):
-    /// Elimina el 100% de la rotación horizontal/axial (Yaw) por la derecha,
-    /// preservando intactos el Pitch sagital (X) y el Roll lateral (Z).
-    /// </summary>
-    private Quaternion EliminarTwistYawLocal(Quaternion q)
-    {
-        float magY = Mathf.Sqrt(q.y * q.y + q.w * q.w);
-        if (magY < 0.0001f) return q;
-        float cy = q.w / magY;
-        float sy = q.y / magY;
-        return new Quaternion(
-            cy * q.x + sy * q.z,
-            0f,
-            cy * q.z - sy * q.x,
-            cy * q.w + sy * q.y
-        );
     }
 
     public void CalibrarTPose()
@@ -947,10 +897,8 @@ public class ControladorHuesosMoCap : MonoBehaviour
 
     /// <summary>
     /// Valida y restringe suavemente la cinemática de la cadera (fémur / UpperLeg) con respecto a la pelvis:
-    /// - Permite libre movimiento de pedaleo, sentadilla y marcha en el plano sagital (-25° a 130°).
+    /// - Permite flexión y extensión en el plano sagital (-25° a 130°).
     /// - Permite movimiento lateral y rotación axial del muslo.
-    /// - Si 'estabilizarAperturaEnPedaleo' está activo (check en pantalla), aplica factorPedaleoSagital
-    ///   al subir el muslo más de 20° (multiplicando el ángulo lateral por 0.15 para bloquear el 85% de la apertura lateral).
     /// </summary>
     private Quaternion RestringirCaderaAlPelvis(HumanBodyBones bone, Quaternion rotCandidata)
     {
@@ -988,7 +936,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
         // - x: coronal (+1 derecha, -1 izquierda)
         Vector3 vFemurBody = (Quaternion.Inverse(rotPelvisBodyWorld) * vFemurWorldCandidato).normalized;
 
-        // 5. Ángulo de flexión sagital (avance hacia adelante/arriba en pedaleo, marcha o sentadilla):
+        // 5. Ángulo de flexión sagital.
         float anguloFlexionSagital = Mathf.Atan2(vFemurBody.z, -vFemurBody.y) * Mathf.Rad2Deg;
 
         // Evitar inversión por salto de rama (±180°) únicamente cuando el muslo ya viene en flexión alta (> 60°):
@@ -1003,13 +951,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
         // 6. Movimiento lateral del muslo (abducción hacia afuera / aducción hacia adentro):
         float magSagital = Mathf.Sqrt(vFemurBody.y * vFemurBody.y + vFemurBody.z * vFemurBody.z);
         float anguloLateralCoronal = Mathf.Atan2(vFemurBody.x, Mathf.Max(0.0001f, magSagital)) * Mathf.Rad2Deg;
-
-        // Check configurable en pantalla: si está activado, al subir el muslo más de 20° reduce la apertura lateral al 15% (bloquea el 85%)
-        if (estabilizarAperturaEnPedaleo)
-        {
-            float factorPedaleoSagital = Mathf.Clamp01((Mathf.Abs(flexClamped) - 20.0f) / 25.0f);
-            anguloLateralCoronal *= (1.0f - 0.85f * factorPedaleoSagital);
-        }
 
         float latMin = (bone == HumanBodyBones.RightUpperLeg) ? -35.0f : -80.0f;
         float latMax = (bone == HumanBodyBones.RightUpperLeg) ? 80.0f : 35.0f;
@@ -1041,12 +982,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
         if (anguloTwistAxial > 180.0f) anguloTwistAxial -= 360.0f;
         if (anguloTwistAxial < -180.0f) anguloTwistAxial += 360.0f;
 
-        if (estabilizarAperturaEnPedaleo)
-        {
-            float factorPedaleoSagital = Mathf.Clamp01((Mathf.Abs(flexClamped) - 20.0f) / 25.0f);
-            anguloTwistAxial *= (1.0f - 0.85f * factorPedaleoSagital);
-        }
-
         float twistClamped = Mathf.Clamp(anguloTwistAxial, -70.0f, 70.0f);
         Quaternion qTwistClamped = Quaternion.AngleAxis(twistClamped, vFemurWorldClamped);
 
@@ -1055,40 +990,4 @@ public class ControladorHuesosMoCap : MonoBehaviour
 
     #endregion
 
-    private void OnGUI()
-    {
-        if (!mostrarBotonEstabilizarPedaleo) return;
-
-        if (estiloTogglePedaleoUI == null)
-        {
-            estiloTogglePedaleoUI = new GUIStyle(GUI.skin.button)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = true,
-                padding = new RectOffset(8, 8, 4, 4)
-            };
-        }
-
-        float ancho = 235f;
-        float altoCheck = 42f;
-        float x = Screen.width - ancho - 16f;
-        float yBase = Mathf.Clamp(Screen.height * 0.48f, 260f, Screen.height - 110f);
-
-        Color colorPrevio = GUI.backgroundColor;
-        GUI.backgroundColor = estabilizarAperturaEnPedaleo
-            ? new Color(0.15f, 0.65f, 0.95f, 0.95f)
-            : new Color(0.25f, 0.25f, 0.32f, 0.90f);
-
-        string iconoCheck = estabilizarAperturaEnPedaleo ? "☑" : "☐";
-        string textoCheck = $"{iconoCheck} Limitar apertura en pedaleo\n     (Muslo >20° atenúa 85% lateral)";
-
-        if (GUI.Button(new Rect(x, yBase, ancho, altoCheck), textoCheck, estiloTogglePedaleoUI))
-        {
-            EstablecerEstabilizarPedaleo(!estabilizarAperturaEnPedaleo);
-        }
-
-        GUI.backgroundColor = colorPrevio;
-    }
 }

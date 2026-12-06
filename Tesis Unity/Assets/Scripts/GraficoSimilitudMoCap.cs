@@ -16,9 +16,10 @@ public class GraficoSimilitudMoCap : MonoBehaviour
     private static readonly Color Fondo = new Color32(21, 33, 49, 255);
     private static readonly Color Pista = new Color32(51, 71, 93, 255);
     private static readonly Color Relleno = new Color32(81, 199, 225, 255);
+    private static readonly Color Destacado = new Color32(255, 198, 88, 255);
 
     private RectTransform[] filas;
-    private RectTransform[] barras;
+    private Image[] barras;
     private TMP_Text[] porcentajes;
     private TMP_Text estado;
 
@@ -28,7 +29,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
             Mostrar(null);
     }
 
-    public void Mostrar(IReadOnlyDictionary<string, float> similitudes)
+    public void Mostrar(IReadOnlyDictionary<string, float> similitudes, string[] articulacionesDestacadas = null)
     {
         if (filas == null)
             CrearGrafico();
@@ -49,7 +50,9 @@ public class GraficoSimilitudMoCap : MonoBehaviour
             valor = Mathf.Clamp(valor, 0f, 100f);
             float superior = 0.83f - visibles * 0.072f;
             Posicionar(filas[i], 0.04f, superior - 0.065f, 0.96f, superior);
-            Posicionar(barras[i], 0f, 0f, valor / 100f, 1f);
+            Posicionar(barras[i].rectTransform, 0f, 0f, valor / 100f, 1f);
+            barras[i].color = articulacionesDestacadas != null &&
+                Array.IndexOf(articulacionesDestacadas, clave + "(deg)") >= 0 ? Destacado : Relleno;
             porcentajes[i].text = $"{valor:F1}%";
             visibles++;
         }
@@ -67,7 +70,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
         estado = CrearTexto(panel, "", TextAlignmentOptions.Center, 25f, 0.04f, 0.36f, 0.96f, 0.56f);
 
         filas = new RectTransform[Articulaciones.Length];
-        barras = new RectTransform[Articulaciones.Length];
+        barras = new Image[Articulaciones.Length];
         porcentajes = new TMP_Text[Articulaciones.Length];
         for (int i = 0; i < Articulaciones.Length; i++)
         {
@@ -78,7 +81,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
             CrearTexto(fila, Articulaciones[i], TextAlignmentOptions.MidlineLeft,
                 24f, 0f, 0f, 0.29f, 1f);
             RectTransform pista = CrearImagen(fila, "Pista", Pista, 0.30f, 0.25f, 0.85f, 0.75f);
-            barras[i] = CrearImagen(pista, "Barra", Relleno, 0f, 0f, 0f, 1f);
+            barras[i] = CrearImagen(pista, "Barra", Relleno, 0f, 0f, 0f, 1f).GetComponent<Image>();
             porcentajes[i] = CrearTexto(fila, "", TextAlignmentOptions.MidlineRight,
                 24f, 0.86f, 0f, 1f, 1f);
         }

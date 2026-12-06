@@ -9,36 +9,41 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Script de Unity para la escena de Comparación cinemática.
-/// Ejecuta de forma silenciosa el script de Machine Learning (Random Forest) en Python,
+/// Ejecuta el analizador DTW,
 /// muestra los resultados y los porcentajes de similitud en el Canvas.
 /// </summary>
 public class ComparadorSesionesMoCap : MonoBehaviour
 {
+    public const string NombreEjecutable = "analizador_mocap_dtw.exe";
+    public const string NombreScript = "comparar_sesiones.py";
     [Header("Referencias de UI (Canvas Unity)")]
     [Tooltip("El componente de texto (TextMeshPro) en el panel izquierdo para mostrar el reporte de similitud")]
     public TMP_Text textResultados;
     [SerializeField] private RectTransform panelReporte;
 
     [Header("Referencias de Inputs Opcionales")]
-    [Tooltip("Campo de texto opcional para ingresar dinámicamente el nombre del archivo base (ej. Sesion_Referencia.csv)")]
+    [Tooltip("Campo de texto opcional para ingresar el nombre del archivo base")]
     public TMP_InputField inputArchivoBase;
 
-    [Tooltip("Campo de texto opcional para ingresar dinámicamente el nombre del archivo a comparar (ej. Sesion_Evaluado.csv)")]
+    [Tooltip("Campo de texto opcional para ingresar el nombre del archivo a comparar")]
     public TMP_InputField inputArchivoComparar;
 
     [SerializeField] private GraficoSimilitudMoCap graficoSimilitud;
 
     [Header("Configuración de Rutas y Archivos (Por Defecto)")]
     [Tooltip("Nombre de la sesión base/referencia (ubicada en Registros_MoCap)")]
-    public string archivoBase = "Sesion_Referencia.csv";
+    public string archivoBase = "Ejemplo_sintetico_referencia.csv";
 
     [Tooltip("Nombre de la sesión a evaluar (ubicada en Registros_MoCap)")]
-    public string archivoComparar = "Sesion_Evaluado.csv";
+    public string archivoComparar = "Ejemplo_sintetico_evaluado.csv";
 
     // Rutas dinámicas y portables
     private string rutaPythonScript;
     private string rutaRegistrosMoCap;
     private string rutaCodigosPython;
+    private PerfilEjercicio perfilEjercicio;
+
+    public void ConfigurarEjercicio(PerfilEjercicio perfil) => perfilEjercicio = perfil;
 
     void Awake()
     {
@@ -46,85 +51,12 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         // Application.dataPath apunta a la carpeta Assets en el editor y a la carpeta Data en el .exe compilado
         rutaRegistrosMoCap = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
         rutaCodigosPython = Path.GetFullPath(Path.Combine(Application.dataPath, "../codigos python"));
-        rutaPythonScript = Path.GetFullPath(Path.Combine(rutaCodigosPython, "comparar_sesiones.py"));
+        rutaPythonScript = Path.Combine(rutaCodigosPython, NombreScript);
 
         // Asegurar la existencia física de las carpetas
         if (!Directory.Exists(rutaRegistrosMoCap))
         {
             Directory.CreateDirectory(rutaRegistrosMoCap);
-        }
-        if (!Directory.Exists(rutaCodigosPython))
-        {
-            Directory.CreateDirectory(rutaCodigosPython);
-        }
-
-        GarantizarExistenciaArchivosIA();
-    }
-
-    /// <summary>
-    /// Busca y copia automáticamente los ejecutable/scripts de IA a Registros_MoCap si no existen en la Build.
-    /// Esto permite que el ejecutable funcione en cualquier PC sin requerir instalación de Python.
-    /// </summary>
-    private void GarantizarExistenciaArchivosIA()
-    {
-        string targetExe = Path.Combine(rutaCodigosPython, "comparar_sesiones.exe");
-        string targetPy = Path.Combine(rutaCodigosPython, "comparar_sesiones.py");
-
-        if (!File.Exists(targetExe))
-        {
-            // Lista de rutas de origen potenciales en caso de ejecución en Build compilada o Editor
-            string[] posiblesOrigenesExe = new string[]
-            {
-                Path.GetFullPath(Path.Combine(Application.dataPath, "codigos python/comparar_sesiones.exe")),
-                Path.GetFullPath(Path.Combine(Application.dataPath, "../../Tesis/codigos python/comparar_sesiones.exe")),
-                Path.GetFullPath(Path.Combine(Application.streamingAssetsPath, "comparar_sesiones.exe")),
-                @"D:\Creacion de juegos\Tesis\codigos python\comparar_sesiones.exe"
-            };
-
-            foreach (var rutaOrigen in posiblesOrigenesExe)
-            {
-                if (File.Exists(rutaOrigen))
-                {
-                    try
-                    {
-                        File.Copy(rutaOrigen, targetExe, true);
-                        UnityEngine.Debug.Log($"<color=green>[IA STANDALONE]</color> Se copió comparar_sesiones.exe a {targetExe}");
-                        break;
-                    }
-                    catch (System.Exception e)
-                    {
-                        UnityEngine.Debug.LogWarning($"[IA STANDALONE] No se pudo copiar comparar_sesiones.exe: {e.Message}");
-                    }
-                }
-            }
-        }
-
-        if (!File.Exists(targetPy))
-        {
-            string[] posiblesOrigenesPy = new string[]
-            {
-                Path.GetFullPath(Path.Combine(Application.dataPath, "codigos python/comparar_sesiones.py")),
-                Path.GetFullPath(Path.Combine(Application.dataPath, "../../Tesis/codigos python/comparar_sesiones.py")),
-                Path.GetFullPath(Path.Combine(Application.streamingAssetsPath, "comparar_sesiones.py")),
-                @"D:\Creacion de juegos\Tesis\codigos python\comparar_sesiones.py"
-            };
-
-            foreach (var rutaOrigen in posiblesOrigenesPy)
-            {
-                if (File.Exists(rutaOrigen))
-                {
-                    try
-                    {
-                        File.Copy(rutaOrigen, targetPy, true);
-                        UnityEngine.Debug.Log($"<color=green>[IA SCRIPT]</color> Se copió comparar_sesiones.py a {targetPy}");
-                        break;
-                    }
-                    catch (System.Exception e)
-                    {
-                        UnityEngine.Debug.LogWarning($"[IA SCRIPT] No se pudo copiar comparar_sesiones.py: {e.Message}");
-                    }
-                }
-            }
         }
     }
 
@@ -134,6 +66,21 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             CrearReporte();
 
         AutoCurarReferencias();
+        if (perfilEjercicio == null) return;
+        if (!perfilEjercicio.TryValidarReferencia(out string error))
+        {
+            string mensaje = $"{error} Selecciona un archivo base CSV para comparar manualmente.";
+            UnityEngine.Debug.LogWarning($"[MoCap Perfil] {mensaje}");
+            if (textResultados != null) textResultados.text = mensaje;
+            archivoBase = "";
+            if (inputArchivoBase != null) inputArchivoBase.SetTextWithoutNotify("");
+            perfilEjercicio = null;
+            return;
+        }
+        archivoBase = perfilEjercicio.referenciaCsv.name + ".csv";
+        if (inputArchivoBase != null) inputArchivoBase.SetTextWithoutNotify(archivoBase);
+        if (textResultados != null && perfilEjercicio.referenciaSintetica)
+            textResultados.text = $"«{perfilEjercicio.Nombre}» usa un CSV sintético de demostración. Puedes seleccionar una grabación propia como referencia.";
     }
 
     private void CrearReporte()
@@ -244,27 +191,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     public void SeleccionarArchivoBaseUI()
     {
         string path = OpenFileDialogWin32("Seleccionar Archivo Base CSV (Referencia)", rutaRegistrosMoCap);
-        if (!string.IsNullOrEmpty(path))
-        {
-            string nombreArchivo = Path.GetFileName(path);
-            
-            // Si el archivo seleccionado está fuera de la carpeta Registros_MoCap, se copia allí de forma segura
-            string destino = Path.Combine(rutaRegistrosMoCap, nombreArchivo);
-            if (Path.GetFullPath(path) != Path.GetFullPath(destino))
-            {
-                try { File.Copy(path, destino, true); } catch (System.Exception e) { UnityEngine.Debug.LogWarning($"No se pudo copiar el archivo: {e.Message}"); }
-            }
-
-            if (inputArchivoBase != null)
-            {
-                inputArchivoBase.text = nombreArchivo;
-            }
-            else
-            {
-                archivoBase = nombreArchivo;
-                UnityEngine.Debug.Log($"Archivo Base configurado como: {nombreArchivo}");
-            }
-        }
+        if (string.IsNullOrEmpty(path)) return;
+        archivoBase = path;
+        inputArchivoBase?.SetTextWithoutNotify(Path.GetFileName(path));
     }
 
     /// <summary>
@@ -274,33 +203,22 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     public void SeleccionarArchivoCompararUI()
     {
         string path = OpenFileDialogWin32("Seleccionar Archivo a Comparar CSV (Evaluado)", rutaRegistrosMoCap);
-        if (!string.IsNullOrEmpty(path))
-        {
-            string nombreArchivo = Path.GetFileName(path);
-            
-            // Si el archivo seleccionado está fuera de la carpeta Registros_MoCap, se copia allí de forma segura
-            string destino = Path.Combine(rutaRegistrosMoCap, nombreArchivo);
-            if (Path.GetFullPath(path) != Path.GetFullPath(destino))
-            {
-                try { File.Copy(path, destino, true); } catch (System.Exception e) { UnityEngine.Debug.LogWarning($"No se pudo copiar el archivo: {e.Message}"); }
-            }
+        if (string.IsNullOrEmpty(path)) return;
+        archivoComparar = path;
+        inputArchivoComparar?.SetTextWithoutNotify(Path.GetFileName(path));
+    }
 
-            if (inputArchivoComparar != null)
-            {
-                inputArchivoComparar.text = nombreArchivo;
-            }
-            else
-            {
-                archivoComparar = nombreArchivo;
-                UnityEngine.Debug.Log($"Archivo a Comparar configurado como: {nombreArchivo}");
-            }
-        }
+    private static string ArchivoSolicitado(TMP_InputField input, string valor)
+    {
+        string entrada = input?.text.Trim();
+        if (string.IsNullOrEmpty(entrada) || entrada == Path.GetFileName(valor)) return valor;
+        return entrada.EndsWith(".csv", System.StringComparison.OrdinalIgnoreCase) ? entrada : entrada + ".csv";
     }
 
     /// <summary>
-    /// Invoca el análisis biomecánico con IA. Método asociado al botón "Iniciar" en tu Canvas.
+    /// Invoca la comparación de las dos sesiones desde el botón "Iniciar".
     /// </summary>
-    public void EjecutarComparacionConIA()
+    public void EjecutarComparacion()
     {
         // Forzar autocuración antes de validar por si se perdieron las referencias en el Inspector
         AutoCurarReferencias();
@@ -312,40 +230,49 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         }
 
         // Limpiar interfaz antes del análisis
-        textResultados.text = "Iniciando analisis cinematico adversarial con Random Forest (IA)... Por favor espera.";
+        textResultados.text = "Iniciando comparación cinemática (DTW)…";
 
         graficoSimilitud?.Mostrar(null);
 
-        // Iniciar corrutina para evitar congelar el hilo principal de Unity mientras corre Python
-        StartCoroutine(ProcesarAnalisisAdversarial());
+        // Dar tiempo a que el mensaje de espera se dibuje antes de invocar el analizador.
+        StartCoroutine(ProcesarComparacion());
     }
 
-    private IEnumerator ProcesarAnalisisAdversarial()
+    private IEnumerator ProcesarComparacion()
     {
-        // Determinar dinámicamente los nombres de archivos a comparar
-        string refNombre = archivoBase;
-        string evalNombre = archivoComparar;
+        string refNombre = ArchivoSolicitado(inputArchivoBase, archivoBase);
+        string evalNombre = ArchivoSolicitado(inputArchivoComparar, archivoComparar);
 
-        if (inputArchivoBase != null && !string.IsNullOrEmpty(inputArchivoBase.text))
+        if (string.IsNullOrWhiteSpace(refNombre))
         {
-            refNombre = inputArchivoBase.text.Trim();
-            if (!refNombre.ToLower().EndsWith(".csv")) refNombre += ".csv";
-        }
-
-        if (inputArchivoComparar != null && !string.IsNullOrEmpty(inputArchivoComparar.text))
-        {
-            evalNombre = inputArchivoComparar.text.Trim();
-            if (!evalNombre.ToLower().EndsWith(".csv")) evalNombre += ".csv";
+            textResultados.text = "Selecciona un archivo base CSV para iniciar la comparación.";
+            yield break;
         }
 
         // 1. Validar que existan los archivos en disco antes de procesar
         string pathRef = Path.Combine(rutaRegistrosMoCap, refNombre);
         string pathEval = Path.Combine(rutaRegistrosMoCap, evalNombre);
+        var referencia = perfilEjercicio == null ? null : perfilEjercicio.referenciaCsv;
+        bool usarReferenciaDelPerfil = referencia != null && refNombre == referencia.name + ".csv";
+        if (usarReferenciaDelPerfil)
+        {
+            try
+            {
+                string carpeta = Path.Combine(Application.temporaryCachePath, "MoCap", "Referencias");
+                Directory.CreateDirectory(carpeta);
+                pathRef = Path.Combine(carpeta, refNombre);
+                File.WriteAllBytes(pathRef, referencia.bytes);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                textResultados.text = $"No se pudo preparar el CSV de referencia «{refNombre}»:\n{e.Message}";
+                yield break;
+            }
+        }
 
         if (!File.Exists(pathRef) || !File.Exists(pathEval))
         {
-            textResultados.text = $"<color=red><b>Error de Archivos:</b></color>\nNo se encontraron los archivos CSV en la carpeta Registros_MoCap.\n" +
-                                 $"* Asegurate de que existan:\n  - <b>{refNombre}</b>\n  - <b>{evalNombre}</b>";
+            textResultados.text = $"<color=red><b>Error de archivos:</b></color>\nVerifica las rutas de los CSV:\n{pathRef}\n{pathEval}";
             yield break;
         }
 
@@ -356,15 +283,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         // 2. Ejecutar el análisis en un subproceso de fondo de forma completamente silenciosa
         yield return null; // Pausa un frame para refrescar la UI de espera
 
-        string pathExe = Path.GetFullPath(Path.Combine(rutaCodigosPython, "comparar_sesiones.exe"));
+        string pathExe = Path.Combine(rutaCodigosPython, NombreEjecutable);
         bool usarExe = File.Exists(pathExe);
         bool usarPy = File.Exists(rutaPythonScript);
 
         if (!usarExe && !usarPy)
         {
-            textResultados.text = $"<color=red><b>Falta el Motor de IA:</b></color>\n" +
-                                 $"No se encontró el archivo ejecutable autónomo <b>comparar_sesiones.exe</b> ni el script <b>comparar_sesiones.py</b> en la carpeta 'codigos python'.\n\n" +
-                                 $"<b>Solución:</b> Copia el archivo 'comparar_sesiones.exe' dentro de la carpeta 'codigos python' del proyecto ejecutable. No es necesario instalar Python.";
+            textResultados.text = $"No se encontró {NombreEjecutable} ni {NombreScript} en la carpeta local «codigos python».";
             yield break;
         }
 
@@ -380,13 +305,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             {
                 // Si el ejecutable compilado existe, lo usamos directamente
                 startInfo.FileName = pathExe;
-                startInfo.Arguments = $"\"{refNombre}\" \"{evalNombre}\"";
+                startInfo.Arguments = $"\"{pathRef}\" \"{pathEval}\"";
             }
             else
             {
                 // Si no existe el exe pero existe el .py, usamos python.exe
                 startInfo.FileName = "python.exe";
-                startInfo.Arguments = $"\"{rutaPythonScript}\" \"{refNombre}\" \"{evalNombre}\"";
+                startInfo.Arguments = $"\"{rutaPythonScript}\" \"{pathRef}\" \"{pathEval}\"";
                 
                 // Indicar a Python que codifique toda su salida en UTF-8 nativo
                 startInfo.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
@@ -398,10 +323,11 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
             using (Process process = Process.Start(startInfo))
             {
-                // Leer las salidas del proceso de forma asíncrona
-                salidaProceso = process.StandardOutput.ReadToEnd();
-                erroresProceso = process.StandardError.ReadToEnd();
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = process.StandardError.ReadToEndAsync();
                 process.WaitForExit();
+                salidaProceso = stdout.GetAwaiter().GetResult();
+                erroresProceso = stderr.GetAwaiter().GetResult();
                 procesoExitoso = (process.ExitCode == 0);
             }
         }
@@ -409,7 +335,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         {
             if (usarExe)
             {
-                textResultados.text = $"<color=red><b>Error del Subproceso IA:</b></color>\nNo se pudo ejecutar el archivo de comparación compilado (comparar_sesiones.exe).\n" +
+                textResultados.text = $"<color=red><b>Error del analizador:</b></color>\nNo se pudo ejecutar {NombreEjecutable}.\n" +
                                      $"Detalle: {e.Message}\n\n" +
                                      $"Asegúrate de que el archivo existe en la carpeta 'codigos python' y que no esté bloqueado por tu antivirus.";
             }
@@ -446,19 +372,19 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             // Al forzar UTF-8, los caracteres llegan perfectos nativamente. 
             // Hacemos una limpieza de saltos de línea para que luzca limpio en TMPro.
             string reporteLimpio = textoReporteFinal.ToString().Trim();
-            textResultados.text = reporteLimpio;
+            string avisoReferencia = usarReferenciaDelPerfil && perfilEjercicio.referenciaSintetica
+                ? "Referencia sintética de demostración.\n\n" : "";
+            textResultados.text = avisoReferencia + reporteLimpio;
 
             // 4. Decodificar el JSON de importancias
             if (!string.IsNullOrEmpty(datosJsonString))
             {
-                graficoSimilitud?.Mostrar(ParsearImportanciasJson(datosJsonString));
+                graficoSimilitud?.Mostrar(ParsearImportanciasJson(datosJsonString), perfilEjercicio?.articulacionesDestacadas);
             }
         }
         else
         {
-            textResultados.text = $"<color=red><b>Fallo en el Análisis de IA:</b></color>\n" +
-                                 $"El script de Python arrojó un error durante la ejecución.\n\n" +
-                                 $"<b>Detalle de errores:</b>\n{erroresProceso}";
+            textResultados.text = $"<color=red><b>Fallo en la comparación:</b></color>\n{salidaProceso}\n{erroresProceso}";
         }
     }
 

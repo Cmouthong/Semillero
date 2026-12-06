@@ -79,6 +79,10 @@ Para aceptar una entrega recuperada o un cambio Unity:
 
 El chequeo estático no inicia el editor ni acredita una compilación. Mientras falten los originales, registra la comprobación como bloqueada.
 
+Para probar el catálogo sin sensores, ejecuta `.\tests\run_perfil_ejercicio.ps1` con las dependencias de [Registro y análisis de sesiones](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) accesibles para `python.exe`. El banco crea una copia de Unity con PlayerPrefs independientes y bloquea solo en la copia la apertura serial y el vídeo. Verifica navegación, ampliación por asset, persistencia, montaje de prueba, captura CSV, comparación y copia de auxiliares sin generar un build. También comprueba que el catálogo rechace una referencia nula o con solo cabecera.
+
+Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
+
 ## Criterio de done
 
 Una feature solo se marca `done` si:

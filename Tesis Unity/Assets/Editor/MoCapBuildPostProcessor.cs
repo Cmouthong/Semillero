@@ -1,9 +1,9 @@
-using UnityEngine;
+using System.IO;
 using UnityEditor;
 using UnityEditor.Callbacks;
-using System.IO;
+using UnityEngine;
 
-public class MoCapBuildPostProcessor
+public static class MoCapBuildPostProcessor
 {
     [PostProcessBuild(1)]
     public static void OnPostprocessBuild(BuildTarget target, string pathToBuiltProject)
@@ -11,48 +11,34 @@ public class MoCapBuildPostProcessor
         if (target != BuildTarget.StandaloneWindows && target != BuildTarget.StandaloneWindows64) return;
 
         string buildDirectory = Path.GetDirectoryName(pathToBuiltProject);
-        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string source = Path.GetFullPath(Path.Combine(Application.dataPath, "../codigos python"));
+        string destination = Path.Combine(buildDirectory, "codigos python");
+        Directory.CreateDirectory(destination);
 
-        // 1. Copiar automáticamente la carpeta 'codigos python' con sus .exe compilados
-        string sourcePythonDir = Path.Combine(projectRoot, "codigos python");
-        string targetPythonDir = Path.Combine(buildDirectory, "codigos python");
-        CopiarDirectorio(sourcePythonDir, targetPythonDir);
-
-        // 2. Copiar automáticamente la carpeta 'Registros_MoCap' con los datos base de referencia
-        string sourceMocapDir = Path.Combine(projectRoot, "Registros_MoCap");
-        string targetMocapDir = Path.Combine(buildDirectory, "Registros_MoCap");
-        CopiarDirectorio(sourceMocapDir, targetMocapDir);
-
-        Debug.Log($"<color=green>[BUILD STANDALONE]</color> Se copiaron automáticamente 'codigos python' y 'Registros_MoCap' al paquete descargable: {buildDirectory}");
-    }
-
-    private static void CopiarDirectorio(string sourceDir, string targetDir)
-    {
-        if (!Directory.Exists(sourceDir)) return;
-        if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir);
-
-        foreach (string file in Directory.GetFiles(sourceDir))
+        foreach (string fileName in new[]
         {
-            string fileName = Path.GetFileName(file);
-            string destFile = Path.Combine(targetDir, fileName);
-            try
-            {
-                File.Copy(file, destFile, true);
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogWarning($"[BUILD STANDALONE] No se pudo copiar {fileName}: {ex.Message}");
-            }
+            ComparadorSesionesMoCap.NombreEjecutable,
+            ComparadorSesionesMoCap.NombreScript,
+            "compilar_video.exe",
+            "compilar_video.py",
+            "generar_datos_prueba.py"
+        })
+        {
+            string sourceFile = Path.Combine(source, fileName);
+            string destinationFile = Path.Combine(destination, fileName);
+            if (File.Exists(sourceFile)) File.Copy(sourceFile, destinationFile, true);
+            else if (File.Exists(destinationFile)) File.Delete(destinationFile);
         }
 
-        foreach (string subDir in Directory.GetDirectories(sourceDir))
-        {
-            // Omitir carpetas temporales o de compilación interna
-            string dirName = Path.GetFileName(subDir);
-            if (dirName == "build" || dirName == "__pycache__" || dirName == "dist") continue;
+        // No distribuir auxiliares reemplazados en una carpeta de salida reutilizada.
+        File.Delete(Path.Combine(destination, "comparar_sesiones.exe"));
 
-            string destSubDir = Path.Combine(targetDir, dirName);
-            CopiarDirectorio(subDir, destSubDir);
-        }
+        // Las grabaciones de trabajo no son parte de la entrega. Las referencias del catálogo son assets.
+        string registros = Directory.CreateDirectory(Path.Combine(buildDirectory, "Registros_MoCap")).FullName;
+        File.Delete(Path.Combine(registros, "comparar_sesiones.exe"));
+        Directory.CreateDirectory(Path.Combine(buildDirectory, "Videos"));
+
+        if (!File.Exists(Path.Combine(destination, ComparadorSesionesMoCap.NombreEjecutable)))
+            Debug.LogWarning("[MoCap Build] Comparación requerirá Python. Genera el auxiliar con compilar_analizador.py para una entrega autónoma.");
     }
 }

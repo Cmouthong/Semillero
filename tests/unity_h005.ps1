@@ -15,9 +15,10 @@ if (Test-Path -LiteralPath $root) { throw "El directorio de destino debe ser nue
 $project = Join-Path $root 'P'
 $null = New-Item -ItemType Directory -Path $project
 
-$files = @(git -C $repo -c core.quotepath=false ls-files -- 'Tesis Unity/Assets' 'Tesis Unity/Packages' 'Tesis Unity/ProjectSettings')
+$files = @(git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- 'Tesis Unity/Assets' 'Tesis Unity/Packages' 'Tesis Unity/ProjectSettings')
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo listar el proyecto de Unity.' }
-$files = $files | ForEach-Object { $_.Substring('Tesis Unity/'.Length) }
+$files = $files | ForEach-Object { $_.Substring('Tesis Unity/'.Length) } |
+    Where-Object { Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf }
 $fbx = 'Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx'
 $shader = 'Assets/TextMesh Pro/Shaders/TMPro_Mobile.cginc'
 foreach ($relative in ($files + @($fbx, "$fbx.meta", $shader, "$shader.meta") | Sort-Object -Unique)) {

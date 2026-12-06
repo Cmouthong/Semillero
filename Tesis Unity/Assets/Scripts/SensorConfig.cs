@@ -19,6 +19,8 @@ public class SensorSlot
     public string mapY = "z";
     public string mapZ = "-y";
     public string mapW = "w";
+
+    public SensorSlot Copiar() => (SensorSlot)MemberwiseClone();
 }
 
 [System.Serializable]

@@ -42,5 +42,5 @@ Este documento establece las directivas técnicas, restricciones de arquitectura
 
 ## 5. Captura Biomecánica y Exportación de Datos
 *   **Cálculo de Ángulos:** Los ángulos de flexión articular (cadera, rodilla, codo, tobillo) se calculan mediante vectores de posición 3D en el espacio mundial (`Vector3.Angle`) entre las articulaciones del rig Humanoid calibrado, evitando usar rotaciones locales propensas a Gimbal Lock.
-*   **Optimización de Grabación (RAM a Disco):** Durante el pedaleo, los datos biomecánicos se almacenan en una lista dinámica en memoria RAM a 60 FPS. Solo al presionar "Detener Grabación" se realiza la escritura asíncrona del archivo `.csv` en la carpeta `Registros_MoCap` en la raíz del proyecto para evitar caídas de rendimiento (*stuttering*).
+*   **Grabación (RAM a disco):** Durante la sesión se almacena una muestra por fotograma en memoria. Al pulsar **Detener Grabación**, el grabador escribe el CSV en `Registros_MoCap`.
 *   **Navegación Desacoplada:** El script `GestorMenuPrincipal.cs` debe encargarse de la transición de escenas de forma independiente, asegurando que al salir de la captura se ejecute `OnDestroy()` en `Conexion.cs` para cerrar hilos y puertos serie de forma segura.

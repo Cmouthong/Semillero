@@ -314,7 +314,6 @@ MonoBehaviour:
   escenaMenuPrincipal: MenuPrincipal
   escenaTomarDatos: EscenaCapturaMoCap
   escenaComparacion: EscenaComparacion
-  escenaCalcular: EscenaCalcular
 --- !u!1 &77414548
 GameObject:
   m_ObjectHideFlags: 0
@@ -4756,6 +4755,7 @@ GameObject:
   m_Component:
   - component: {fileID: 810004751}
   - component: {fileID: 810004750}
+  - component: {fileID: 894013760}
   m_Layer: 0
   m_Name: GestorConfiguracion
   m_TagString: Untagged
@@ -4786,6 +4786,20 @@ MonoBehaviour:
   dropdownGlobalMapX: {fileID: 1563558133}
   dropdownGlobalMapY: {fileID: 443655779}
   dropdownGlobalMapZ: {fileID: 695337712}
+--- !u!114 &894013760
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 810004749}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3917d5e938134efabb35946d13f3ff26, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ConfigurarEscenaEjercicio
+  captura: {fileID: 810004750}
+  comparacion: {fileID: 0}
 --- !u!4 &810004751
 Transform:
   m_ObjectHideFlags: 0
@@ -5436,7 +5450,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 851888454086656070, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_text
-      value: Guardar (aplicar cambios)
+      value: Guardar ejes y volver
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_Pivot.x
@@ -5452,7 +5466,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_AnchorMin.x
@@ -5460,11 +5474,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 1871.782
+      value: 537.3304
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_SizeDelta.y
@@ -5504,7 +5518,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -1002.2145
+      value: 77.7855
       objectReference: {fileID: 0}
     - target: {fileID: 8397164748304446951, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -5536,7 +5550,7 @@ PrefabInstance:
       objectReference: {fileID: 810004750}
     - target: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: GuardarCambiosEIniciar
+      value: GuardarEjesYVolver
       objectReference: {fileID: 0}
     - target: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
@@ -5544,7 +5558,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1337776530860433351, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
       propertyPath: m_Name
-      value: Boton aceptar_inicar
+      value: Guardar ejes y volver
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

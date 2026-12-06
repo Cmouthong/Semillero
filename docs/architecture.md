@@ -31,7 +31,8 @@
 - Aplica Madgwick local 6-DoF.
 - Mueve el avatar Humanoid.
 - Guarda MACs y mapas de ejes en PlayerPrefs.
-- No tiene selector de ejercicio. Sí tiene **auto-calibración T-pose** (`CalibrarTPose()`, tecla `C`) que captura una referencia por sensor y calcula la rotación relativa; lo que no persiste es un offset por slot entre sesiones.
+- En las fuentes actuales, el menú ofrece perfiles de ejercicio. `ConfigurarEscenaEjercicio` lee catálogo y preferencias de Unity y entrega el perfil a Captura o Comparación. Captura aplica los slots a una copia de `SensorConfig`, compartida por conexión, avatar, grabador y paneles. La referencia de montaje H-005 se recupera para el mismo slot, hueso y MAC.
+- Comparación alinea series de ángulos con DTW mediante el auxiliar Python y destaca las articulaciones configuradas en el perfil cuando hay datos en ambos CSV.
 - Las fuentes de trabajo están en `Tesis Unity\Assets\Scripts\`. Ver [el estado de recuperación](unity-roadmap.md).
 
 ### 4. Presets de ejes
@@ -56,7 +57,7 @@
 - **La app instalada es un build de Unity.** Los cambios en `Assets/Scripts` se incorporan al generar e instalar un nuevo build.
 - **Hay dos instalaciones de la app** con el mismo build (`Program Files (x86)` y la copia del workspace); el `Player.log` es compartido.
 - **Los presets se atan al slot corporal**, no al sensor físico, porque los sensores son intercambiables.
-- **La automatización real de ejes** requiere un offset persistente por slot; la auto-calibración T-pose ya existe en 5.1.2 (ver `docs/unity-roadmap.md`).
+- **Los mapas iniciales y el montaje calibrado cumplen funciones distintas.** El ejecutable archivado 5.1.2 trae auto-calibración T-pose; las fuentes actuales también pueden guardar una referencia explícita de montaje por slot, hueso y MAC (ver [el estado de recuperación](unity-roadmap.md)).
 
 ## Riesgos conocidos
 

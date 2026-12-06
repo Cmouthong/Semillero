@@ -40,6 +40,8 @@ El proyecto recuperado está en `Tesis Unity\` y ya compila y ejecuta las escena
 
 La app instalada se abre desde `C:\Program Files (x86)\TesisMoCap\Tesis.exe`. La copia del build, `Scripts_Unity` y el ZIP quedaron fuera de Git en `C:\Semillero-local\`.
 
+En el proyecto actual, empieza por `Assets/Scenes/MenuPrincipal.unity`. Consulta [Entrenamiento en Tesis MoCap](Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md) para elegir un perfil, grabar y comparar; la [guía de registro y análisis](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) explica cómo preparar el auxiliar vigente.
+
 ## Presets de ejes
 
 ```powershell
@@ -63,4 +65,4 @@ Calibra los ejes de cada slot corporal en la app y guarda los cambios. Captura l
 - [docs/verification.md](docs/verification.md) — cómo verificar.
 - [docs/unity-roadmap.md](docs/unity-roadmap.md) — trabajo futuro en Unity.
 - [Manual de Usuario Semillero](docs/manuales/Manual%20de%20Usuario%20Semillero.docx) — montaje, conexión y captura.
-- [Manual de Sistema — GIMATICA](docs/manuales/Manual%20de%20Sistema_Semillero_GIMATICA.docx) — arquitectura y protocolo.
+- [Manual de Sistema — GIMATICA](docs/manuales/Manual%20de%20Sistema_Semillero_GIMATICA.docx) — arquitectura y protocolo de la entrega; para el alcance y las referencias del entrenamiento actual, usa la guía de Unity enlazada arriba.

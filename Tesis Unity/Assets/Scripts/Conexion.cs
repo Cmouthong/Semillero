@@ -114,6 +114,14 @@ public class Conexion : MonoBehaviour
 
     [System.NonSerialized] public Dictionary<string, IMUData> SensoresActivos = new Dictionary<string, IMUData>();
     [System.NonSerialized] public Dictionary<string, float> UltimaVezVisto = new Dictionary<string, float>();
+    public const float SegundosSensorEnLinea = 1f;
+
+    public bool TryObtenerLecturaReciente(string mac, float maxAntiguedad, out IMUData datos)
+    {
+        return SensoresActivos.TryGetValue(mac, out datos) && datos != null &&
+            UltimaVezVisto.TryGetValue(mac, out float ultimaVez) &&
+            Time.time - ultimaVez < maxAntiguedad;
+    }
 
     [Header("Detección de Hardware en Vivo")]
     public List<string> macsDetectadasEnVivo = new List<string>();
@@ -144,7 +152,7 @@ public class Conexion : MonoBehaviour
             mocap.sensibilidadFiltro = sensibilidadGlobal;
         }
 
-        // Zona muerta fina para inclinación vertical (pedaleo y abducción lateral fluidos)
+        // Zona muerta fina para inclinación vertical y abducción lateral.
         // mientras YawDeadzone = 30.0 deg/s bloquea cualquier deriva horizontal hacia la derecha/izquierda.
         gyroDeadzoneGlobal = Mathf.Lerp(2.0f, 0.5f, sensibilidadGlobal / 100f);
         float yawDeadzone = Mathf.Max(30.0f, 30.0f + (50.0f - sensibilidadGlobal) * 0.1f);

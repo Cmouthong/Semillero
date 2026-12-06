@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b2fb91b941c41329cd02a9ebc9e843c, type: 3}
+  m_Name: Press de hombros de pie
+  m_EditorClassIdentifier: Assembly-CSharp::PerfilEjercicio
+  nombre: Press de hombros de pie
+  familia: Empuje
+  admiteSinCargaExterna: 1
+  slots:
+  - slot: Cadera
+    numeroSensor: 4
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Pecho
+    numeroSensor: 1
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Brazo Izquierdo
+    numeroSensor: 2
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Antebrazo Izquierdo
+    numeroSensor: 3
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Brazo Derecho
+    numeroSensor: 5
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Antebrazo Derecho
+    numeroSensor: 6
+    mapX: x
+    mapY: z
+    mapZ: -y
+  referenciaCsv: {fileID: 4900000, guid: 1ee1b3b4a7694f72b85c1f8047111d69, type: 3}
+  referenciaSintetica: 1
+  articulacionesDestacadas:
+  - Hombro_Izq(deg)
+  - Hombro_Der(deg)
+  vistaInicial: 0
+  distanciaCamara: 8.2
+  alturaCamara: 2.8
