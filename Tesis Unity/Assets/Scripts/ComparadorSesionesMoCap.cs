@@ -42,8 +42,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private string rutaRegistrosMoCap;
     private string rutaCodigosPython;
     private PerfilEjercicio perfilEjercicio;
+    private string rutaSesionCapturada;
 
-    public void ConfigurarEjercicio(PerfilEjercicio perfil) => perfilEjercicio = perfil;
+    public void ConfigurarEjercicio(PerfilEjercicio perfil, string rutaSesion = null)
+    {
+        perfilEjercicio = perfil;
+        rutaSesionCapturada = rutaSesion;
+    }
 
     void Awake()
     {
@@ -66,21 +71,60 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             CrearReporte();
 
         AutoCurarReferencias();
-        if (perfilEjercicio == null) return;
-        if (!perfilEjercicio.TryValidarReferencia(out string error))
+        if (rutaSesionCapturada != null)
         {
-            string mensaje = $"{error} Selecciona un archivo base CSV para comparar manualmente.";
-            UnityEngine.Debug.LogWarning($"[MoCap Perfil] {mensaje}");
-            if (textResultados != null) textResultados.text = mensaje;
-            archivoBase = "";
-            if (inputArchivoBase != null) inputArchivoBase.SetTextWithoutNotify("");
-            perfilEjercicio = null;
-            return;
+            archivoComparar = rutaSesionCapturada;
+            inputArchivoComparar?.SetTextWithoutNotify(archivoComparar);
         }
-        archivoBase = perfilEjercicio.referenciaCsv.name + ".csv";
-        if (inputArchivoBase != null) inputArchivoBase.SetTextWithoutNotify(archivoBase);
-        if (textResultados != null && perfilEjercicio.referenciaSintetica)
-            textResultados.text = $"«{perfilEjercicio.Nombre}» usa un CSV sintético de demostración. Puedes seleccionar una grabación propia como referencia.";
+
+        string aviso = null;
+        if (perfilEjercicio != null && !perfilEjercicio.TryValidarReferencia(out string error))
+        {
+            aviso = $"{error} Selecciona un archivo base CSV para comparar manualmente.";
+            UnityEngine.Debug.LogWarning($"[MoCap Perfil] {aviso}");
+            perfilEjercicio = null;
+        }
+
+        if (perfilEjercicio != null || rutaSesionCapturada != null || aviso != null)
+        {
+            archivoBase = perfilEjercicio == null ? "" : perfilEjercicio.referenciaCsv.name + ".csv";
+            inputArchivoBase?.SetTextWithoutNotify(archivoBase);
+        }
+
+        if (inputArchivoBase != null) inputArchivoBase.onValueChanged.AddListener(_ => ActualizarSeleccion());
+        if (inputArchivoComparar != null) inputArchivoComparar.onValueChanged.AddListener(_ => ActualizarSeleccion());
+        ActualizarSeleccion();
+        if (aviso != null && textResultados != null) textResultados.text = aviso + "\n\n" + textResultados.text;
+        else if (rutaSesionCapturada != null && perfilEjercicio == null)
+            MostrarSeleccion("Selecciona un CSV de referencia.");
+    }
+
+    private bool EsReferenciaDelPerfil(string nombre) =>
+        perfilEjercicio?.referenciaCsv != null && nombre == perfilEjercicio.referenciaCsv.name + ".csv";
+
+    private void ActualizarSeleccion()
+    {
+        archivoBase = ArchivoSolicitado(inputArchivoBase, archivoBase);
+        archivoComparar = ArchivoSolicitado(inputArchivoComparar, archivoComparar);
+        graficoSimilitud?.Mostrar(null);
+        MostrarSeleccion();
+    }
+
+    private void MostrarSeleccion(string mensaje = "Revisa o cambia los archivos antes de iniciar.")
+    {
+        if (textResultados == null) return;
+
+        if (!string.IsNullOrEmpty(rutaSesionCapturada) && archivoComparar == rutaSesionCapturada)
+        {
+            mensaje = $"Sesión de captura · {perfilEjercicio?.Nombre ?? "Configuración manual"}\n" +
+                $"CSV de origen: {Path.GetFileName(archivoComparar)}\n\n" + mensaje;
+        }
+        if (EsReferenciaDelPerfil(archivoBase) && perfilEjercicio.referenciaSintetica)
+        {
+            mensaje += $"\n\n«{perfilEjercicio.Nombre}» usa un CSV sintético de demostración. " +
+                "Puedes seleccionar una grabación propia como referencia.";
+        }
+        textResultados.text = mensaje;
     }
 
     private void CrearReporte()
@@ -193,7 +237,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string path = OpenFileDialogWin32("Seleccionar Archivo Base CSV (Referencia)", rutaRegistrosMoCap);
         if (string.IsNullOrEmpty(path)) return;
         archivoBase = path;
-        inputArchivoBase?.SetTextWithoutNotify(Path.GetFileName(path));
+        inputArchivoBase?.SetTextWithoutNotify(path);
+        ActualizarSeleccion();
     }
 
     /// <summary>
@@ -205,13 +250,15 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string path = OpenFileDialogWin32("Seleccionar Archivo a Comparar CSV (Evaluado)", rutaRegistrosMoCap);
         if (string.IsNullOrEmpty(path)) return;
         archivoComparar = path;
-        inputArchivoComparar?.SetTextWithoutNotify(Path.GetFileName(path));
+        inputArchivoComparar?.SetTextWithoutNotify(path);
+        ActualizarSeleccion();
     }
 
     private static string ArchivoSolicitado(TMP_InputField input, string valor)
     {
-        string entrada = input?.text.Trim();
-        if (string.IsNullOrEmpty(entrada) || entrada == Path.GetFileName(valor)) return valor;
+        // Un campo presente es la fuente de verdad, incluso cuando está vacío.
+        string entrada = (input != null ? input.text : valor)?.Trim();
+        if (string.IsNullOrEmpty(entrada)) return "";
         return entrada.EndsWith(".csv", System.StringComparison.OrdinalIgnoreCase) ? entrada : entrada + ".csv";
     }
 
@@ -229,31 +276,27 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             return;
         }
 
-        // Limpiar interfaz antes del análisis
-        textResultados.text = "Iniciando comparación cinemática (DTW)…";
-
-        graficoSimilitud?.Mostrar(null);
-
-        // Dar tiempo a que el mensaje de espera se dibuje antes de invocar el analizador.
-        StartCoroutine(ProcesarComparacion());
-    }
-
-    private IEnumerator ProcesarComparacion()
-    {
-        string refNombre = ArchivoSolicitado(inputArchivoBase, archivoBase);
-        string evalNombre = ArchivoSolicitado(inputArchivoComparar, archivoComparar);
-
-        if (string.IsNullOrWhiteSpace(refNombre))
+        ActualizarSeleccion();
+        string refNombre = archivoBase;
+        string evalNombre = archivoComparar;
+        if (refNombre.Length == 0 || evalNombre.Length == 0)
         {
-            textResultados.text = "Selecciona un archivo base CSV para iniciar la comparación.";
-            yield break;
+            string faltante = refNombre.Length == 0 && evalNombre.Length == 0 ? "los CSV de referencia y evaluado"
+                : refNombre.Length == 0 ? "un CSV de referencia" : "un CSV evaluado";
+            MostrarSeleccion($"Selecciona {faltante} para iniciar la comparación.");
+            return;
         }
 
+        textResultados.text = "Iniciando comparación cinemática (DTW)…";
+        StartCoroutine(ProcesarComparacion(refNombre, evalNombre));
+    }
+
+    private IEnumerator ProcesarComparacion(string refNombre, string evalNombre)
+    {
         // 1. Validar que existan los archivos en disco antes de procesar
         string pathRef = Path.Combine(rutaRegistrosMoCap, refNombre);
         string pathEval = Path.Combine(rutaRegistrosMoCap, evalNombre);
-        var referencia = perfilEjercicio == null ? null : perfilEjercicio.referenciaCsv;
-        bool usarReferenciaDelPerfil = referencia != null && refNombre == referencia.name + ".csv";
+        bool usarReferenciaDelPerfil = EsReferenciaDelPerfil(refNombre);
         if (usarReferenciaDelPerfil)
         {
             try
@@ -261,7 +304,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
                 string carpeta = Path.Combine(Application.temporaryCachePath, "MoCap", "Referencias");
                 Directory.CreateDirectory(carpeta);
                 pathRef = Path.Combine(carpeta, refNombre);
-                File.WriteAllBytes(pathRef, referencia.bytes);
+                File.WriteAllBytes(pathRef, perfilEjercicio.referenciaCsv.bytes);
             }
             catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
             {
@@ -282,6 +325,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         // 2. Ejecutar el análisis en un subproceso de fondo de forma completamente silenciosa
         yield return null; // Pausa un frame para refrescar la UI de espera
+        if (refNombre != archivoBase || evalNombre != archivoComparar) yield break;
 
         string pathExe = Path.Combine(rutaCodigosPython, NombreEjecutable);
         bool usarExe = File.Exists(pathExe);

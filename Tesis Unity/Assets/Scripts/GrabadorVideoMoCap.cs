@@ -27,12 +27,13 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
     [Header("Estado")]
     public bool estaGrabandoVideo = false;
+    public bool Ocupado => estaGrabandoVideo || codificando;
+    private bool codificando;
 
     private RenderTexture renderTextureCaptura;
     private Texture2D texturaFrameTemp;
     private Rect rectFrame;
 
-    private string carpetaDestino;
     private string carpetaVideos;
     private string carpetaFramesTemp;
     private string timestampActual;
@@ -51,14 +52,10 @@ public class GrabadorVideoMoCap : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
-        GarantizarCarpetaDestino();
     }
 
     void Start()
     {
-        GarantizarCarpetaDestino();
-
         if (camaraGrabacion == null)
         {
             camaraGrabacion = Camera.main;
@@ -73,23 +70,11 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
     private void GarantizarCarpetaDestino()
     {
-        if (string.IsNullOrEmpty(carpetaDestino))
-        {
-            carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
-            if (!Directory.Exists(carpetaDestino))
-            {
-                Directory.CreateDirectory(carpetaDestino);
-            }
-        }
-
-        if (string.IsNullOrEmpty(carpetaVideos))
-        {
-            carpetaVideos = Path.GetFullPath(Path.Combine(Application.dataPath, "../Videos"));
-            if (!Directory.Exists(carpetaVideos))
-            {
-                Directory.CreateDirectory(carpetaVideos);
-            }
-        }
+        string carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
+        carpetaVideos = Path.GetFullPath(Path.Combine(Application.dataPath, "../Videos"));
+        Directory.CreateDirectory(carpetaVideos);
+        carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}");
+        Directory.CreateDirectory(carpetaFramesTemp);
     }
 
     /// <summary>
@@ -97,9 +82,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
     /// </summary>
     public void IniciarGrabacionVideo(string timestamp = null)
     {
-        if (estaGrabandoVideo) return;
-
-        GarantizarCarpetaDestino();
+        if (Ocupado) return;
 
         if (camaraGrabacion == null)
         {
@@ -113,10 +96,14 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
         timestampActual = string.IsNullOrEmpty(timestamp) ? System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") : timestamp;
         
-        carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}");
-        if (!Directory.Exists(carpetaFramesTemp))
+        try
         {
-            Directory.CreateDirectory(carpetaFramesTemp);
+            GarantizarCarpetaDestino();
+        }
+        catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+        {
+            Debug.LogWarning($"[VIDEO] No se pudo preparar la carpeta de vídeo: {e.Message}");
+            return;
         }
 
         renderTextureCaptura = new RenderTexture(anchoVideo, altoVideo, 24, RenderTextureFormat.ARGB32);
@@ -241,6 +228,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
     private IEnumerator EsperarProcesoYRestaurarBoton(System.Diagnostics.Process proc)
     {
+        codificando = true;
         // 1. Cambiar el texto del botón en GrabadorDatosCSV a "Creando video..."
         GrabadorDatosCSV grabadorCSV = FindAnyObjectByType<GrabadorDatosCSV>();
         if (grabadorCSV != null && grabadorCSV.textoBotonGrabacion != null)
@@ -291,7 +279,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
             if (!procesoTerminado)
             {
-                yield return new WaitForSeconds(0.2f);
+                yield return new WaitForSecondsRealtime(0.2f);
             }
         }
 
@@ -314,6 +302,8 @@ public class GrabadorVideoMoCap : MonoBehaviour
         {
             if (s != null) s.interactable = true;
         }
+        proc.Dispose();
+        codificando = false;
     }
 
     private void RestaurarBotonInmediatamente()

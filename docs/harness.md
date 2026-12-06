@@ -42,6 +42,7 @@ Para tareas Unity, usa `.\init.ps1 -RequireUnity` al iniciar y al cerrar. Hay un
 | `progress/impl_<id>.md` | Reporte del implementador |
 | `progress/review_<id>.md` | Reporte del revisor |
 | `docs/architecture.md` | Arquitectura del sistema |
+| `docs/app_flow.md` | Recorrido de la aplicación, estados de la interfaz y alcance de cada entrega de navegación |
 | `docs/conventions.md` | Convenciones de código y datos |
 | `docs/verification.md` | Cómo verificar |
 | `docs/presets.md` | Gestor de ejes |
@@ -73,6 +74,7 @@ y devuelven solo la ruta. El líder lee el archivo.
 ## Cómo hacer crecer el arnés
 
 - Nueva funcionalidad: agrega una feature a `feature_list.json` con criterios de aceptación.
+- Cambio de navegación: enlaza el recorrido afectado en `docs/app_flow.md`. Verifica la transición y el estado que se conserva entre vistas; revisa por separado que los controles se entiendan y se puedan usar en el Editor.
 - Nueva decisión técnica: documéntala en `docs/` y enlázala desde `AGENTS.md`.
 - Nueva automatización: `scripts/<nombre>.ps1` + test en `tests/`.
 - Nuevo rol: `.agents/<rol>.md`.

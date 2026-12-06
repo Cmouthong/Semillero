@@ -6472,9 +6472,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 87694894}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -210.98, y: -48}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0, y: 0.5}
+  m_AnchoredPosition: {x: 743, y: 51.6943}
   m_SizeDelta: {x: 421.9643, y: 69.412}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1208071753
@@ -6858,9 +6858,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 87694894}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 244.99998, y: -48}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0, y: 0.5}
+  m_AnchoredPosition: {x: 1205, y: 51.6943}
   m_SizeDelta: {x: 421.9643, y: 69.412}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1268337936
@@ -8208,7 +8208,7 @@ MonoBehaviour:
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
-  m_ScreenMatchMode: 0
+  m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
@@ -8483,6 +8483,11 @@ MonoBehaviour:
   panelCapturaDatos: {fileID: 1627043910}
   panelDeCambioEjes: {fileID: 1432151110}
   sistemaConexion: {fileID: 249482595}
+  configuracion: {fileID: 810004750}
+  grabador: {fileID: 824451884}
+  navegacion: {fileID: 65949123}
+  plantillaBoton: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
+  botonReiniciar: {fileID: 1766961484}
 --- !u!1 &1655293302
 GameObject:
   m_ObjectHideFlags: 0
@@ -8515,9 +8520,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 87694894}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -674.7534, y: -48}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0, y: 0.5}
+  m_AnchoredPosition: {x: 281, y: 51.6943}
   m_SizeDelta: {x: 421.9643, y: 69.412}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1655293304

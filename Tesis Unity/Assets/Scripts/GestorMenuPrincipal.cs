@@ -109,6 +109,7 @@ public class GestorMenuPrincipal : MonoBehaviour
     // Función para el Botón "Menú Principal" (Útil para volver desde otras escenas)
     public void IrAlMenuPrincipal()
     {
+        ConfigurarEscenaEjercicio.PrepararComparacion(null, null);
         Debug.Log("<color=green>[MENÚ]</color> Volviendo al Menú Principal...");
         Time.timeScale = 1f; // Prevenir bugs de pausa
         SceneManager.LoadScene(escenaMenuPrincipal);
@@ -124,6 +125,12 @@ public class GestorMenuPrincipal : MonoBehaviour
     // Función para el Botón "Comparación"
     public void IrAComparacion()
     {
+        AbrirComparacion(null, null);
+    }
+
+    internal void AbrirComparacion(string rutaSesion, PerfilEjercicio perfil)
+    {
+        ConfigurarEscenaEjercicio.PrepararComparacion(rutaSesion, perfil);
         Debug.Log("<color=green>[MENÚ]</color> Cargando escena de Comparación...");
         SceneManager.LoadScene(escenaComparacion);
     }

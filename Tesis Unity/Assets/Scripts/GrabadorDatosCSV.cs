@@ -24,6 +24,8 @@ public class GrabadorDatosCSV : MonoBehaviour
     [Header("Estado de Grabación")]
     public bool estaGrabando = false;
     public bool SinCargaExterna { get; set; }
+    public string RutaSesionGuardada { get; private set; }
+    public string EstadoGrabacion { get; private set; } = "Lista para grabar";
     private bool grabarSinCargaExterna;
     private float tiempoInicioGrabacion = 0f;
     private string timestampSesionActual = "";
@@ -115,10 +117,14 @@ public class GrabadorDatosCSV : MonoBehaviour
 
     public void IniciarGrabacion()
     {
-        if (estaGrabando) return;
+        if (estaGrabando || (GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado)) return;
+
+        RutaSesionGuardada = null;
+        lineasCSV.Clear();
 
         if (animator == null || !animator.isHuman)
         {
+            EstadoGrabacion = "No se pudo iniciar la grabación";
             UnityEngine.Debug.LogError("<color=red>[CSV]</color> No se encontró un Animator Humanoid para extraer los huesos.");
             return;
         }
@@ -135,6 +141,7 @@ public class GrabadorDatosCSV : MonoBehaviour
 
         if (!TieneTelemetriaReciente())
         {
+            EstadoGrabacion = "Sin señal de sensores asignados. Reintenta.";
             if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Sin señal · Reintentar";
             Debug.LogWarning("[CSV] No se inició la grabación: ningún sensor asignado está transmitiendo.");
             return;
@@ -147,8 +154,8 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
         
         estaGrabando = true;
+        EstadoGrabacion = "Grabando";
         tiempoInicioGrabacion = Time.time;
-        lineasCSV.Clear(); // Borrar búfer anterior
         columnasAngulosActivas.Clear();
         grabarSinCargaExterna = SinCargaExterna;
 
@@ -283,6 +290,11 @@ public class GrabadorDatosCSV : MonoBehaviour
     
     public void DetenerGrabacion()
     {
+        DetenerGrabacion(false);
+    }
+
+    private void DetenerGrabacion(bool perdidaDeSenal)
+    {
         if (!estaGrabando) return;
 
         estaGrabando = false;
@@ -296,7 +308,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
 
         // Guardar automáticamente a disco al detener la grabación y emitir log explicativo
-        GuardarDatosEnCSVInternal();
+        GuardarDatosEnCSVInternal(perdidaDeSenal);
     }
     
     /// <summary>
@@ -308,7 +320,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         {
             DetenerGrabacion();
         }
-        else
+        else if (RutaSesionGuardada == null)
         {
             GuardarDatosEnCSVInternal();
         }
@@ -317,19 +329,18 @@ public class GrabadorDatosCSV : MonoBehaviour
     /// <summary>
     /// Lógica interna para la exportación y validación del archivo CSV en disco.
     /// </summary>
-    private void GuardarDatosEnCSVInternal()
+    private void GuardarDatosEnCSVInternal(bool perdidaDeSenal = false)
     {
         if (lineasCSV.Count <= 1)
         {
+            EstadoGrabacion = "Sin muestras. No se guardó un CSV.";
             UnityEngine.Debug.LogWarning("<color=red>[CSV]</color> ¡No se pudo crear ni guardar el archivo CSV! Razón: No hay datos suficientes registrados (el búfer está vacío).");
             return;
         }
         
-        string carpetaDestino = Path.Combine(Application.dataPath, "../Registros_MoCap");
-        carpetaDestino = Path.GetFullPath(carpetaDestino);
-        
         try
         {
+            string carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
             if (!Directory.Exists(carpetaDestino))
             {
                 Directory.CreateDirectory(carpetaDestino);
@@ -339,6 +350,8 @@ public class GrabadorDatosCSV : MonoBehaviour
             string rutaArchivo = Path.Combine(carpetaDestino, $"SesionMoCap_{fechaHora}.csv");
             
             File.WriteAllLines(rutaArchivo, lineasCSV);
+            RutaSesionGuardada = rutaArchivo;
+            EstadoGrabacion = perdidaDeSenal ? "Señal perdida · Tramo guardado" : "Sesión guardada";
             UnityEngine.Debug.Log($"<color=green>[OK] [CSV]</color> ¡Archivo CSV CREADO y GUARDADO con éxito! Ruta física: <b>{rutaArchivo}</b>");
             
             // Limpiamos la memoria tras guardar exitosamente para no duplicar datos
@@ -346,6 +359,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
         catch (System.Exception e)
         {
+            EstadoGrabacion = "No se pudo guardar el CSV en disco.";
             UnityEngine.Debug.LogError($"<color=red>[CSV]</color> ¡No se pudo guardar el archivo CSV en el disco! Error físico: {e.Message}");
         }
     }
@@ -357,7 +371,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (!TieneTelemetriaReciente())
         {
             Debug.LogWarning("[CSV] Grabación detenida: se perdió la señal de todos los sensores asignados.");
-            DetenerGrabacion();
+            DetenerGrabacion(true);
             return;
         }
 

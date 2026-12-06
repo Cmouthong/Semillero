@@ -10,7 +10,11 @@ Abre `Assets/Scenes/MenuPrincipal.unity` en el Editor. El menú ofrece **Configu
 
 1. Elige el ejercicio y abre **Captura de datos**. Verifica puerto y MACs, guarda e inicia. Para corregir el mapa pulsa **Cambiar EJES** y luego **Guardar ejes y volver**. Los cambios se guardan por perfil. **Configuración manual** conserva sus 13 slots y sus claves.
 2. **Sin carga externa** sirve para una ejecución con peso corporal o un ensayo del gesto sin peso. Para los presses o el peso muerto, si usas barra, aunque esté vacía, deja la opción **sin indicar**. La opción conserva sensores, ejes, cámara y referencia del perfil. Se mantiene al volver al menú con el mismo perfil, se reinicia al cambiar de perfil o cerrar la app y no pide kilos. Captura la registra como `SinCargaExterna=1` en el CSV; una columna ausente significa condición sin indicar. Comparación no usa este dato para el cálculo: elige una referencia con una condición apropiada para la sesión.
-3. Detén la grabación para guardar `Registros_MoCap/SesionMoCap_*.csv`. En **Comparar datos**, selecciona el CSV grabado y pulsa **Iniciar**. Los cinco perfiles incluyen referencias **sintéticas** para demostrar el flujo; elige otro CSV para comparar contra una grabación real. El porcentaje describe el parecido angular con la referencia elegida.
+3. Detén la grabación. En **Captura** verás el nombre del CSV guardado en `Registros_MoCap`. Al terminar el vídeo, pulsa **Comparar esta sesión**. Si se pierde toda la señal, puedes comparar el tramo que se haya guardado. Si el intento no produjo un CSV, revisa el aviso y vuelve a grabar.
+4. En **Comparación**, comprueba el CSV evaluado y la referencia del perfil. Puedes cambiar cualquiera de los dos con **Elegir CSV**. En configuración manual, elige también la referencia. Pulsa **Iniciar** para ejecutar el análisis. Los cinco perfiles incluyen referencias **sintéticas** de demostración; elige otro CSV para comparar contra una grabación real. El porcentaje describe el parecido angular con la referencia elegida.
+
+   Para quitar un CSV, haz clic en su campo, selecciona todo (`Ctrl+A`) y borra el texto. Esto funciona también con los archivos precargados. **Iniciar** indica qué campo falta y conserva el otro. Si cancelas **Elegir CSV**, se conserva la selección que ya tenías.
+5. Para abrir grabaciones que ya tienes, usa **Comparar archivos** desde Inicio y elige el CSV evaluado. Si hay un perfil seleccionado, puedes usar su referencia o sustituirla.
 
 ## Añadir un perfil de pesas o calistenia
 

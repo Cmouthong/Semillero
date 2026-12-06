@@ -141,3 +141,11 @@
 ## 2026-12-06 — Cierre de H-011
 
 - La revisión independiente confirmó que únicamente cambiaron los dos codos de la referencia sintética de banca plana. Unity recuperó el perfil tras reiniciar, precargó y analizó el CSV corregido. Pasaron el preflight y las suites del analizador y de Unity. Las grabaciones compatibles conservaron sus ángulos. Evidencia: `progress/review_H-011.md`.
+
+## 2026-12-06 — Cierre de H-013
+
+- Se documentó el flujo de MoCap y se enlazó Captura con Comparación mediante **Comparar esta sesión**. La revisión independiente verificó la transferencia del CSV exacto y de su perfil, la selección manual desde Inicio, el bloqueo durante el cierre de vídeo y el foco por teclado. Pasaron el preflight, el banco de Unity y la suite del analizador. Los casos de disposición 32:9 y de deselección explícita de un archivo se registraron como mejoras posteriores. Evidencia: `progress/review_H-013.md`.
+
+## 2026-12-06 — Cierre de H-014
+
+- Se corrigieron el solapamiento a 32:9 en Captura, la alineación de las etiquetas de ejes y la deselección de ambos CSV. La revisión independiente repitió el banco, el preflight y la suite del analizador. El solapamiento previo de los selectores en la escena de Comparación a 32:9 queda registrado por separado. Evidencia: `progress/review_H-014.md`.

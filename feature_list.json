@@ -157,6 +157,36 @@
         "Si la sesión pierde toda la señal, termina y guarda solo las muestras ya registradas",
         "La comprobación funciona con telemetría sintética y conserva la lectura de CSV anteriores"
       ]
+    },
+    {
+      "id": "H-013",
+      "title": "Unity: enlazar Captura con la comparación de la sesión guardada",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Comparación precarga la captura exacta y la referencia de su perfil; preflight, banco Unity y suite del analizador verdes. Evidencia: progress/review_H-013.md.",
+      "refs": ["docs/app_flow.md#primera-entrega-h-013"],
+      "acceptance": [
+        "El recorrido desde Inicio identifica el ejercicio activo, el paso de preparación o captura y la grabación guardada",
+        "Comparar esta sesión está disponible solo tras guardar correctamente un CSV y abre Comparación con esa ruta y la referencia del perfil activos",
+        "Comparar desde Inicio conserva la selección manual; un intento sin señal, sin muestras o con fallo de escritura no ofrece comparar una sesión equivocada",
+        "El banco de Unity prueba el recorrido directo con datos sintéticos y se revisa la disposición de los controles"
+      ]
+    },
+    {
+      "id": "H-014",
+      "title": "Unity: ajustar Captura a 32:9 y permitir deseleccionar CSV",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Layout y ejes globales comprobados en tres resoluciones; deselección de ambos CSV sin reutilizar rutas previas. Evidencia: progress/review_H-014.md.",
+      "refs": ["docs/app_flow.md#ajustes-de-usabilidad-h-014", "progress/review_H-013.md#hallazgos-no-bloqueantes"],
+      "acceptance": [
+        "En 3840 × 1080 el resumen de Captura no se superpone con Grabar, Reiniciar ni Cambiar EJES; los controles siguen accesibles en las resoluciones comprobadas de H-013",
+        "Vaciar el campo de referencia o evaluado quita esa selección; Iniciar informa del archivo faltante sin reutilizar una ruta anterior",
+        "Cancelar el selector conserva la selección; abrir desde una captura guardada conserva la precarga exacta y permite elegir otro CSV",
+        "El banco de Unity verifica el layout y la deselección sin hardware"
+      ]
     }
   ]
 }

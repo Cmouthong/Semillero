@@ -1,5 +1,7 @@
 # Sesión actual
 
+- **H-014 cerrada:** la segunda revisión independiente confirmó la disposición de Captura y los ejes globales a 32:9, así como la deselección de cada CSV sin afectar al otro. Pasaron el preflight, el banco de Unity y la suite del analizador. Evidencia: [review_H-014.md](review_H-014.md).
+- **H-013 cerrada:** la revisión independiente verificó el archivo y el perfil precargados, la apertura manual desde Inicio y la ausencia de un enlace tras un intento fallido. Pasaron el preflight, el banco de Unity y la suite del analizador. Evidencia: [review_H-013.md](review_H-013.md).
 - **H-012 cerrada:** la revisión independiente reprodujo el rechazo sin señal, la detención automática y el guardado del tramo válido. Pasaron el banco de Unity y el preflight. La señal parcial sigue permitida. Evidencia: [review_H-012.md](review_H-012.md).
 - **H-011 cerrada:** la revisión independiente confirmó la convención de ambos codos, la carga y el análisis del CSV corregido en Unity y la compatibilidad con grabaciones anteriores. Pasaron la suite del analizador, el preflight y el banco de Unity. Evidencia: [review_H-011.md](review_H-011.md).
 - **H-010 cerrada:** el promedio de cadera cuenta una vez y los ángulos se conservan como texto hasta validarlos. La revisión independiente confirmó el rechazo de booleanos incluso en el CSV de 32 769 muestras, la compatibilidad con CSV anteriores y el caso numérico válido con el auxiliar. Evidencia: [review_H-010.md](review_H-010.md).

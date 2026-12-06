@@ -7,6 +7,7 @@ public class ConfigurarEscenaEjercicio : MonoBehaviour
     private const string Carpeta = "PerfilesEjercicio";
     private const string ClaveSeleccion = "MoCap_PerfilEjercicio";
     private static bool sinCargaExterna;
+    private static (string ruta, PerfilEjercicio perfil) sesionParaComparar;
 
     [SerializeField] private GestorConfiguracionInicial captura;
     [SerializeField] private ComparadorSesionesMoCap comparacion;
@@ -32,13 +33,28 @@ public class ConfigurarEscenaEjercicio : MonoBehaviour
 
     public static void CambiarCarga(bool sinCarga) => sinCargaExterna = sinCarga;
 
+    internal static void PrepararComparacion(string ruta, PerfilEjercicio perfil) =>
+        sesionParaComparar = (ruta, perfil);
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ReiniciarSesion() => sinCargaExterna = false;
+    private static void ReiniciarSesion()
+    {
+        sinCargaExterna = false;
+        sesionParaComparar = default;
+    }
 
     private void Awake()
     {
-        var perfil = LeerSeleccion();
-        if (captura != null) captura.ConfigurarEjercicio(perfil, SinCargaExterna(perfil));
-        if (comparacion != null) comparacion.ConfigurarEjercicio(perfil);
+        if (captura != null)
+        {
+            var perfil = LeerSeleccion();
+            captura.ConfigurarEjercicio(perfil, SinCargaExterna(perfil));
+        }
+        if (comparacion != null)
+        {
+            var (ruta, perfil) = sesionParaComparar;
+            sesionParaComparar = default;
+            comparacion.ConfigurarEjercicio(ruta == null ? LeerSeleccion() : perfil, ruta);
+        }
     }
 }
