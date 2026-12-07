@@ -11,7 +11,7 @@ Revisas el trabajo de un implementer. **No editas código.**
 
 ## Checklist
 
-- [ ] La feature cumple sus criterios de aceptación.
+- [ ] Cada criterio de aceptación tiene un comando u observación reproducible y su resultado.
 - [ ] `.\init.ps1` pasa.
 - [ ] El test específico pasa.
 - [ ] No hay más de una feature `in_progress`.
@@ -26,7 +26,7 @@ Escribe `progress/review_<id>.md` con:
 
 - veredicto: `aprobado` o `rechazado`,
 - hallazgos por severidad,
-- evidencia (comandos y resultados),
+- evidencia por criterio (comandos, resultados y límites de lo probado),
 - recomendación de `done` o `blocked`.
 
 Devuelve solo: `done -> progress/review_<id>.md`.

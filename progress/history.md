@@ -149,3 +149,7 @@
 ## 2026-12-06 — Cierre de H-014
 
 - Se corrigieron el solapamiento a 32:9 en Captura, la alineación de las etiquetas de ejes y la deselección de ambos CSV. La revisión independiente repitió el banco, el preflight y la suite del analizador. El solapamiento previo de los selectores en la escena de Comparación a 32:9 queda registrado por separado. Evidencia: `progress/review_H-014.md`.
+
+## 2026-12-06 — Cierre de H-015
+
+- Se adaptaron dos prácticas de Tailr: CI en Windows que ejecuta el preflight base y revisión con evidencia por criterio y por área. `init.ps1` exige criterios de aceptación no vacíos. La revisión reprodujo el comando de CI en una copia aislada, confirmó el rechazo de criterios inválidos y comprobó que los fallos de la suite llegan al código de salida. Falta la primera ejecución en GitHub Actions tras publicar el workflow. Evidencia: `progress/review_H-015.md`.

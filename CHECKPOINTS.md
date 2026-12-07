@@ -4,7 +4,9 @@
 
 - [ ] `.\init.ps1` termina con código 0.
 - [ ] `feature_list.json` tiene como máximo una feature `in_progress`.
-- [ ] `progress/current.md` describe la sesión activa.
+- [ ] `feature_list.json` incluye criterios de aceptación para cada feature.
+- [ ] `progress/current.md` identifica la feature activa o indica que no hay ninguna, con los bloqueos vigentes.
+- [ ] La revisión enlaza la [evidencia por área](docs/verification.md#ci-y-evidencia-por-área) y registra los criterios aún sin comprobar.
 - [ ] `progress/history.md` tiene el resumen de la sesión anterior.
 - [ ] No hay archivos temporales ni debug sin contexto.
 

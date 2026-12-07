@@ -187,6 +187,20 @@
         "Cancelar el selector conserva la selección; abrir desde una captura guardada conserva la precarga exacta y permite elegir otro CSV",
         "El banco de Unity verifica el layout y la deselección sin hardware"
       ]
+    },
+    {
+      "id": "H-015",
+      "title": "Arnés: automatizar la verificación base y documentar la evidencia por área",
+      "area": "harness",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. El preflight y la propagación de fallos se verificaron localmente; falta confirmar la primera ejecución alojada tras publicar el workflow. Evidencia: progress/review_H-015.md.",
+      "refs": ["docs/verification.md", "docs/harness.md"],
+      "acceptance": [
+        "Un workflow de GitHub Actions ejecuta init.ps1 en Windows en push y pull request, sin licencia de Unity ni sensores",
+        "El preflight rechaza features sin criterios de aceptación verificables y conserva las validaciones previas",
+        "El cierre distingue las pruebas base, de Unity, del analizador y de hardware, con evidencia y límites explícitos"
+      ]
     }
   ]
 }

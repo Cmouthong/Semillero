@@ -106,6 +106,17 @@ if (Test-Path $featurePath) {
                 if ($f.status -eq 'blocked' -and [string]::IsNullOrWhiteSpace($f.blocked_by)) {
                     Write-Warn "$($f.id) esta blocked sin blocked_by."
                 }
+                $acceptance = $f.acceptance
+                if ($acceptance -isnot [array] -or $acceptance.Count -eq 0) {
+                    Write-Fail "$($f.id): acceptance debe ser un array no vacio."
+                    continue
+                }
+                foreach ($criterion in $acceptance) {
+                    if ($criterion -isnot [string] -or [string]::IsNullOrWhiteSpace($criterion)) {
+                        Write-Fail "$($f.id): acceptance solo admite cadenas no blancas."
+                        break
+                    }
+                }
             }
             if ($inProgress -gt 1) {
                 Write-Fail "Hay $inProgress features in_progress; maximo 1."
