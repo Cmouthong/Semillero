@@ -367,7 +367,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
 
     private void AmpliarTextoDropdown(TMP_Dropdown dropdown, float tamañoFuente = 22f)
     {
-        if (dropdown == null) return;
+        if (dropdown == null || dropdown.GetComponent<FocoCapturaMoCap>() != null) return;
 
         if (dropdown.captionText != null)
         {

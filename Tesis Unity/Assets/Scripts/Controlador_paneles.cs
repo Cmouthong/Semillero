@@ -1,5 +1,4 @@
 using System.IO;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -25,11 +24,11 @@ public class Controlador_paneles : MonoBehaviour
     [SerializeField] private GestorConfiguracionInicial configuracion;
     [SerializeField] private GrabadorDatosCSV grabador;
     [SerializeField] private GestorMenuPrincipal navegacion;
-    [SerializeField] private Button plantillaBoton;
     [SerializeField] private Button botonReiniciar;
+    [SerializeField] private VistaCapturaMoCap vista;
+    internal VistaCapturaMoCap Vista => vista;
 
     private GameObject panelPrevioActivo;
-    private TMP_Text estadoSesion;
     private Button botonComparar;
     private bool saliendo;
     private string archivoNoDisponible;
@@ -43,70 +42,11 @@ public class Controlador_paneles : MonoBehaviour
         if (panelBienvenida != null) panelBienvenida.SetActive(true);
         if (panelCapturaDatos != null) panelCapturaDatos.SetActive(false);
         if (panelDeCambioEjes != null) panelDeCambioEjes.SetActive(false);
-        if (configuracion != null && grabador != null && navegacion != null && plantillaBoton != null)
-            CrearResumenSesion();
-    }
-
-    private void CrearResumenSesion()
-    {
-        string ejercicio = configuracion.PerfilAplicado?.Nombre ?? "Configuración manual";
-        if (grabador.SinCargaExterna) ejercicio += " · Sin carga externa";
-
-        var preparacion = CrearEtiqueta(panelBienvenida.transform, "Paso Preparación", Color.black, 30f);
-        preparacion.fontStyle = FontStyles.Bold;
-        preparacion.text = $"1. Preparación  |  {ejercicio}";
-        Colocar(preparacion.rectTransform, new Vector2(0.5f, 1f), 0f, -23f, 1400f, 38f);
-
-        var tarjeta = new GameObject("Resumen de sesión", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-        tarjeta.rectTransform.SetParent(panelCapturaDatos.transform, false);
-        tarjeta.color = new Color32(21, 33, 49, 246);
-        tarjeta.raycastTarget = false;
-        Colocar(tarjeta.rectTransform, new Vector2(1f, 0.5f), -279f, -90f, 476f, 254f);
-
-        var captura = CrearEtiqueta(tarjeta.transform, "Paso Captura", Color.white, 27f);
-        captura.fontStyle = FontStyles.Bold;
-        captura.text = $"2. Captura\n{ejercicio}";
-        Colocar(captura.rectTransform, new Vector2(0.5f, 1f), 0f, -48f, 440f, 72f);
-
-        estadoSesion = CrearEtiqueta(tarjeta.transform, "Estado de guardado", new Color32(216, 230, 241, 255), 22f);
-        Colocar(estadoSesion.rectTransform, new Vector2(0.5f, 1f), 0f, -132f, 440f, 90f);
-
-        botonComparar = Instantiate(plantillaBoton, tarjeta.transform);
-        botonComparar.name = "Comparar esta sesión";
-        var etiqueta = botonComparar.GetComponentInChildren<TMP_Text>();
-        etiqueta.text = botonComparar.name;
-        etiqueta.fontSize = 28f;
-        etiqueta.enableAutoSizing = false;
-        etiqueta.raycastTarget = false;
-        botonComparar.image.color = new Color32(11, 105, 132, 255);
-        var colores = botonComparar.colors;
-        colores.highlightedColor = new Color32(182, 233, 250, 255);
-        colores.selectedColor = new Color32(122, 207, 238, 255);
-        botonComparar.colors = colores;
-        Colocar((RectTransform)botonComparar.transform, new Vector2(0.5f, 1f), 0f, -212f, 440f, 56f);
+        if (Vista == null) return;
+        Vista.Construir(this, configuracion, grabador, botonReiniciar);
+        botonComparar = Vista.Comparar;
         botonComparar.onClick.AddListener(CompararSesionGuardada);
-        botonComparar.gameObject.SetActive(false);
-    }
-
-    private static TMP_Text CrearEtiqueta(Transform padre, string nombre, Color color, float tamano)
-    {
-        var texto = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-        texto.rectTransform.SetParent(padre, false);
-        texto.color = color;
-        texto.fontSizeMax = tamano;
-        texto.fontSizeMin = 17f;
-        texto.enableAutoSizing = true;
-        texto.alignment = TextAlignmentOptions.Center;
-        texto.overflowMode = TextOverflowModes.Ellipsis;
-        texto.raycastTarget = false;
-        return texto;
-    }
-
-    private static void Colocar(RectTransform rect, Vector2 ancla, float x, float y, float ancho, float alto)
-    {
-        rect.anchorMin = rect.anchorMax = ancla;
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(ancho, alto);
+        Vista.FocoPreparacion.Select();
     }
 
     private void LateUpdate()
@@ -121,7 +61,7 @@ public class Controlador_paneles : MonoBehaviour
             : grabador.EstadoGrabacion;
         if (disponible) estado += "\n" + Path.GetFileName(ruta);
         if (VideoOcupado && !grabador.estaGrabando) estado += "\nFinalizando vídeo…";
-        estadoSesion.text = estado;
+        Vista.MostrarCaptura(CapturaOcupada, VideoOcupado, estado, disponible);
 
         bool mostrar = disponible && !CapturaOcupada && !saliendo;
         if (botonComparar.gameObject.activeSelf == mostrar) return;
@@ -131,7 +71,7 @@ public class Controlador_paneles : MonoBehaviour
         if (eventos == null) return;
         var foco = eventos.currentSelectedGameObject;
         if (!mostrar && foco == botonComparar.gameObject)
-            eventos.SetSelectedGameObject(null);
+            Vista.FocoCaptura.Select();
         if (mostrar && (foco == null || foco == grabador.textoBotonGrabacion?.GetComponentInParent<Button>()?.gameObject))
             botonComparar.Select();
     }
@@ -163,6 +103,7 @@ public class Controlador_paneles : MonoBehaviour
         {
             gestorUI.GenerarPaneles();
         }
+        Vista?.FocoCaptura.Select();
     }
 
     /// <summary>
@@ -193,6 +134,8 @@ public class Controlador_paneles : MonoBehaviour
     /// </summary>
     public void AbrirPanelCambioEjes()
     {
+        if (CapturaOcupada || saliendo) return;
+
         if (panelDeCambioEjes == null)
         {
             panelDeCambioEjes = GameObject.Find("PanelDeCambioEjes");
@@ -217,8 +160,9 @@ public class Controlador_paneles : MonoBehaviour
             GestorConfiguracionInicial gestorConfig = FindAnyObjectByType<GestorConfiguracionInicial>();
             if (gestorConfig != null)
             {
-                gestorConfig.GenerarVistaConfiguracion();
+                gestorConfig.GenerarVistaConfiguracion(regenerarMac: false);
             }
+            Vista?.FocoEjes.Select();
         }
     }
 
@@ -227,15 +171,15 @@ public class Controlador_paneles : MonoBehaviour
     /// </summary>
     public void CerrarPanelCambioEjes()
     {
-        if (panelDeCambioEjes != null)
-        {
-            panelDeCambioEjes.SetActive(false);
-        }
+        if (panelDeCambioEjes == null || !panelDeCambioEjes.activeSelf) return;
+        panelDeCambioEjes.SetActive(false);
 
         // Restaurar el panel que estaba activo antes
         if (panelPrevioActivo != null)
         {
             panelPrevioActivo.SetActive(true);
+            Vista?.VolverAEjes(panelPrevioActivo == panelCapturaDatos).Select();
+            panelPrevioActivo = null;
         }
         else
         {

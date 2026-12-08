@@ -39,3 +39,20 @@ python '.\codigos python\compilar_analizador.py'
 ```
 
 Se genera `codigos python/analizador_mocap_dtw.exe` desde las fuentes locales. Unity usa ese auxiliar si está presente y, en su ausencia, ejecuta `comparar_sesiones.py` con `python.exe`. El postprocesador copia los auxiliares aprobados desde el proyecto a una entrega de Windows; usa una carpeta de salida limpia para evitar arrastrar grabaciones o resultados locales. El anterior `comparar_sesiones.exe` queda fuera del flujo.
+
+## Preparar el codificador de vídeo
+
+Al detener la captura, `GrabadorVideoMoCap` toma los JPEG temporales y pide a `codigos python/compilar_video.exe` que genere `Videos/MoCap_Video_<id-de-sesión>.mp4`. Si falta el ejecutable, intenta lanzar `codigos python/compilar_video.py` con Python. Para esa ruta, instala `opencv-python` en el intérprete que lance Unity (`python`, `py` o `python3`). OpenCV utiliza `VideoWriter` con el códec `mp4v`; el grabador no invoca un `ffmpeg.exe` externo. En Windows, el paquete de OpenCV aporta la DLL de su backend FFmpeg.
+
+Para preparar el ejecutable, usa el mismo intérprete para instalar OpenCV y PyInstaller. Desde `Tesis Unity`:
+
+```powershell
+Set-Location '.\codigos python'
+python -m pip install opencv-python pyinstaller
+python -m PyInstaller --distpath .\dist --workpath .\dist\build .\compilar_video.spec
+Copy-Item '.\dist\compilar_video.exe' '.\compilar_video.exe'
+```
+
+El `.spec` empaqueta `compilar_video.py`; Unity busca el resultado junto al script, fuera de `dist`. El postprocesador copia el ejecutable cuando está presente y el script de respaldo.
+
+Las notas de versiones y flujos anteriores están en el [archivo histórico de Unity](../../references/unity-legacy/).

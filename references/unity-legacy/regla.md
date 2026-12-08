@@ -1,5 +1,7 @@
 # Reglas del Proyecto MoCap (Tesis 2026)
 
+> **Referencia histórica.** Describe las reglas de una entrega anterior. Consulta [Convenciones](../../docs/conventions.md) para el proyecto actual.
+
 Este documento establece las directivas técnicas, restricciones de arquitectura y estándares de desarrollo obligatorios para el sistema de captura de movimiento (13 sensores). Cualquier modificación o adición al código debe respetar estrictamente estas reglas.
 
 ---

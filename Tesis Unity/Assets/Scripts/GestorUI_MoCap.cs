@@ -33,6 +33,7 @@ public class GestorUI_MoCap : MonoBehaviour
         }
 
         // 2. Leer cada sensor del archivo de configuración y crear un panel para él si tiene MAC
+        var vista = GetComponent<VistaCapturaMoCap>();
         foreach (var slot in configuracionSensores.sensores)
         {
             if (!string.IsNullOrEmpty(slot.MacAddress))
@@ -46,6 +47,11 @@ public class GestorUI_MoCap : MonoBehaviour
                 if (scriptMostrar != null)
                 {
                     scriptMostrar.MAC_Asignada = macLimpia;
+                    if (vista != null)
+                    {
+                        scriptMostrar.PresentacionCompacta = true;
+                        vista.EstilizarSensor(scriptMostrar);
+                    }
                 }
             }
         }

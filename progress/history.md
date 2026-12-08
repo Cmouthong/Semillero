@@ -153,3 +153,23 @@
 ## 2026-12-06 — Cierre de H-015
 
 - Se adaptaron dos prácticas de Tailr: CI en Windows que ejecuta el preflight base y revisión con evidencia por criterio y por área. `init.ps1` exige criterios de aceptación no vacíos. La revisión reprodujo el comando de CI en una copia aislada, confirmó el rechazo de criterios inválidos y comprobó que los fallos de la suite llegan al código de salida. Falta la primera ejecución en GitHub Actions tras publicar el workflow. Evidencia: `progress/review_H-015.md`.
+
+## 2026-12-06 — Cierre de H-016
+
+- Comparación adoptó la identidad **Estudio de movimiento**, con dos filas de archivos y resultados de similitud angular por articulación. La revisión comprobó geometría y render en tres resoluciones, interacción a 640 × 480, precarga desde Captura, selección manual y DTW real. Se limpiaron dos claves duplicadas y se verificó el foco en Unity aislado tras el ajuste. Pasaron el preflight, el banco de Unity y la suite del analizador. Evidencia: `progress/review_H-016.md` y `progress/impl_H-016.md`.
+
+## 2026-12-07 — Cierre de H-021
+
+- Inicio adoptó la identidad **Estudio de movimiento**. El ejercicio y la familia encabezan la vista; **Preparar captura** es la acción principal y **Comparar archivos** conserva la entrada manual. La revisión independiente reprodujo el banco con persistencia tras reiniciar, foco, listas y navegación a 640 × 480, 1536 × 864 y 3840 × 1080 efectivos. Se retiraron las cachés de las copias de prueba y se conservaron las evidencias. H-022 queda pendiente. Evidencia: `progress/review_H-021.md`.
+
+## 2026-12-07 — Cierre de H-022
+
+- Preparación y Captura adoptaron **Estudio de movimiento**: configuración ordenada, avatar despejado, señal y guardado visibles, y acceso al CSV recién guardado desde **Comparar esta sesión**. La revisión independiente repitió el recorrido con telemetría sintética en tres resoluciones efectivas. Los atajos **1–4** funcionaron con **Grabar** enfocado y no interfirieron con la navegación, el puerto, las MAC ni los ejes. Pasaron el preflight y el banco; se retiraron las cachés de prueba conservando los logs, las capturas y los CSV. Evidencia: `progress/review_H-022.md`.
+
+## 2026-12-07 — Cierre de H-017
+
+- `Tesis Unity/Documentacion` quedó con las dos guías vigentes y se archivaron once notas en `references/unity-legacy`. Se conservaron los cinco auxiliares de `codigos python` tras comprobar sus consumidores y se documentó la preparación del codificador de vídeo. La revisión independiente reprodujo el preflight, el banco de Unity y las pruebas de DTW y vídeo con datos sintéticos, tanto desde fuente como con auxiliares empaquetados. Evidencia: `progress/review_H-017.md`.
+
+## 2026-12-07 — Marca SINCO y bloqueo de H-020
+
+- Inicio ya muestra **SINCO / Estudio de movimiento**. La revisión independiente verificó la marca, la persistencia y el recorrido de captura y comparación en una copia aislada; la identidad de almacenamiento no cambió. El renombre de GitHub requiere permiso de administración. El de la carpeta local devolvió `WinError 32` con Unity cerrado y la sesión de trabajo fuera de la carpeta; la ruta y `origin` siguen intactos. Evidencia: `progress/review_H-020.md`.

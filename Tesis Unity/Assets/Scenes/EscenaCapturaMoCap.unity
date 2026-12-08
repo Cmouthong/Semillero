@@ -3283,17 +3283,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 510285742}
   m_CullTransparentMesh: 1
---- !u!114 &535573394 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 218731199328170193, guid: bd3513b935979054aa87c94eeff7322c, type: 3}
-  m_PrefabInstance: {fileID: 1666438158456990745}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1 &546970245
 GameObject:
   m_ObjectHideFlags: 0
@@ -4237,7 +4226,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 60
+  field of view: 38
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -4329,9 +4318,11 @@ MonoBehaviour:
   objetivoLookAt: {fileID: 824451887}
   distancia: 8.2
   alturaOffset: 2.8
+  correccionVerticalEncuadre: -1.9
   transicionSuave: 1
   velocidadTransicion: 5
-  mostrarGuiaUI: 1
+  mostrarGuiaUI: 0
+  panelAtajosCaptura: {fileID: 1627043910}
 --- !u!1 &721524478
 GameObject:
   m_ObjectHideFlags: 0
@@ -4780,7 +4771,7 @@ MonoBehaviour:
   contenedorFilas: {fileID: 195702901}
   contenedorFilasEjes: {fileID: 202502484}
   inputPuertoCOM: {fileID: 1669448746}
-  textoEstado: {fileID: 535573394}
+  textoEstado: {fileID: 0}
   controladorPaneles: {fileID: 1650503803}
   sistemaConexion: {fileID: 249482595}
   dropdownGlobalMapX: {fileID: 1563558133}
@@ -8168,6 +8159,7 @@ GameObject:
   - component: {fileID: 1631409085}
   - component: {fileID: 1631409084}
   - component: {fileID: 1631409088}
+  - component: {fileID: 1631409089}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -8207,7 +8199,7 @@ MonoBehaviour:
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_ReferenceResolution: {x: 640, y: 480}
   m_ScreenMatchMode: 1
   m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
@@ -8276,6 +8268,32 @@ MonoBehaviour:
   configuracionSensores: {fileID: 11400000, guid: 0d4e5986837a7a44481c9877b6e03b23, type: 2}
   panelSensorPrefab: {fileID: 8157454848795648048, guid: 92819a870d9bc794a9745de08ce6c5ca, type: 3}
   contenedorPaneles: {fileID: 1696694845}
+--- !u!114 &1631409089
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1631409083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99fb714229d74da3a78d3875e0ccfcf6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::VistaCapturaMoCap
+  encabezados: {fileID: 11400000, guid: a85a8d6cf8333d441983e4c344d293aa, type: 2}
+  lectura: {fileID: 11400000, guid: 3c49e43d11b43474da9961333c387c05, type: 2}
+  iniciar: {fileID: 334584099}
+  inicio: {fileID: 852298133}
+  ejesCaptura: {fileID: 182304122}
+  aplicarEjes: {fileID: 1271294829}
+  guardarEjes: {fileID: 935456406}
+  listaPreparacion: {fileID: 2124818617}
+  listaCaptura: {fileID: 1357631250}
+  listaEjes: {fileID: 234141823}
+  tituloEjesAnterior: {fileID: 627215455}
+  sensibilidad: {fileID: 605118123}
+  valorSensibilidad: {fileID: 1602983490}
+  camara: {fileID: 702899119}
 --- !u!1 &1637159101
 GameObject:
   m_ObjectHideFlags: 0
@@ -8486,8 +8504,8 @@ MonoBehaviour:
   configuracion: {fileID: 810004750}
   grabador: {fileID: 824451884}
   navegacion: {fileID: 65949123}
-  plantillaBoton: {fileID: 9135457615078570924, guid: 79a7e7b0c9dbc85418e91cae68da18ad, type: 3}
   botonReiniciar: {fileID: 1766961484}
+  vista: {fileID: 1631409089}
 --- !u!1 &1655293302
 GameObject:
   m_ObjectHideFlags: 0

@@ -17,9 +17,21 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     public const string NombreEjecutable = "analizador_mocap_dtw.exe";
     public const string NombreScript = "comparar_sesiones.py";
     [Header("Referencias de UI (Canvas Unity)")]
-    [Tooltip("El componente de texto (TextMeshPro) en el panel izquierdo para mostrar el reporte de similitud")]
     public TMP_Text textResultados;
+    [SerializeField] private GameObject seleccion;
+    [SerializeField] private GameObject resultados;
+    [SerializeField] private TMP_Text titulo;
+    [SerializeField] private GameObject avisoSintetico;
+    [SerializeField] private RectTransform panelEstado;
     [SerializeField] private RectTransform panelReporte;
+    [SerializeField] private Button iniciar;
+    [SerializeField] private Button cambiarArchivos;
+    [SerializeField] private TMP_FontAsset fuenteTexto;
+
+    private static readonly Color Texto = new Color32(241, 246, 250, 255);
+    private static readonly Color Secundario = new Color32(169, 186, 200, 255);
+    private static readonly Color Alerta = new Color32(255, 138, 120, 255);
+    private ScrollRect desplazamiento;
 
     [Header("Referencias de Inputs Opcionales")]
     [Tooltip("Campo de texto opcional para ingresar el nombre del archivo base")]
@@ -67,7 +79,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     void Start()
     {
-        if (textResultados == null && panelReporte != null)
+        if (textResultados == null && panelEstado != null)
             CrearReporte();
 
         AutoCurarReferencias();
@@ -94,13 +106,16 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         if (inputArchivoBase != null) inputArchivoBase.onValueChanged.AddListener(_ => ActualizarSeleccion());
         if (inputArchivoComparar != null) inputArchivoComparar.onValueChanged.AddListener(_ => ActualizarSeleccion());
         ActualizarSeleccion();
-        if (aviso != null && textResultados != null) textResultados.text = aviso + "\n\n" + textResultados.text;
+        if (aviso != null && textResultados != null) MostrarSeleccion(aviso, true);
         else if (rutaSesionCapturada != null && perfilEjercicio == null)
-            MostrarSeleccion("Selecciona un CSV de referencia.");
+            MostrarSeleccion("Selecciona un CSV de referencia.", true);
     }
 
     private bool EsReferenciaDelPerfil(string nombre) =>
         perfilEjercicio?.referenciaCsv != null && nombre == perfilEjercicio.referenciaCsv.name + ".csv";
+
+    private bool EsReferenciaSintetica(string nombre) =>
+        EsReferenciaDelPerfil(nombre) && perfilEjercicio.referenciaSintetica;
 
     private void ActualizarSeleccion()
     {
@@ -110,53 +125,112 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         MostrarSeleccion();
     }
 
-    private void MostrarSeleccion(string mensaje = "Revisa o cambia los archivos antes de iniciar.")
+    private void MostrarSeleccion(string mensaje = "Revisa o cambia los archivos antes de iniciar.", bool alerta = false)
     {
         if (textResultados == null) return;
+
+        bool sintetica = EsReferenciaSintetica(archivoBase);
+        if (avisoSintetico != null) avisoSintetico.SetActive(sintetica);
 
         if (!string.IsNullOrEmpty(rutaSesionCapturada) && archivoComparar == rutaSesionCapturada)
         {
             mensaje = $"Sesión de captura · {perfilEjercicio?.Nombre ?? "Configuración manual"}\n" +
                 $"CSV de origen: {Path.GetFileName(archivoComparar)}\n\n" + mensaje;
         }
-        if (EsReferenciaDelPerfil(archivoBase) && perfilEjercicio.referenciaSintetica)
+        if (sintetica)
         {
             mensaje += $"\n\n«{perfilEjercicio.Nombre}» usa un CSV sintético de demostración. " +
                 "Puedes seleccionar una grabación propia como referencia.";
         }
+        MostrarTexto(mensaje, alerta ? Alerta : Secundario);
+    }
+
+    public void CambiarArchivos()
+    {
+        MostrarVista(false);
+        ActualizarSeleccion();
+        iniciar?.Select();
+    }
+
+    private void MostrarVista(bool verResultados)
+    {
+        if (resultados != null) resultados.SetActive(verResultados);
+        if (seleccion != null) seleccion.SetActive(!verResultados);
+        if (titulo != null) titulo.text = verResultados ? "Resultados" : "Comparar sesiones";
+        if (desplazamiento != null)
+            desplazamiento.transform.SetParent(verResultados ? panelReporte : panelEstado, false);
+    }
+
+    private void MostrarTexto(string mensaje, Color color)
+    {
         textResultados.text = mensaje;
+        textResultados.color = color;
+        if (desplazamiento == null) return;
+
+        desplazamiento.StopMovement();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(desplazamiento.content);
+        desplazamiento.verticalNormalizedPosition = 1f;
+    }
+
+    private static RectTransform CrearRect(string nombre, RectTransform padre, params System.Type[] componentes)
+    {
+        var objeto = new GameObject(nombre, typeof(RectTransform)) { layer = padre.gameObject.layer };
+        var rect = (RectTransform)objeto.transform;
+        rect.SetParent(padre, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        foreach (var componente in componentes) objeto.AddComponent(componente);
+        return rect;
     }
 
     private void CrearReporte()
     {
-        var fondo = panelReporte.gameObject.AddComponent<Image>();
-        fondo.color = new Color32(34, 34, 34, 255);
-        panelReporte.gameObject.AddComponent<RectMask2D>();
+        var contenedor = CrearRect("Desplazamiento del reporte", panelEstado, typeof(ScrollRect));
+        var ventana = CrearRect("Ventana del reporte", contenedor, typeof(Image), typeof(RectMask2D));
+        ventana.offsetMax = new Vector2(-20f, 0f);
+        ventana.GetComponent<Image>().color = Color.clear;
 
-        var contenido = new GameObject("Texto del reporte", typeof(RectTransform), typeof(TextMeshProUGUI),
-            typeof(ContentSizeFitter));
-        contenido.layer = panelReporte.gameObject.layer;
-        var rect = (RectTransform)contenido.transform;
-        rect.SetParent(panelReporte, false);
+        var rect = CrearRect("Texto del reporte", ventana, typeof(TextMeshProUGUI), typeof(ContentSizeFitter));
         rect.anchorMin = new Vector2(0f, 1f);
         rect.anchorMax = Vector2.one;
         rect.pivot = new Vector2(0.5f, 1f);
-        rect.sizeDelta = new Vector2(-32f, 0f);
-        rect.anchoredPosition = new Vector2(0f, -16f);
-        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        rect.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        textResultados = contenido.GetComponent<TMP_Text>();
-        textResultados.fontSize = 24f;
-        textResultados.margin = new Vector4(0f, 0f, 0f, 24f);
-        textResultados.text = "Resultados de la comparación";
+        textResultados = rect.GetComponent<TMP_Text>();
+        if (fuenteTexto != null) textResultados.font = fuenteTexto;
+        textResultados.fontSize = 14f;
+        textResultados.alignment = TextAlignmentOptions.TopLeft;
+        textResultados.textWrappingMode = TextWrappingModes.Normal;
+        textResultados.lineSpacing = 5f;
+        textResultados.richText = false;
         textResultados.raycastTarget = false;
 
-        var desplazamiento = panelReporte.gameObject.AddComponent<ScrollRect>();
-        desplazamiento.viewport = panelReporte;
+        var pista = CrearRect("Pista de desplazamiento", contenedor, typeof(Image), typeof(Scrollbar));
+        pista.anchorMin = Vector2.right;
+        pista.offsetMin = new Vector2(-12f, 0f);
+        pista.GetComponent<Image>().color = new Color32(16, 29, 43, 255);
+        var recorrido = CrearRect("Recorrido", pista);
+        var agarre = CrearRect("Control de desplazamiento", recorrido, typeof(Image));
+        var barra = pista.GetComponent<Scrollbar>();
+        barra.targetGraphic = agarre.GetComponent<Image>();
+        barra.handleRect = agarre;
+        barra.direction = Scrollbar.Direction.BottomToTop;
+        var colores = barra.colors;
+        colores.normalColor = Secundario;
+        colores.highlightedColor = colores.selectedColor = new Color32(101, 216, 241, 255);
+        colores.pressedColor = Texto;
+        barra.colors = colores;
+
+        desplazamiento = contenedor.GetComponent<ScrollRect>();
+        desplazamiento.viewport = ventana;
         desplazamiento.content = rect;
         desplazamiento.horizontal = false;
         desplazamiento.movementType = ScrollRect.MovementType.Clamped;
-        desplazamiento.scrollSensitivity = 32f;
+        desplazamiento.scrollSensitivity = 26f;
+        desplazamiento.verticalScrollbar = barra;
+        desplazamiento.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
     }
 
     /// <summary>
@@ -283,11 +357,11 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         {
             string faltante = refNombre.Length == 0 && evalNombre.Length == 0 ? "los CSV de referencia y evaluado"
                 : refNombre.Length == 0 ? "un CSV de referencia" : "un CSV evaluado";
-            MostrarSeleccion($"Selecciona {faltante} para iniciar la comparación.");
+            MostrarSeleccion($"Selecciona {faltante} para iniciar la comparación.", true);
             return;
         }
 
-        textResultados.text = "Iniciando comparación cinemática (DTW)…";
+        MostrarTexto("Iniciando comparación cinemática (DTW)…", Secundario);
         StartCoroutine(ProcesarComparacion(refNombre, evalNombre));
     }
 
@@ -308,14 +382,14 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             }
             catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
             {
-                textResultados.text = $"No se pudo preparar el CSV de referencia «{refNombre}»:\n{e.Message}";
+                MostrarTexto($"No se pudo preparar el CSV de referencia «{refNombre}»:\n{e.Message}", Alerta);
                 yield break;
             }
         }
 
         if (!File.Exists(pathRef) || !File.Exists(pathEval))
         {
-            textResultados.text = $"<color=red><b>Error de archivos:</b></color>\nVerifica las rutas de los CSV:\n{pathRef}\n{pathEval}";
+            MostrarTexto($"Error de archivos. Verifica las rutas de los CSV:\n{pathRef}\n{pathEval}", Alerta);
             yield break;
         }
 
@@ -333,7 +407,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         if (!usarExe && !usarPy)
         {
-            textResultados.text = $"No se encontró {NombreEjecutable} ni {NombreScript} en la carpeta local «codigos python».";
+            MostrarTexto($"No se encontró {NombreEjecutable} ni {NombreScript} en la carpeta local «codigos python».", Alerta);
             yield break;
         }
 
@@ -377,18 +451,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            if (usarExe)
-            {
-                textResultados.text = $"<color=red><b>Error del analizador:</b></color>\nNo se pudo ejecutar {NombreEjecutable}.\n" +
-                                     $"Detalle: {e.Message}\n\n" +
-                                     $"Asegúrate de que el archivo existe en la carpeta 'codigos python' y que no esté bloqueado por tu antivirus.";
-            }
-            else
-            {
-                textResultados.text = $"<color=red><b>Error del Subproceso:</b></color>\nNo se pudo ejecutar el intérprete de Python.\n" +
-                                     $"Detalle: {e.Message}\n\n" +
-                                     $"Asegúrate de tener Python instalado y añadido al PATH de variables de entorno de Windows.";
-            }
+            string ayuda = usarExe
+                ? $"No se pudo ejecutar {NombreEjecutable}. Comprueba que esté disponible en «codigos python»."
+                : "No se pudo ejecutar Python. Comprueba que esté instalado y disponible en el PATH.";
+            MostrarTexto($"{ayuda}\n\nDetalle: {e.Message}", Alerta);
             yield break;
         }
 
@@ -403,22 +469,29 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
             foreach (var l in lineasReporte)
             {
-                if (l.Trim().StartsWith(jsonLineaIdentificador))
+                string linea = l.Trim();
+                if (linea.StartsWith(jsonLineaIdentificador))
                 {
-                    datosJsonString = l.Trim().Substring(jsonLineaIdentificador.Length).Trim();
+                    datosJsonString = linea.Substring(jsonLineaIdentificador.Length).Trim();
                 }
-                else
+                else if (!linea.StartsWith("======") && !linea.StartsWith("------"))
                 {
-                    textoReporteFinal.AppendLine(l);
+                    textoReporteFinal.AppendLine(linea);
                 }
             }
 
             // Al forzar UTF-8, los caracteres llegan perfectos nativamente. 
             // Hacemos una limpieza de saltos de línea para que luzca limpio en TMPro.
             string reporteLimpio = textoReporteFinal.ToString().Trim();
-            string avisoReferencia = usarReferenciaDelPerfil && perfilEjercicio.referenciaSintetica
-                ? "Referencia sintética de demostración.\n\n" : "";
-            textResultados.text = avisoReferencia + reporteLimpio;
+            string tipoReferencia = EsReferenciaSintetica(refNombre) ? "Referencia sintética de demostración"
+                : usarReferenciaDelPerfil ? "Referencia del perfil" : "Referencia seleccionada";
+            string origen = usarReferenciaDelPerfil ? $"{perfilEjercicio.Nombre} · {refNombre}" : Path.GetFileName(pathRef);
+            string rutas = usarReferenciaDelPerfil
+                ? $"Ruta de la sesión evaluada\n{pathEval}"
+                : $"Ruta de la referencia\n{pathRef}\n\nRuta de la sesión evaluada\n{pathEval}";
+            MostrarVista(true);
+            MostrarTexto($"{tipoReferencia}\n{origen}\n\nSesión evaluada\n{Path.GetFileName(pathEval)}\n\n{reporteLimpio}\n\n{rutas}", Texto);
+            cambiarArchivos?.Select();
 
             // 4. Decodificar el JSON de importancias
             if (!string.IsNullOrEmpty(datosJsonString))
@@ -428,7 +501,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         }
         else
         {
-            textResultados.text = $"<color=red><b>Fallo en la comparación:</b></color>\n{salidaProceso}\n{erroresProceso}";
+            MostrarTexto($"Fallo en la comparación:\n{salidaProceso}\n{erroresProceso}", Alerta);
         }
     }
 

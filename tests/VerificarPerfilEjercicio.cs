@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 // Ejecutar solo en una copia aislada con run_perfil_ejercicio.ps1.
 [InitializeOnLoad]
-public static class VerificarPerfilEjercicio
+public static partial class VerificarPerfilEjercicio
 {
     private const string Menu = "MenuPrincipal";
     private const string Captura = "EscenaCapturaMoCap";
@@ -24,6 +24,8 @@ public static class VerificarPerfilEjercicio
     private const string ArchivoEvaluado = "AnalisisPedaleo_Sintetico.csv";
     private const string PerfilSinCsv = "Sentadilla sin referencia";
     private const string PerfilSoloCabecera = "Sentadilla solo cabecera";
+    private const string PerfilLargo = "Sentadilla unilateral con pausa y control del descenso";
+    private const string FamiliaLarga = "Variantes de fuerza y estabilidad";
     private const string CarpetaPerfiles = "Assets/Resources/PerfilesEjercicio";
     private const string AccionComparar = "Comparar esta sesión";
     private static readonly string[] SlotsBanca =
@@ -38,13 +40,26 @@ public static class VerificarPerfilEjercicio
     private static string escena;
     private static int desdeFrame;
     private static double limite;
+    private static readonly bool OverlayCaptura = Environment.GetCommandLineArgs().Contains("-mocapCapturaOverlay");
+    private static readonly string TamanoOverlay = Environment.GetCommandLineArgs()
+        .SkipWhile(arg => arg != (OverlayCaptura ? "-mocapCapturaOverlay" : "-mocapInicioOverlay")).Skip(1).FirstOrDefault();
+    private static Vector2Int resolucionOverlay;
+    private static bool overlayComprobado;
 
     static VerificarPerfilEjercicio()
     {
         EditorApplication.playModeStateChanged += estado =>
         {
+            if (estado == PlayModeStateChange.EnteredEditMode && SessionState.GetBool("H021 salir", false))
+            {
+                SessionState.EraseBool("H021 salir");
+                Debug.Log("[H-021] PASS botón Salir detuvo Play Mode");
+                Terminar(0);
+                return;
+            }
             if (estado != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool("H009", false)) return;
-            Siguiente(Menu, Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir") ? Reabrir : Inicio);
+            Siguiente(Menu, TamanoOverlay != null ? PrepararOverlay :
+                Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir") ? Reabrir : Inicio);
             EditorApplication.update += Avanzar;
         };
     }
@@ -102,8 +117,15 @@ public static class VerificarPerfilEjercicio
             nuevoSerializado.FindProperty("familia").stringValue = "Calistenia";
             nuevoSerializado.FindProperty("admiteSinCargaExterna").boolValue = false;
             nuevoSerializado.ApplyModifiedPropertiesWithoutUndo();
+            string largo = $"{CarpetaPerfiles}/Variante larga.asset";
+            if (AssetDatabase.LoadAssetAtPath<PerfilEjercicio>(largo) == null)
+                Exigir(AssetDatabase.CopyAsset($"{CarpetaPerfiles}/Sentadilla.asset", largo), "Falta la variante larga.");
+            var largoSerializado = new SerializedObject(AssetDatabase.LoadAssetAtPath<PerfilEjercicio>(largo));
+            largoSerializado.FindProperty("nombre").stringValue = PerfilLargo;
+            largoSerializado.FindProperty("familia").stringValue = FamiliaLarga;
+            largoSerializado.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            VerificarEmpaquetado();
+            if (TamanoOverlay == null) VerificarEmpaquetado();
         }
         EditorSceneManager.OpenScene($"Assets/Scenes/{Menu}.unity");
         SessionState.SetBool("H009", true);
@@ -112,6 +134,9 @@ public static class VerificarPerfilEjercicio
 
     private static void Inicio()
     {
+        Exigir(TextoInicio("Identidad de la aplicación").text ==
+            "SINCO  <color=#A9BAC8>/  Estudio de movimiento</color>",
+            "Inicio no muestra la marca SINCO.");
         Exigir(Selector().value == 0 && ConfigurarEscenaEjercicio.LeerSeleccion() == null &&
             !Selector().options.Any(opcion => opcion.text.Contains(PerfilSinCsv) ||
                 opcion.text.Contains(PerfilSoloCabecera)),
@@ -121,7 +146,207 @@ public static class VerificarPerfilEjercicio
             catalogo.Contains("Sentadilla · Sentadilla") && catalogo.Contains("Bisagra de cadera · Peso muerto") &&
             catalogo.Contains("Calistenia · Flexión de prueba"), "El catálogo no agrupó o no cargó los perfiles.");
         Exigir(!Carga().gameObject.activeSelf, "El modo manual no debe sugerir una condición de carga.");
-        VerificarVariantes(0);
+        var selector = Selector();
+        var preparar = GameObject.Find("Preparar captura").GetComponent<Button>();
+        var comparar = GameObject.Find("Comparar archivos").GetComponent<Button>();
+        var salir = GameObject.Find("Salir").GetComponent<Button>();
+        Exigir(TextoInicio("Ejercicio seleccionado").text == "Configuración manual" &&
+            TextoInicio("Familia del ejercicio").text.Contains("configuración de sensores") &&
+            selector.GetComponentInChildren<TMP_Text>().text == "Cambiar perfil de ejercicio" &&
+            EventSystem.current.currentSelectedGameObject == selector.gameObject, "El modo manual o su foco inicial faltan.");
+        VerificarDisposicionInicio("manual");
+        MoverFoco(MoveDirection.Down, preparar);
+        MoverFoco(MoveDirection.Right, comparar);
+        MoverFoco(MoveDirection.Down, salir);
+        MoverFoco(MoveDirection.Down, selector);
+        SometerFoco(selector);
+        var lista = VerificarListaInicio(selector);
+        var opciones = lista.content.GetComponentsInChildren<Toggle>();
+        Exigir(opciones.Length == catalogo.Length && EventSystem.current.currentSelectedGameObject == opciones[0].gameObject,
+            "La lista no da foco a la selección actual.");
+        for (int i = 1; i < opciones.Length; i++)
+            MoverFoco(MoveDirection.Down, opciones[i]);
+        Siguiente(Menu, () =>
+        {
+            Exigir(Contiene(RectEnPantalla(lista.viewport), RectEnPantalla((RectTransform)opciones.Last().transform)),
+                "El teclado llega a una opción que queda recortada por la lista.");
+            VerificarPuntero(opciones.Last());
+            VerificarTextoInicio(opciones.Last().GetComponentsInChildren<TMP_Text>()
+                .Single(texto => texto.text.Contains(PerfilLargo)));
+            SometerFoco(opciones.Last());
+            Siguiente(Menu, () =>
+            {
+                Exigir(ConfigurarEscenaEjercicio.LeerSeleccion().Nombre == PerfilLargo &&
+                    TextoInicio("Ejercicio seleccionado").text == PerfilLargo &&
+                    TextoInicio("Familia del ejercicio").text == $"Familia: {FamiliaLarga}" &&
+                    EventSystem.current.currentSelectedGameObject == selector.gameObject,
+                    "Elegir la opción con el teclado no actualizó familia, ejercicio, preferencia y foco.");
+                VerificarDisposicionInicio("perfil largo");
+                MoverFoco(MoveDirection.Down, Carga());
+                SometerFoco(Carga());
+                var condiciones = VerificarListaInicio(Carga()).content.GetComponentsInChildren<Toggle>();
+                MoverFoco(MoveDirection.Down, condiciones[1]);
+                SometerFoco(condiciones[1]);
+                Siguiente(Menu, () =>
+                {
+                    Exigir(Carga().captionText.text == "Sin carga externa" &&
+                        ConfigurarEscenaEjercicio.SinCargaExterna(ConfigurarEscenaEjercicio.LeerSeleccion()),
+                        "La condición de carga no quedó visible o no se aplicó.");
+                    SometerFoco(Carga());
+                    var actual = EventSystem.current.currentSelectedGameObject;
+                    Exigir(ExecuteEvents.Execute(actual, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler) &&
+                        EventSystem.current.currentSelectedGameObject == Carga().gameObject && Carga().value == 1,
+                        "Cancelar la lista debe conservar la condición y devolver el foco.");
+                    Debug.Log("[H-021] PASS perfil, condición, foco, scroll y geometría de Inicio");
+                    if (TamanoOverlay == null) VerificarVariantes(0);
+                    else NavegarDesdeOverlay();
+                });
+            });
+        });
+    }
+
+    private static TMP_Text TextoInicio(string nombre) => GameObject.Find(nombre).GetComponent<TMP_Text>();
+
+    private static void PrepararOverlay()
+    {
+        Exigir(!Application.isBatchMode, "El batch conserva Screen en 640x480. Usa el escritorio aislado del banco.");
+        resolucionOverlay = TamanoOverlay switch
+        {
+            "640x480" => new Vector2Int(640, 480),
+            "1536x864" => new Vector2Int(1536, 864),
+            "3840x1080" => new Vector2Int(3840, 1080),
+            _ => throw new ArgumentException($"Resolución no prevista: {TamanoOverlay}.")
+        };
+        const BindingFlags instancia = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        const BindingFlags estatico = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        var editor = typeof(EditorWindow).Assembly;
+        var tipoVista = editor.GetType("UnityEditor.GameView", true);
+        var tipoTamanos = editor.GetType("UnityEditor.GameViewSizes", true);
+        var tamanos = tipoTamanos.BaseType.GetProperty("instance", estatico).GetValue(null);
+        var grupo = tipoTamanos.GetProperty("currentGroup", instancia).GetValue(tamanos);
+        var tipoGrupo = grupo.GetType();
+        var tipoTamano = editor.GetType("UnityEditor.GameViewSize", true);
+        var fijo = Enum.Parse(editor.GetType("UnityEditor.GameViewSizeType", true), "FixedResolution");
+        var tamano = Activator.CreateInstance(tipoTamano, instancia, null,
+            new object[] { fijo, resolucionOverlay.x, resolucionOverlay.y, $"MoCap {TamanoOverlay}" }, null);
+        int indice = (int)tipoGrupo.GetMethod("GetTotalCount", instancia).Invoke(grupo, null);
+        // No llamar SaveToHDD: el tamaño personalizado solo vive en este proceso de prueba.
+        tipoGrupo.GetMethod("AddCustomSize", instancia).Invoke(grupo, new[] { tamano });
+        var vista = EditorWindow.GetWindow(tipoVista, false, null, true);
+        tipoVista.GetMethod("SizeSelectionCallback", instancia).Invoke(vista, new object[] { indice, null });
+        vista.Repaint();
+        Siguiente(Menu, OverlayCaptura ? ProbarOverlayCaptura : Inicio);
+    }
+
+    private static bool VerificarOverlayReal(Canvas canvas, string etiqueta)
+    {
+        Exigir(canvas.renderMode == RenderMode.ScreenSpaceOverlay && canvas.worldCamera == null,
+            "La escena debe conservar el Canvas Overlay real, sin una cámara asignada.");
+        Canvas.ForceUpdateCanvases();
+        var rect = (RectTransform)canvas.transform;
+        var esperado = new Rect(Vector2.zero, resolucionOverlay);
+        Rect pantalla = RectEnPantalla(rect);
+        if (Screen.width != resolucionOverlay.x || Screen.height != resolucionOverlay.y ||
+            canvas.pixelRect != esperado || Vector2.Distance(pantalla.min, esperado.min) > 0.5f ||
+            Vector2.Distance(pantalla.max, esperado.max) > 0.5f)
+        {
+            Exigir(!overlayComprobado && EditorApplication.timeSinceStartup < limite,
+                $"Overlay {TamanoOverlay}: Screen={Screen.width}x{Screen.height}, pixelRect={canvas.pixelRect}, rect en pantalla={pantalla}.");
+            return false;
+        }
+        overlayComprobado = true;
+        Debug.Log($"{etiqueta} Overlay real: Screen={Screen.width}x{Screen.height}, pixelRect={canvas.pixelRect}, " +
+            $"Canvas rect={rect.rect}, escala={canvas.scaleFactor}, esquinas en pantalla={pantalla}");
+        return true;
+    }
+
+    private static void NavegarDesdeOverlay()
+    {
+        var preparar = GameObject.Find("Preparar captura").GetComponent<Button>();
+        MoverFoco(MoveDirection.Down, preparar);
+        SometerFoco(preparar);
+        Siguiente(Captura, () =>
+        {
+            Exigir(Buscar<GestorConfiguracionInicial>().PerfilAplicado.Nombre == PerfilLargo &&
+                Buscar<GrabadorDatosCSV>().SinCargaExterna, "El CTA no abrió Captura con el perfil y la carga seleccionados.");
+            Pulsar("IrAlMenuPrincipal");
+            Siguiente(Menu, () =>
+            {
+                var carga = Carga();
+                var captura = GameObject.Find("Preparar captura").GetComponent<Button>();
+                var comparar = GameObject.Find("Comparar archivos").GetComponent<Button>();
+                Exigir(TextoInicio("Ejercicio seleccionado").text == PerfilLargo &&
+                    carga.captionText.text == "Sin carga externa", "Inicio no recuperó el perfil y su condición.");
+                MoverFoco(MoveDirection.Down, carga);
+                MoverFoco(MoveDirection.Down, captura);
+                MoverFoco(MoveDirection.Right, comparar);
+                VerificarPuntero(comparar);
+                SometerFoco(comparar);
+                Siguiente(Comparacion, () =>
+                {
+                    var comparador = Buscar<ComparadorSesionesMoCap>();
+                    var perfil = ConfigurarEscenaEjercicio.LeerSeleccion();
+                    Exigir(comparador.inputArchivoBase.text == perfil.referenciaCsv.name + ".csv" &&
+                        string.IsNullOrEmpty(comparador.inputArchivoComparar.text),
+                        "Comparar archivos no abrió una selección nueva con la referencia vigente.");
+                    Debug.Log($"[H-021] PASS Overlay {TamanoOverlay}: raycasts, foco, selección, cancelación, Captura y Comparación");
+                    Terminar(0);
+                });
+            });
+        });
+    }
+
+    private static void VerificarDisposicionInicio(string estado)
+    {
+        var selector = Selector();
+        var controles = new Selectable[] { selector, Carga(), GameObject.Find("Preparar captura").GetComponent<Button>(),
+            GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Salir").GetComponent<Button>() }
+            .Where(control => control.isActiveAndEnabled).ToArray();
+        var textos = new[] { "Identidad de la aplicación", "Ejercicio seleccionado", "Familia del ejercicio" }
+            .Select(TextoInicio).ToArray();
+        var zonas = controles.Select(control => (RectTransform)control.transform)
+            .Concat(textos.Select(texto => texto.rectTransform)).ToArray();
+        Canvas.ForceUpdateCanvases();
+        foreach (var texto in textos.Concat(controles.Select(control => control.GetComponentInChildren<TMP_Text>())))
+            VerificarTextoInicio(texto);
+        VerificarResoluciones(selector.GetComponentInParent<CanvasScaler>(), (resolucion, rect, origen) =>
+        {
+            Rect pantalla = new Rect(Vector2.zero, resolucion);
+            var cajas = zonas.Select(rect).ToArray();
+            for (int i = 0; i < cajas.Length; i++)
+                Exigir(Contiene(pantalla, cajas[i]) && !cajas.Skip(i + 1).Any(otra => otra.Overlaps(cajas[i])),
+                    $"{origen} {resolucion}: {zonas[i].name} fuera de pantalla o solapado.");
+            Exigir(Mathf.Abs(cajas[0].center.x - pantalla.center.x) < 0.5f &&
+                Mathf.Abs(cajas[0].xMin - rect(textos[1].rectTransform).xMin) < 0.5f,
+                $"{origen} {resolucion}: el selector y el encabezado no comparten margen izquierdo.");
+            Debug.Log($"[H-021] {origen} {resolucion.x}x{resolucion.y}: Inicio ({estado}) centrado y sin cruces.");
+        });
+        foreach (var control in controles)
+            VerificarPuntero(control);
+    }
+
+    private static void VerificarTextoInicio(TMP_Text texto)
+    {
+        texto.ForceMeshUpdate();
+        Exigir(!texto.isTextTruncated && texto.textInfo.characterInfo.Take(texto.textInfo.characterCount).Any(c => c.isVisible) &&
+            texto.textBounds.size.x <= texto.rectTransform.rect.width && texto.textBounds.size.y <= texto.rectTransform.rect.height,
+            $"Texto truncado o invisible en Inicio: «{texto.text}».");
+    }
+
+    private static ScrollRect VerificarListaInicio(TMP_Dropdown selector)
+    {
+        Canvas.ForceUpdateCanvases();
+        var lista = selector.GetComponentsInChildren<ScrollRect>().Single();
+        VerificarResoluciones(selector.GetComponentInParent<CanvasScaler>(), (resolucion, rect, origen) =>
+        {
+            var campo = rect((RectTransform)selector.transform);
+            var menu = rect((RectTransform)lista.transform);
+            Exigir(Contiene(new Rect(Vector2.zero, resolucion), menu) && campo.yMin > menu.yMax &&
+                Contiene(menu, rect(lista.viewport)) && Mathf.Abs(campo.xMin - menu.xMin) < 0.5f,
+                $"{origen} {resolucion}: la lista de {selector.name} cruza el selector o rebasa la pantalla.");
+            Debug.Log($"[H-021] {origen} {resolucion.x}x{resolucion.y}: lista {selector.name} {menu}.");
+        });
+        return lista;
     }
 
     private static void VerificarVariantes(int indice)
@@ -136,7 +361,9 @@ public static class VerificarPerfilEjercicio
         string nombre = variantes[indice];
         Elegir(nombre);
         Exigir(Carga().gameObject.activeSelf == (indice < 3), "La opción de carga debe seguir el asset.");
-        Pulsar("IrATomarDatos");
+        var botonCaptura = GameObject.Find("Preparar captura").GetComponent<Button>();
+        botonCaptura.Select();
+        SometerFoco(botonCaptura);
         Siguiente(Captura, () =>
         {
             VerificarCaptura(indice == 2 ? SlotsSentadilla : SlotsBanca, nombre);
@@ -144,7 +371,9 @@ public static class VerificarPerfilEjercicio
             Siguiente(Menu, () =>
             {
                 var referencia = ConfigurarEscenaEjercicio.LeerSeleccion().referenciaCsv;
-                Pulsar("IrAComparacion");
+                var botonComparar = GameObject.Find("Comparar archivos").GetComponent<Button>();
+                botonComparar.Select();
+                SometerFoco(botonComparar);
                 Siguiente(Comparacion, () =>
                 {
                     var comparador = Buscar<ComparadorSesionesMoCap>();
@@ -183,10 +412,15 @@ public static class VerificarPerfilEjercicio
     private static void DespuesDeGuardarBanca()
     {
         Exigir(Buscar<GestorUI_MoCap>().contenedorPaneles.childCount == 6, "No se crearon los seis paneles de banca.");
-        Exigir(GameObject.Find("Paso Captura").GetComponent<TMP_Text>().text.Contains("2. Captura\nPress banca plano · Sin carga externa"),
+        Exigir(TextoInicio("Paso Captura").text == "Captura" &&
+            TextoInicio("Ejercicio de captura").text == "Press banca plano" &&
+            TextoInicio("Condición de captura").text == "Sin carga externa",
             "Captura no muestra el paso, el perfil aplicado y su condición de carga.");
         var grabador = Buscar<GrabadorDatosCSV>();
         var conexion = Buscar<Conexion>();
+        VerificarAvatarCaptura();
+        VerificarFocoVisible(grabador.textoBotonGrabacion.GetComponentInParent<Button>());
+        Exigir(TextoInicio("Estado de señal").text == "Sin señal · 0/6", "El estado sin señal no usa las seis asignaciones.");
         string mac = conexion.configuracionSensores.ObtenerSensorPorNombre("Brazo Izquierdo").MacAddress;
 
         InyectarTrama(conexion, "02:00:00:00:FF:01");
@@ -199,6 +433,10 @@ public static class VerificarPerfilEjercicio
         Exigir(grabador.estaGrabando, "Se rechazó una trama reciente de un sensor asignado.");
         Siguiente(Captura, () =>
         {
+            Exigir(grabador.textoBotonGrabacion.text == "Detener" &&
+                TextoInicio("Estado de señal").text == "Señal parcial · 1/6" &&
+                !GameObject.Find("Cambiar EJES").GetComponentInParent<Button>().interactable,
+                "La captura activa no muestra Detener y la señal parcial o permitió editar ejes.");
             conexion.UltimaVezVisto[mac] = Time.time - 2f;
             Siguiente(Captura, () =>
             {
@@ -207,7 +445,8 @@ public static class VerificarPerfilEjercicio
                 var filas = File.ReadAllLines(ruta);
                 Exigir(filas.Length > 1 && filas[0].EndsWith(",SinCargaExterna") &&
                     filas[1].EndsWith(",1") && filas[0].Contains("Codo_Izq(deg)"), "El registro no conservó las muestras con señal.");
-                Exigir(CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Tramo guardado"),
+                Exigir(CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Tramo guardado") &&
+                    TextoInicio("Estado de señal").text == "Sin señal · 0/6" && grabador.textoBotonGrabacion.text == "Grabar",
                     "No se ofreció el tramo guardado tras perder la señal.");
                 Pulsar("ToggleGrabacion");
                 VerificarIntentoFallido("Sin señal", () => ProbarSinMuestras(conexion, mac));
@@ -342,14 +581,15 @@ public static class VerificarPerfilEjercicio
             "La comparación confundió la sesión capturada, su referencia o la selección global.");
         Exigir(!Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
             "El recorrido directo analizó automáticamente.");
-        ElegirCsv("SeleccionarArchivoBaseUI", null);
-        ElegirCsv("SeleccionarArchivoCompararUI", null);
+        VerificarDisposicionComparacion(comparador, false);
+        ElegirCsv("Elegir referencia", null);
+        ElegirCsv("Elegir sesión evaluada", null);
         Exigir(comparador.inputArchivoBase.text == nombreReferencia && comparador.inputArchivoComparar.text == ruta,
             "Cancelar un selector cambió la precarga.");
 
         comparador.inputArchivoComparar.text = "";
-        ElegirCsv("SeleccionarArchivoCompararUI", null);
-        Pulsar("EjecutarComparacion");
+        ElegirCsv("Elegir sesión evaluada", null);
+        SometerComparacion("Iniciar comparación");
         Siguiente(Comparacion, VerificarSinEvaluado);
 
         void VerificarSinEvaluado()
@@ -361,9 +601,9 @@ public static class VerificarPerfilEjercicio
                 !comparador.textResultados.text.Contains("CSV de origen:") &&
                 !Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                 "Borrar el evaluado no detuvo el análisis o alteró la referencia.");
-            ElegirCsv("SeleccionarArchivoCompararUI", ruta);
+            ElegirCsv("Elegir sesión evaluada", ruta);
             comparador.inputArchivoBase.text = "   ";
-            ElegirCsv("SeleccionarArchivoBaseUI", null);
+            ElegirCsv("Elegir referencia", null);
             Pulsar("EjecutarComparacion");
             Siguiente(Comparacion, VerificarSinReferencia);
         }
@@ -383,7 +623,7 @@ public static class VerificarPerfilEjercicio
             comparador.inputArchivoComparar.text = ruta;
             comparador.inputArchivoBase.text = nombreReferencia;
             Exigir(comparador.textResultados.text.Contains("CSV sintético"), "No volvió el aviso al elegir el CSV del perfil.");
-            Pulsar("EjecutarComparacion");
+            SometerComparacion("Iniciar comparación");
             Siguiente(Comparacion, VerificarResultadoDirecto);
         }
 
@@ -393,6 +633,15 @@ public static class VerificarPerfilEjercicio
                 comparador.textResultados.text.Contains("Referencia sintética de demostración") &&
                 comparador.textResultados.text.Contains($"{File.ReadLines(ruta).Count() - 1} muestras a evaluar"),
                 $"No se analizó la captura exacta con la referencia del perfil: {comparador.textResultados.text}");
+            VerificarDisposicionComparacion(comparador, true);
+            VerificarDesplazamientoReporte(comparador);
+            VerificarFilasSimilitud();
+            Exigir(EventSystem.current.currentSelectedGameObject.name == "Cambiar archivos",
+                "El foco no pasó a una acción visible en los resultados.");
+            SometerComparacion("Cambiar archivos");
+            Exigir(comparador.inputArchivoBase.isActiveAndEnabled && comparador.inputArchivoBase.text == nombreReferencia &&
+                comparador.inputArchivoComparar.text == ruta && EventSystem.current.currentSelectedGameObject.name == "Iniciar comparación",
+                "Cambiar archivos perdió las selecciones o el foco.");
             string carpeta = Directory.CreateDirectory(Path.Combine(Registros(), "Archivos sustitutos")).FullName;
             string otraReferencia = Path.Combine(carpeta, nombreReferencia);
             string otroEvaluado = Path.Combine(carpeta, Path.GetFileName(ruta));
@@ -400,10 +649,10 @@ public static class VerificarPerfilEjercicio
             const string sustituto = "Tiempo(s),Codo_Izq(deg)\n0.00,15\n0.10,25\n0.20,45\n0.30,35\n";
             File.WriteAllText(otraReferencia, sustituto);
             File.WriteAllText(otroEvaluado, sustituto);
-            ElegirCsv("SeleccionarArchivoBaseUI", otraReferencia);
-            ElegirCsv("SeleccionarArchivoCompararUI", otroEvaluado);
-            ElegirCsv("SeleccionarArchivoBaseUI", null);
-            ElegirCsv("SeleccionarArchivoCompararUI", null);
+            ElegirCsv("Elegir referencia", otraReferencia);
+            ElegirCsv("Elegir sesión evaluada", otroEvaluado);
+            ElegirCsv("Elegir referencia", null);
+            ElegirCsv("Elegir sesión evaluada", null);
             Exigir(comparador.inputArchivoBase.text == otraReferencia && comparador.inputArchivoComparar.text == otroEvaluado &&
                 !comparador.textResultados.text.Contains("CSV sintético"),
                 "El selector perdió una ruta absoluta o confundió la referencia real con el ejemplo de igual nombre.");
@@ -414,11 +663,15 @@ public static class VerificarPerfilEjercicio
         void VerificarSustitutos()
         {
             var grafico = Buscar<GraficoSimilitudMoCap>().transform;
+            var porcentaje = grafico.Find("Codo Izq/Porcentaje").GetComponent<TMP_Text>();
             Exigir(grafico.Find("Codo Izq").gameObject.activeSelf &&
                 !grafico.Find("Hombro Izq").gameObject.activeSelf &&
                 comparador.textResultados.text.Contains("100.00% de parecido") &&
-                !comparador.textResultados.text.Contains("Referencia sintética"),
+                comparador.textResultados.text.Contains("Referencia seleccionada") &&
+                !comparador.textResultados.text.Contains("Referencia sintética") && GameObject.Find("Aviso sintético") == null &&
+                porcentaje.text == $"{100f:F1}%" && porcentaje.alignment == TextAlignmentOptions.MidlineRight,
                 $"No se usaron las rutas sustitutas de igual nombre: {comparador.textResultados.text}");
+            SometerComparacion("Cambiar archivos");
             comparador.inputArchivoComparar.text = Path.GetFileName(ruta);
             Pulsar("EjecutarComparacion");
             Siguiente(Comparacion, VerificarNombreSinCarpeta);
@@ -430,6 +683,7 @@ public static class VerificarPerfilEjercicio
                 !comparador.textResultados.text.Contains("100.00% de parecido"),
                 "El nombre sin carpeta debe elegir el CSV de Registros_MoCap, no el sustituto con el mismo nombre.");
             Debug.Log("[H-014] PASS deselección, cancelación, reselección y reemplazo de CSV");
+            Debug.Log("[H-016] PASS geometría, aviso sintético, foco, porcentajes y scroll del reporte");
             SceneManager.LoadScene(Comparacion);
             Siguiente(Comparacion, VerificarConsumo);
         }
@@ -441,7 +695,12 @@ public static class VerificarPerfilEjercicio
             Pulsar("IrAlMenuPrincipal");
             Siguiente(Menu, () =>
             {
-                Pulsar("IrAComparacion");
+                var prepararEnlace = typeof(ConfigurarEscenaEjercicio).GetMethod("PrepararComparacion",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                prepararEnlace.Invoke(null, new object[] { ruta, perfil });
+                var boton = GameObject.Find("Comparar archivos").GetComponent<Button>();
+                boton.Select();
+                SometerFoco(boton);
                 Siguiente(Comparacion, VerificarComparacionDesdeInicio);
             });
         }
@@ -454,7 +713,7 @@ public static class VerificarPerfilEjercicio
                 desdeInicio.inputArchivoBase.text == seleccionGlobal.referenciaCsv.name + ".csv",
                 "Desde Inicio se reutilizó la captura o el perfil del enlace anterior.");
             Debug.Log("[H-013] PASS captura, comparación directa y entrada manual");
-            Pulsar("IrAlMenuPrincipal");
+            SometerComparacion("Volver al inicio");
             Siguiente(Menu, () =>
             {
                 Elegir("Press banca plano");
@@ -469,11 +728,135 @@ public static class VerificarPerfilEjercicio
         }
     }
 
-    private static void ElegirCsv(string metodo, string ruta)
+    private static void ElegirCsv(string nombreBoton, string ruta)
     {
         Environment.SetEnvironmentVariable("MOCAP_TEST_CSV", ruta);
-        try { Pulsar(metodo); }
+        try { SometerComparacion(nombreBoton); }
         finally { Environment.SetEnvironmentVariable("MOCAP_TEST_CSV", null); }
+    }
+
+    private static void SometerComparacion(string nombre)
+    {
+        var boton = GameObject.Find(nombre).GetComponent<Button>();
+        boton.Select();
+        SometerFoco(boton);
+    }
+
+    private static void SometerFoco(Selectable control)
+    {
+        Exigir(EventSystem.current.currentSelectedGameObject == control.gameObject &&
+            ExecuteEvents.Execute(control.gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler),
+            $"No se pudo activar {control.name} mediante foco y submit.");
+    }
+
+    private static void MoverFoco(MoveDirection direccion, Selectable esperado)
+    {
+        var eventos = EventSystem.current;
+        ExecuteEvents.Execute(eventos.currentSelectedGameObject, new AxisEventData(eventos) { moveDir = direccion },
+            ExecuteEvents.moveHandler);
+        Exigir(eventos.currentSelectedGameObject == esperado.gameObject, $"La navegación no alcanza {esperado.name}.");
+    }
+
+    private static void VerificarDisposicionComparacion(ComparadorSesionesMoCap comparador, bool resultados)
+    {
+        Canvas.ForceUpdateCanvases();
+        var aviso = GameObject.Find("Aviso sintético");
+        Exigir(aviso != null && aviso.GetComponentInChildren<TMP_Text>().text.Contains("Referencia sintética"),
+            "No hay un aviso sintético visible en la vista actual.");
+        var vuelta = GameObject.Find("Volver al inicio").GetComponent<Button>();
+        var selectores = resultados ? new Selectable[] { vuelta, GameObject.Find("Cambiar archivos").GetComponent<Button>() } :
+            new Selectable[] { vuelta, comparador.inputArchivoBase, comparador.inputArchivoComparar,
+                GameObject.Find("Elegir referencia").GetComponent<Button>(),
+                GameObject.Find("Elegir sesión evaluada").GetComponent<Button>(),
+                GameObject.Find("Iniciar comparación").GetComponent<Button>() };
+        var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Aviso sintético",
+            "Grafico de similitud", "Panel del reporte" } :
+            new[] { "Identidad", "Título de la vista", "Aviso sintético", "Referencia", "Sesión evaluada", "Estado de la selección" };
+        var rotulos = etiquetas.Select(nombre => GameObject.Find(nombre).GetComponent<RectTransform>()).ToArray();
+        var zonas = selectores.Select(c => (RectTransform)c.transform).Concat(rotulos).ToArray();
+
+        VerificarResoluciones(vuelta.GetComponentInParent<CanvasScaler>(), (resolucion, obtenerRect, origen) =>
+        {
+            Rect pantalla = new Rect(Vector2.zero, resolucion);
+            Rect[] rects = zonas.Select(obtenerRect).ToArray();
+            for (int i = 0; i < rects.Length; i++)
+            {
+                Exigir(Contiene(pantalla, rects[i]) && !rects.Skip(i + 1).Any(otra => otra.Overlaps(rects[i])),
+                    $"{origen} {resolucion}: {zonas[i].name} fuera de pantalla o solapado.");
+            }
+            if (!resultados)
+            {
+                Rect campoRef = obtenerRect((RectTransform)comparador.inputArchivoBase.transform);
+                Rect campoEvaluado = obtenerRect((RectTransform)comparador.inputArchivoComparar.transform);
+                Rect botonRef = obtenerRect((RectTransform)selectores[3].transform);
+                Rect botonEvaluado = obtenerRect((RectTransform)selectores[4].transform);
+                Exigir(campoRef.yMin > campoEvaluado.yMax && Mathf.Abs(campoRef.center.y - botonRef.center.y) < 0.5f &&
+                    Mathf.Abs(campoEvaluado.center.y - botonEvaluado.center.y) < 0.5f &&
+                    obtenerRect(rotulos.Single(rotulo => rotulo.name == "Referencia")).yMin > campoRef.yMax &&
+                    obtenerRect(rotulos.Single(rotulo => rotulo.name == "Sesión evaluada")).yMin > campoEvaluado.yMax,
+                    $"{origen} {resolucion}: no se distinguen las dos filas de selección.");
+            }
+            Debug.Log($"[H-016] {origen} {resolucion.x}x{resolucion.y}: {(resultados ? "resultados" : "selección")} sin cruces.");
+        });
+        foreach (var control in selectores)
+            VerificarPuntero(control);
+        if (!resultados)
+        {
+            comparador.inputArchivoBase.Select();
+            MoverFoco(MoveDirection.Right, selectores[3]);
+            MoverFoco(MoveDirection.Down, selectores[4]);
+            MoverFoco(MoveDirection.Left, comparador.inputArchivoComparar);
+        }
+
+    }
+
+    private static void VerificarDesplazamientoReporte(ComparadorSesionesMoCap comparador)
+    {
+        var reporte = comparador.textResultados.GetComponentInParent<ScrollRect>();
+        Exigir(reporte != null && reporte.verticalScrollbar.IsActive() &&
+            reporte.content.rect.height > reporte.viewport.rect.height && reporte.verticalNormalizedPosition > 0.99f,
+            "El reporte largo no abrió arriba con la barra de desplazamiento disponible.");
+        var puntero = new PointerEventData(EventSystem.current)
+            { position = RectEnPantalla(reporte.viewport).center, scrollDelta = new Vector2(0f, -4f) };
+        var impactos = new System.Collections.Generic.List<RaycastResult>();
+        EventSystem.current.RaycastAll(puntero, impactos);
+        var blanco = impactos.FirstOrDefault().gameObject;
+        Exigir(blanco != null && blanco.transform.IsChildOf(reporte.transform) &&
+            ExecuteEvents.ExecuteHierarchy(blanco, puntero, ExecuteEvents.scrollHandler) == reporte.gameObject &&
+            reporte.verticalNormalizedPosition < 0.99f, "La rueda no desplaza el reporte a través del EventSystem.");
+    }
+
+    private static void VerificarFilasSimilitud()
+    {
+        var grafico = Buscar<GraficoSimilitudMoCap>();
+        var filas = grafico.transform.Cast<RectTransform>().Where(fila => fila.Find("Porcentaje") != null).ToArray();
+        Exigir(filas.Length == 11, "Faltan articulaciones en la gráfica.");
+        var datos = filas.ToDictionary(fila => $"{fila.name.Replace(' ', '_')}(deg)", _ => 73.2f);
+        grafico.Mostrar(datos, new[] { "Codo_Izq(deg)" });
+        Canvas.ForceUpdateCanvases();
+        var leyenda = (RectTransform)grafico.transform.Find("Leyenda");
+        foreach (var texto in grafico.GetComponentsInChildren<TMP_Text>())
+        {
+            texto.ForceMeshUpdate();
+            Exigir(texto.textInfo.characterInfo.Take(texto.textInfo.characterCount).Any(c => c.isVisible) &&
+                texto.textBounds.size.x <= texto.rectTransform.rect.width,
+                $"No se alcanza a leer «{texto.text}» en la gráfica.");
+        }
+        VerificarResoluciones(grafico.GetComponentInParent<CanvasScaler>(), (resolucion, obtenerRect, origen) =>
+        {
+            var panel = obtenerRect((RectTransform)grafico.transform);
+            Rect limite = obtenerRect(leyenda);
+            foreach (var fila in filas.Reverse())
+            {
+                Rect rect = obtenerRect(fila);
+                Rect etiqueta = obtenerRect((RectTransform)fila.Find("Etiqueta"));
+                Rect pista = obtenerRect((RectTransform)fila.Find("Pista"));
+                Rect valor = obtenerRect((RectTransform)fila.Find("Porcentaje"));
+                Exigir(Contiene(panel, rect) && rect.yMin > limite.yMax && etiqueta.xMax < pista.xMin && pista.xMax < valor.xMin,
+                    $"{origen} {resolucion}: se cruzan la leyenda, la etiqueta, la barra o el porcentaje de {fila.name}.");
+                limite = rect;
+            }
+        });
     }
 
     private static Button CompararCaptura() => UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include)
@@ -494,7 +877,10 @@ public static class VerificarPerfilEjercicio
             GameObject.Find("Cambiar EJES").GetComponentInParent<Button>().GetComponent<RectTransform>()
         };
 
-        VerificarResoluciones(tarjeta.GetComponentInParent<CanvasScaler>(), VerificarRectangulos);
+        if (OverlayCaptura)
+            VerificarRectangulos(new Vector2(Screen.width, Screen.height), RectEnPantalla, "Game View");
+        else
+            VerificarResoluciones(tarjeta.GetComponentInParent<CanvasScaler>(), VerificarRectangulos);
         foreach (var control in controles.Append(accion))
             VerificarPuntero(control.GetComponent<Button>());
 
@@ -503,8 +889,8 @@ public static class VerificarPerfilEjercicio
             Rect pantalla = new Rect(Vector2.zero, resolucion);
             Rect tarjetaRect = obtenerRect(tarjeta);
             Rect accionRect = obtenerRect(accion);
-            Rect[] zonas = controles.Append(tarjeta).Select(obtenerRect).ToArray();
-            Exigir(Contiene(tarjetaRect, accionRect) && !accionRect.Overlaps(obtenerRect(estado)),
+            Rect[] zonas = controles.Append(estado).Append(accion).Select(obtenerRect).ToArray();
+            Exigir(zonas.All(zona => Contiene(tarjetaRect, zona)),
                 $"{origen} {resolucion}: acción {accionRect} fuera de su zona en {tarjetaRect}.");
             for (int i = 0; i < zonas.Length; i++)
             {
@@ -632,8 +1018,10 @@ public static class VerificarPerfilEjercicio
         Pulsar("IrAlMenuPrincipal");
         Siguiente(Menu, () =>
         {
-            Exigir(Selector().captionText.text.EndsWith("Press banca plano", StringComparison.Ordinal), "El menú olvidó el perfil.");
-            Exigir(Carga().value == 1, "La condición se perdió al regresar al menú.");
+            Exigir(TextoInicio("Ejercicio seleccionado").text == "Press banca plano" &&
+                Selector().options[Selector().value].text == "Empuje · Press banca plano", "El menú olvidó el perfil.");
+            Exigir(Carga().value == 1 && Carga().captionText.text == "Sin carga externa",
+                "La condición se perdió al regresar al menú.");
             Elegir("Sentadilla");
             Exigir(Carga().value == 0, "Se trasladó la condición a otro perfil.");
             Pulsar("IrATomarDatos");
@@ -656,6 +1044,7 @@ public static class VerificarPerfilEjercicio
     private static void VerificarManual()
     {
         var gestor = Buscar<GestorConfiguracionInicial>();
+        VerificarPreparacion(13);
         var cadera = gestor.configuracionSensores.ObtenerSensorPorNombre("Cadera");
         Exigir(gestor.PerfilAplicado == null && gestor.configuracionSensores.sensores.Count == 13 &&
             cadera.MacAddress == MacManual && cadera.mapX == "-z", "Se alteró la configuración manual.");
@@ -711,10 +1100,18 @@ public static class VerificarPerfilEjercicio
 
     private static void Reabrir()
     {
-        Exigir(Selector().captionText.text.EndsWith("Press banca plano", StringComparison.Ordinal),
+        Exigir(Selector().options[Selector().value].text == "Empuje · Press banca plano" &&
+            TextoInicio("Ejercicio seleccionado").text == "Press banca plano" &&
+            TextoInicio("Familia del ejercicio").text == "Familia: Empuje" &&
+            EventSystem.current.currentSelectedGameObject == Selector().gameObject,
             "La selección no sobrevivió a otro proceso de Unity.");
-        Exigir(Carga().value == 0, "La condición de sesión no debe guardarse como preferencia.");
-        Pulsar("IrATomarDatos");
+        Exigir(Carga().value == 0 && Carga().captionText.text == "Carga externa: sin indicar",
+            "La condición de sesión no debe guardarse como preferencia.");
+        VerificarDisposicionInicio("perfil restaurado");
+        MoverFoco(MoveDirection.Down, Carga());
+        var boton = GameObject.Find("Preparar captura").GetComponent<Button>();
+        MoverFoco(MoveDirection.Down, boton);
+        SometerFoco(boton);
         Siguiente(Captura, () =>
         {
             VerificarCaptura(SlotsBanca, "Press banca plano", "-x");
@@ -757,7 +1154,7 @@ public static class VerificarPerfilEjercicio
                 "La gráfica incluyó una articulación ausente.");
             Exigir(comparador.textResultados.text.Contains("Referencia sintética") &&
                 !comparador.textResultados.text.Contains("RPM"), "El reporte no identifica correctamente el ejemplo.");
-            Pulsar("IrAlMenuPrincipal");
+            SometerComparacion("Volver al inicio");
             Siguiente(Menu, () =>
             {
                 var invalido = ConfigurarEscenaEjercicio.CargarCatalogo().Single(perfil => perfil.Nombre == PerfilSinCsv);
@@ -777,7 +1174,15 @@ public static class VerificarPerfilEjercicio
                     Exigir(sinReferencia.textResultados.text.Contains("Selecciona un CSV de referencia") &&
                         sinReferencia.inputArchivoComparar.text == ArchivoEvaluado,
                         "Una referencia faltante debe identificarse sin cambiar el evaluado.");
-                    Terminar(0);
+                    SometerComparacion("Volver al inicio");
+                    Siguiente(Menu, () =>
+                    {
+                        var salir = GameObject.Find("Salir").GetComponent<Button>();
+                        MoverFoco(MoveDirection.Up, salir);
+                        SessionState.SetBool("H021 salir", true);
+                        SometerFoco(salir);
+                        Siguiente(Menu, () => Exigir(false, "Salir no detuvo Play Mode."));
+                    });
                 });
             });
         }
@@ -807,10 +1212,11 @@ public static class VerificarPerfilEjercicio
         var paneles = Buscar<GestorUI_MoCap>();
         var perfil = gestor.PerfilAplicado;
         Exigir(perfil != null && perfil.Nombre == nombre, "No se aplicó el perfil.");
-        var preparacion = GameObject.Find("Paso Preparación").GetComponent<TMP_Text>();
-        Exigir(preparacion.text.StartsWith("1. Preparación", StringComparison.Ordinal) && preparacion.text.Contains(nombre) &&
+        var preparacion = TextoInicio("Ejercicio de preparación");
+        Exigir(TextoInicio("Paso Preparación").text == "Preparar captura" && preparacion.text == nombre &&
             !RectEnPantalla(preparacion.rectTransform).Overlaps(RectEnPantalla((RectTransform)gestor.inputPuertoCOM.transform)),
             "El ejercicio de Preparación falta o tapa el puerto.");
+        VerificarPreparacion(6);
         Exigir(configuracion.sensores.Select(slot => slot.Nombre).SequenceEqual(slots) &&
             configuracion.sensores.Select(slot => slot.MacAddress).Distinct().Count() == 6 &&
             configuracion.sensores.All(slot => slot.mapX == (slot.Nombre == "Pecho" ? mapaPecho : "x") &&
@@ -886,8 +1292,11 @@ public static class VerificarPerfilEjercicio
     {
         try
         {
+            bool listo = paso != null && Time.frameCount >= desdeFrame && SceneManager.GetActiveScene().name == escena;
+            if (listo && resolucionOverlay.x != 0 && escena == Menu &&
+                !VerificarOverlayReal(Selector().GetComponentInParent<Canvas>(), "[H-021]")) return;
             Exigir(EditorApplication.timeSinceStartup < limite, $"Se agotó la espera en {escena}.");
-            if (paso == null || Time.frameCount < desdeFrame || SceneManager.GetActiveScene().name != escena) return;
+            if (!listo) return;
             var ejecutar = paso;
             paso = null;
             ejecutar();

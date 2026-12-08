@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class GestorMenuPrincipal : MonoBehaviour
 {
@@ -19,9 +21,19 @@ public class GestorMenuPrincipal : MonoBehaviour
     [Header("Perfil de ejercicio")]
     [SerializeField] private RectTransform contenedorSelectorPerfil;
     [SerializeField] private SensorConfig configuracionSensores;
-    [SerializeField] private Sprite flechaSelector;
-    [SerializeField] private Sprite marcaSelector;
+    [SerializeField] private TMP_FontAsset fuenteTitulos;
+    [SerializeField] private TMP_FontAsset fuenteTexto;
+    [SerializeField] private Button prepararCaptura;
+    [SerializeField] private Button compararArchivos;
+    [SerializeField] private Button salir;
+
+    private static readonly Color Tinta = new Color32(16, 29, 43, 255);
+    private static readonly Color Superficie = new Color32(32, 52, 71, 255);
+    private static readonly Color Texto = new Color32(241, 246, 250, 255);
+    private static readonly Color Secundario = new Color32(169, 186, 200, 255);
+    private static readonly Color Cian = new Color32(101, 216, 241, 255);
     private readonly List<PerfilEjercicio> perfiles = new List<PerfilEjercicio> { null };
+    private GameObject focoAnterior;
 
     void Awake()
     {
@@ -40,7 +52,7 @@ public class GestorMenuPrincipal : MonoBehaviour
             int familia = string.Compare(a.Familia, b.Familia, StringComparison.CurrentCulture);
             return familia != 0 ? familia : string.Compare(a.Nombre, b.Nombre, StringComparison.CurrentCulture);
         });
-        var opciones = new List<string> { "Ejercicio: configuración manual" };
+        var opciones = new List<string> { "Configuración manual" };
         foreach (var perfil in disponibles)
         {
             if (!perfil.TryValidarReferencia(out string error) ||
@@ -53,9 +65,18 @@ public class GestorMenuPrincipal : MonoBehaviour
             opciones.Add($"{perfil.Familia} · {perfil.Nombre}");
         }
 
-        var selectorPerfil = CrearSelector("Selector de perfil de ejercicio", opciones, 68f);
+        var titulo = CrearTexto("Ejercicio seleccionado", fuenteTitulos, Texto, 52f, 28f, 111f, 94f);
+        var familia = CrearTexto("Familia del ejercicio", fuenteTexto, Secundario, 18f, 15f, 49f, 28f);
+        var selectorPerfil = CrearSelector("Selector de perfil de ejercicio", opciones, 4f, 200f);
+        // El encabezado muestra la selección; el control cerrado indica qué acción ofrece.
+        selectorPerfil.captionText.text = "Cambiar perfil de ejercicio";
+        selectorPerfil.captionText = null;
         var selectorCarga = CrearSelector("Carga externa de sesión",
-            new List<string> { "Carga externa: sin indicar", "Sin carga externa" }, 132f);
+            new List<string> { "Carga externa: sin indicar", "Sin carga externa" }, -60f, 104f);
+        MarcarFoco(prepararCaptura, Cian, Texto);
+        MarcarFoco(compararArchivos, Superficie, Cian);
+        MarcarFoco(salir, Tinta, Cian);
+
         int indiceGuardado = perfiles.IndexOf(ConfigurarEscenaEjercicio.LeerSeleccion());
         if (indiceGuardado < 0)
         {
@@ -63,47 +84,180 @@ public class GestorMenuPrincipal : MonoBehaviour
             indiceGuardado = 0;
         }
 
-        void MostrarCarga(PerfilEjercicio perfil)
+        void MostrarPerfil(PerfilEjercicio perfil)
         {
-            selectorCarga.gameObject.SetActive(perfil != null && perfil.AdmiteSinCargaExterna);
+            titulo.text = perfil?.Nombre ?? "Configuración manual";
+            familia.text = perfil == null ? "Usa tu propia configuración de sensores." : $"Familia: {perfil.Familia}";
+            bool admiteCarga = perfil != null && perfil.AdmiteSinCargaExterna;
+            selectorCarga.gameObject.SetActive(admiteCarga);
             selectorCarga.SetValueWithoutNotify(ConfigurarEscenaEjercicio.SinCargaExterna(perfil) ? 1 : 0);
+
+            float yAcciones = admiteCarga ? -144f : -80f;
+            var rectCaptura = (RectTransform)prepararCaptura.transform;
+            var rectComparar = (RectTransform)compararArchivos.transform;
+            rectCaptura.anchoredPosition = new Vector2(rectCaptura.anchoredPosition.x, yAcciones);
+            rectComparar.anchoredPosition = new Vector2(rectComparar.anchoredPosition.x, yAcciones);
+            Selectable ultimoSelector = admiteCarga ? selectorCarga : selectorPerfil;
+            Navegacion(selectorPerfil, arriba: salir, abajo: admiteCarga ? selectorCarga : prepararCaptura);
+            Navegacion(selectorCarga, arriba: selectorPerfil, abajo: prepararCaptura);
+            Navegacion(prepararCaptura, arriba: ultimoSelector, derecha: compararArchivos, abajo: compararArchivos);
+            Navegacion(compararArchivos, arriba: ultimoSelector, izquierda: prepararCaptura, abajo: salir);
+            Navegacion(salir, abajo: selectorPerfil, arriba: compararArchivos);
         }
 
         selectorPerfil.SetValueWithoutNotify(indiceGuardado);
-        MostrarCarga(perfiles[indiceGuardado]);
+        MostrarPerfil(perfiles[indiceGuardado]);
         selectorPerfil.onValueChanged.AddListener(indice =>
         {
             ConfigurarEscenaEjercicio.GuardarSeleccion(perfiles[indice]);
-            MostrarCarga(perfiles[indice]);
+            MostrarPerfil(perfiles[indice]);
         });
         selectorCarga.onValueChanged.AddListener(indice => ConfigurarEscenaEjercicio.CambiarCarga(indice == 1));
+        selectorPerfil.Select();
     }
 
-    private TMP_Dropdown CrearSelector(string nombre, List<string> opciones, float y)
+    private TMP_Text CrearTexto(string nombre, TMP_FontAsset fuente, Color color, float tamano, float minimo,
+        float y, float alto)
     {
-        var control = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources
-        {
-            dropdown = flechaSelector,
-            checkmark = marcaSelector
-        });
+        var texto = new GameObject(nombre, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+        texto.gameObject.layer = contenedorSelectorPerfil.gameObject.layer;
+        texto.rectTransform.SetParent(contenedorSelectorPerfil, false);
+        texto.rectTransform.anchoredPosition = new Vector2(0f, y);
+        texto.rectTransform.sizeDelta = new Vector2(contenedorSelectorPerfil.rect.width, alto);
+        EstiloTexto(texto, fuente, color, tamano, minimo);
+        return texto;
+    }
+
+    private static void EstiloTexto(TMP_Text texto, TMP_FontAsset fuente, Color color, float tamano, float minimo)
+    {
+        texto.font = fuente;
+        texto.color = color;
+        texto.alignment = TextAlignmentOptions.MidlineLeft;
+        texto.raycastTarget = false;
+        texto.richText = false;
+        texto.enableAutoSizing = true;
+        texto.fontSize = texto.fontSizeMax = tamano;
+        texto.fontSizeMin = minimo;
+        texto.overflowMode = TextOverflowModes.Ellipsis;
+        texto.textWrappingMode = TextWrappingModes.Normal;
+    }
+
+    private TMP_Dropdown CrearSelector(string nombre, List<string> opciones, float y, float altoLista)
+    {
+        var control = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
         control.name = nombre;
         var rect = (RectTransform)control.transform;
         rect.SetParent(contenedorSelectorPerfil, false);
         rect.anchoredPosition = new Vector2(0f, y);
-        rect.sizeDelta = new Vector2(550f, 56f);
+        rect.sizeDelta = new Vector2(contenedorSelectorPerfil.rect.width, 46f);
 
-        var selectorPerfil = control.GetComponent<TMP_Dropdown>();
-        selectorPerfil.captionText.fontSize = 28f;
-        selectorPerfil.captionText.overflowMode = TextOverflowModes.Ellipsis;
-        selectorPerfil.captionText.textWrappingMode = TextWrappingModes.NoWrap;
-        selectorPerfil.itemText.fontSize = 24f;
-        selectorPerfil.itemText.overflowMode = TextOverflowModes.Ellipsis;
-        selectorPerfil.itemText.textWrappingMode = TextWrappingModes.NoWrap;
-        var item = (RectTransform)selectorPerfil.itemText.transform.parent;
-        item.sizeDelta = new Vector2(0f, 36f);
-        selectorPerfil.ClearOptions();
-        selectorPerfil.AddOptions(opciones);
-        return selectorPerfil;
+        var selector = control.GetComponent<TMP_Dropdown>();
+        MarcarFoco(selector, Superficie, Cian);
+        selector.alphaFadeSpeed = 0f;
+        EstiloTexto(selector.captionText, fuenteTexto, Texto, 19f, 17f);
+        selector.captionText.rectTransform.offsetMin = new Vector2(16f, 2f);
+        selector.captionText.rectTransform.offsetMax = new Vector2(-42f, -2f);
+        var flecha = control.transform.Find("Arrow").GetComponent<Image>();
+        flecha.rectTransform.anchoredPosition = new Vector2(-23f, 0f);
+        CrearIndicador(flecha, "↓");
+
+        var lista = selector.template;
+        lista.sizeDelta = new Vector2(0f, altoLista);
+        lista.anchoredPosition = new Vector2(0f, -4f);
+        lista.GetComponent<Image>().color = Superficie;
+        var scroll = lista.GetComponent<ScrollRect>();
+        scroll.scrollSensitivity = 48f;
+        scroll.content.sizeDelta = new Vector2(0f, 52f);
+        scroll.verticalScrollbar.GetComponent<Image>().color = Tinta;
+        scroll.verticalScrollbar.targetGraphic.color = Secundario;
+        var barra = scroll.verticalScrollbar.navigation;
+        barra.mode = Navigation.Mode.None;
+        scroll.verticalScrollbar.navigation = barra;
+
+        var item = selector.itemText.GetComponentInParent<Toggle>(true);
+        ((RectTransform)item.transform).sizeDelta = new Vector2(0f, 48f);
+        item.graphic.rectTransform.anchoredPosition = new Vector2(16f, 0f);
+        item.graphic = CrearIndicador((Image)item.graphic, "✓");
+        MarcarFoco(item, Superficie, Cian);
+        EstiloTexto(selector.itemText, fuenteTexto, Texto, 19f, 16f);
+        selector.itemText.rectTransform.offsetMin = new Vector2(32f, 2f);
+        selector.itemText.rectTransform.offsetMax = new Vector2(-12f, -2f);
+        selector.ClearOptions();
+        selector.AddOptions(opciones);
+        return selector;
+    }
+
+    private TMP_Text CrearIndicador(Image imagen, string simbolo)
+    {
+        imagen.enabled = false;
+        var texto = new GameObject("Indicador", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+        texto.gameObject.layer = imagen.gameObject.layer;
+        texto.rectTransform.SetParent(imagen.transform, false);
+        texto.rectTransform.anchoredPosition = Vector2.zero;
+        texto.rectTransform.sizeDelta = new Vector2(22f, 28f);
+        EstiloTexto(texto, fuenteTexto, Cian, 18f, 18f);
+        texto.alignment = TextAlignmentOptions.Center;
+        texto.text = simbolo;
+        return texto;
+    }
+
+    private static void MarcarFoco(Selectable control, Color relleno, Color foco)
+    {
+        var fondo = (Image)control.targetGraphic;
+        fondo.sprite = null;
+        fondo.color = Color.white;
+        var interior = new GameObject("Relleno", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        interior.gameObject.layer = fondo.gameObject.layer;
+        interior.rectTransform.SetParent(fondo.transform, false);
+        interior.rectTransform.SetAsFirstSibling();
+        interior.rectTransform.anchorMin = Vector2.zero;
+        interior.rectTransform.anchorMax = Vector2.one;
+        interior.rectTransform.offsetMin = new Vector2(2f, 2f);
+        interior.rectTransform.offsetMax = new Vector2(-2f, -2f);
+        interior.color = relleno;
+        interior.raycastTarget = false;
+        control.colors = new ColorBlock
+        {
+            normalColor = relleno,
+            highlightedColor = Secundario,
+            selectedColor = foco,
+            pressedColor = Texto,
+            disabledColor = relleno,
+            colorMultiplier = 1f,
+            fadeDuration = 0f
+        };
+    }
+
+    private static void Navegacion(Selectable control, Selectable arriba = null, Selectable abajo = null,
+        Selectable izquierda = null, Selectable derecha = null)
+    {
+        control.navigation = new Navigation
+        {
+            mode = Navigation.Mode.Explicit,
+            selectOnUp = arriba,
+            selectOnDown = abajo,
+            selectOnLeft = izquierda,
+            selectOnRight = derecha
+        };
+    }
+
+    private void LateUpdate()
+    {
+        if (contenedorSelectorPerfil == null || EventSystem.current == null) return;
+        var seleccionado = EventSystem.current.currentSelectedGameObject;
+        if (seleccionado == focoAnterior) return;
+        focoAnterior = seleccionado;
+        if (seleccionado == null || !seleccionado.TryGetComponent<Toggle>(out var opcion)) return;
+        var lista = opcion.GetComponentInParent<ScrollRect>();
+        if (lista == null || !lista.transform.IsChildOf(contenedorSelectorPerfil)) return;
+
+        // TMP da foco al elemento seleccionado, pero no desplaza la lista con el teclado.
+        var limites = RectTransformUtility.CalculateRelativeRectTransformBounds(lista.viewport, opcion.transform);
+        var vista = lista.viewport.rect;
+        float desborde = lista.content.rect.height - vista.height;
+        if (desborde <= 0f) return;
+        float ajuste = Mathf.Max(0f, limites.max.y - vista.yMax) + Mathf.Min(0f, limites.min.y - vista.yMin);
+        lista.verticalNormalizedPosition = Mathf.Clamp01(lista.verticalNormalizedPosition + ajuste / desborde);
     }
 
     // Función para el Botón "Menú Principal" (Útil para volver desde otras escenas)

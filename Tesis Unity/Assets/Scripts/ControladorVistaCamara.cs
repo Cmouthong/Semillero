@@ -1,4 +1,9 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public class ControladorVistaCamara : MonoBehaviour
 {
@@ -11,6 +16,7 @@ public class ControladorVistaCamara : MonoBehaviour
     [Header("Parámetros de Distancia y Altura")]
     public float distancia = 8.2f;      // Ajustado por defecto a la distancia exacta de tu escena
     public float alturaOffset = 2.8f;   // Ajustado por defecto para coincidir con la altura Y=3.5 de la cámara
+    [SerializeField] private float correccionVerticalEncuadre;
 
     [Header("Transición")]
     public bool transicionSuave = true;
@@ -18,6 +24,7 @@ public class ControladorVistaCamara : MonoBehaviour
 
     [Header("Interfaz de Usuario")]
     public bool mostrarGuiaUI = true;
+    [SerializeField] private GameObject panelAtajosCaptura;
 
     private TipoVista vistaActual = TipoVista.Frente;
     private Vector3 posicionObjetivo;
@@ -47,34 +54,36 @@ public class ControladorVistaCamara : MonoBehaviour
 
     private void Update()
     {
-        // 1. Detectar comandos del teclado (Flechas de dirección) de forma compatible con el nuevo Input System y el anterior
-#if ENABLE_INPUT_SYSTEM
-        if (UnityEngine.InputSystem.Keyboard.current != null)
-        {
-            if (UnityEngine.InputSystem.Keyboard.current.upArrowKey.wasPressedThisFrame) CambiarVista(TipoVista.Frente);
-            else if (UnityEngine.InputSystem.Keyboard.current.downArrowKey.wasPressedThisFrame) CambiarVista(TipoVista.Atras);
-            else if (UnityEngine.InputSystem.Keyboard.current.leftArrowKey.wasPressedThisFrame) CambiarVista(TipoVista.Izquierda);
-            else if (UnityEngine.InputSystem.Keyboard.current.rightArrowKey.wasPressedThisFrame) CambiarVista(TipoVista.Derecha);
-        }
-#else
-        if (Input.GetKeyDown(KeyCode.UpArrow))
-        {
-            CambiarVista(TipoVista.Frente);
-        }
-        else if (Input.GetKeyDown(KeyCode.DownArrow))
-        {
-            CambiarVista(TipoVista.Atras);
-        }
-        else if (Input.GetKeyDown(KeyCode.LeftArrow))
-        {
-            CambiarVista(TipoVista.Izquierda);
-        }
-        else if (Input.GetKeyDown(KeyCode.RightArrow))
-        {
-            CambiarVista(TipoVista.Derecha);
-        }
-#endif
+        if (panelAtajosCaptura == null || panelAtajosCaptura.activeInHierarchy)
+            LeerAtajosDeVista();
 
+        ActualizarPosicion();
+    }
+
+    private void LeerAtajosDeVista()
+    {
+        var seleccionado = EventSystem.current?.currentSelectedGameObject;
+        if (seleccionado != null && seleccionado.GetComponent<TMP_InputField>()?.isFocused == true) return;
+
+        bool numeros = panelAtajosCaptura != null;
+        bool flechas = mostrarGuiaUI || seleccionado == null;
+#if ENABLE_INPUT_SYSTEM
+        var teclado = Keyboard.current;
+        if (teclado == null) return;
+        if ((numeros && teclado.digit1Key.wasPressedThisFrame) || (flechas && teclado.upArrowKey.wasPressedThisFrame)) VistaFrente();
+        else if ((numeros && teclado.digit2Key.wasPressedThisFrame) || (flechas && teclado.downArrowKey.wasPressedThisFrame)) VistaAtras();
+        else if ((numeros && teclado.digit3Key.wasPressedThisFrame) || (flechas && teclado.leftArrowKey.wasPressedThisFrame)) VistaIzquierda();
+        else if ((numeros && teclado.digit4Key.wasPressedThisFrame) || (flechas && teclado.rightArrowKey.wasPressedThisFrame)) VistaDerecha();
+#else
+        if ((numeros && Input.GetKeyDown(KeyCode.Alpha1)) || (flechas && Input.GetKeyDown(KeyCode.UpArrow))) VistaFrente();
+        else if ((numeros && Input.GetKeyDown(KeyCode.Alpha2)) || (flechas && Input.GetKeyDown(KeyCode.DownArrow))) VistaAtras();
+        else if ((numeros && Input.GetKeyDown(KeyCode.Alpha3)) || (flechas && Input.GetKeyDown(KeyCode.LeftArrow))) VistaIzquierda();
+        else if ((numeros && Input.GetKeyDown(KeyCode.Alpha4)) || (flechas && Input.GetKeyDown(KeyCode.RightArrow))) VistaDerecha();
+#endif
+    }
+
+    private void ActualizarPosicion()
+    {
         // 2. Resolver el punto de mira de la cámara
         Vector3 puntoMira = ObtenerPuntoMiraObjetivo();
         Transform refTransform = ObtenerTransformReferencia();
@@ -164,20 +173,21 @@ public class ControladorVistaCamara : MonoBehaviour
 
     private Vector3 ObtenerPuntoMiraObjetivo()
     {
+        float alturaEncuadre = alturaOffset + correccionVerticalEncuadre;
         if (objetivoLookAt != null)
         {
-            return objetivoLookAt.position + Vector3.up * alturaOffset;
+            return objetivoLookAt.position + Vector3.up * alturaEncuadre;
         }
 
         // Si no hay objetivo explícito, buscar el transform raíz del Animator
         Animator animator = FindAnyObjectByType<Animator>();
         if (animator != null)
         {
-            return animator.transform.position + Vector3.up * alturaOffset;
+            return animator.transform.position + Vector3.up * alturaEncuadre;
         }
 
         // Fallback absoluto a las coordenadas exactas de tu escena
-        return new Vector3(-42.5f, 0.7f + alturaOffset, -3.5f);
+        return new Vector3(-42.5f, 0.7f + alturaEncuadre, -3.5f);
     }
 
     private Transform ObtenerTransformReferencia()

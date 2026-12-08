@@ -1,7 +1,10 @@
 # Sesión actual
 
-- **Feature activa:** ninguna. H-015 se cerró con revisión independiente y verificación local en verde; el workflow sigue sin publicarse. Evidencia: [review_H-015.md](review_H-015.md).
-- **Última publicación:** H-013 y H-014 en `origin/main` (`9bbc832`). Los cierres y la evidencia anterior están en [la bitácora](history.md).
+- **H-020 bloqueada parcialmente:** la revisión aprobó la marca visible **SINCO** y la continuidad de almacenamiento; pasaron el preflight y el banco aislado. [Revisión](review_H-020.md).
+- **Renombre pendiente:** GitHub confirma `admin: false` en `Cmouthong/Semillero`; el workflow `CI` está activo y tiene una ejecución exitosa del commit `7587398`. Unity ya está cerrado y `BorradorSesion` guardada. Al intentar el cambio desde `C:\MoCap`, Windows devolvió `WinError 32` por una carpeta o archivo en uso. No se creó `C:\MoCap\SINCO` y `origin` sigue apuntando al remoto actual.
+- **H-017 cerrada:** dos guías vigentes, once notas históricas archivadas y cinco auxiliares en sus rutas operativas. [Revisión](review_H-017.md).
+- **Rediseño visual:** H-016, H-021 y H-022 están implementadas y aprobadas; los cambios siguen locales. [Dirección visual](../docs/app_flow.md#dirección-visual-estudio-de-movimiento).
+- **Última publicación:** H-015 en `origin/main` (`7587398`). Los cierres y la evidencia anterior están en [la bitácora](history.md).
 
 ## Pendientes
 

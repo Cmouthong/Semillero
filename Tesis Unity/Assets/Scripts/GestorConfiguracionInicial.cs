@@ -413,7 +413,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
         }
     }
 
-    public void GenerarVistaConfiguracion()
+    public void GenerarVistaConfiguracion(bool regenerarMac = true)
     {
         if (configuracionSensores == null || prefabFilaSensor == null)
         {
@@ -449,14 +449,14 @@ public class GestorConfiguracionInicial : MonoBehaviour
             }
         }
 
-        filasMacInstanciadas.Clear();
         filasEjesInstanciadas.Clear();
-        filasAutoDetectadasMap.Clear();
-        asignacionesMacAHueso.Clear();
 
         // 1. Limpiar e instanciar en el contenedor principal de la bienvenida (13 sensores para ingreso manual)
-        if (contenedorFilas != null)
+        if (regenerarMac && contenedorFilas != null)
         {
+            filasMacInstanciadas.Clear();
+            filasAutoDetectadasMap.Clear();
+            asignacionesMacAHueso.Clear();
             foreach (Transform child in contenedorFilas)
             {
                 Destroy(child.gameObject);
@@ -471,6 +471,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 if (scriptFila != null)
                 {
                     scriptFila.InicializarModoMac(slot, configuracionSensores);
+                    controladorPaneles?.Vista?.EstilizarFila(scriptFila, false);
                     filasMacInstanciadas.Add(scriptFila);
                 }
             }
@@ -493,6 +494,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 if (scriptFila != null)
                 {
                     scriptFila.InicializarModoEjes(slot, dropdownGlobalMapX, configuracionSensores);
+                    controladorPaneles?.Vista?.EstilizarFila(scriptFila, true);
                     filasEjesInstanciadas.Add(scriptFila);
                 }
             }
@@ -524,7 +526,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             if (textoEstado != null)
             {
                 textoEstado.text = $"ERROR: {mensajeError}";
-                textoEstado.color = Color.red;
+                textoEstado.color = VistaCapturaMoCap.Alerta;
             }
             return;
         }
@@ -586,7 +588,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
         if (textoEstado != null)
         {
             textoEstado.text = $"Conectando a {puertoSeleccionado}...";
-            textoEstado.color = Color.green;
+            textoEstado.color = VistaCapturaMoCap.Accion;
         }
 
         if (controladorPaneles != null)

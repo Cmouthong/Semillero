@@ -1,6 +1,6 @@
 {
-  "project": "Tesis MoCap",
-  "updated": "2026-12-06",
+  "project": "SINCO",
+  "updated": "2026-12-07",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -200,6 +200,108 @@
         "Un workflow de GitHub Actions ejecuta init.ps1 en Windows en push y pull request, sin licencia de Unity ni sensores",
         "El preflight rechaza features sin criterios de aceptación verificables y conserva las validaciones previas",
         "El cierre distingue las pruebas base, de Unity, del analizador y de hardware, con evidencia y límites explícitos"
+      ]
+    },
+    {
+      "id": "H-016",
+      "title": "Estudio de movimiento: rediseñar Comparación",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron el preflight, el banco de Unity, la suite del analizador y el render aislado en tres resoluciones. Se limpió la propiedad de foco duplicada y se repitió su prueba aislada. Evidencia: progress/review_H-016.md y progress/impl_H-016.md.",
+      "refs": ["docs/app_flow.md#rediseño-de-comparación-h-016", "progress/impl_H-016.md", "progress/review_H-016.md"],
+      "acceptance": [
+        "Referencia y sesión evaluada tienen filas propias y controles alcanzables sin solapamientos a 640 × 480, 1536 × 864 y 3840 × 1080",
+        "La escena usa la identidad Estudio de movimiento y presenta la similitud angular por articulación con su porcentaje y la procedencia de la referencia",
+        "Se conservan la precarga desde Captura, la selección manual, la deselección, la cancelación del diálogo y el análisis DTW con CSV válidos",
+        "El banco aislado de Unity verifica el recorrido y la geometría; cualquier límite de verificación visual se deja explícito"
+      ]
+    },
+    {
+      "id": "H-017",
+      "title": "Ordenar Tesis Unity y depurar scripts y documentos heredados",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Se archivaron once notas, se conservaron dos guías y cinco auxiliares, y pasaron el preflight, el banco de Unity y las pruebas de DTW y vídeo. Evidencia: progress/review_H-017.md.",
+      "refs": ["Tesis Unity/codigos python", "Tesis Unity/Documentacion", "references/unity-legacy", "progress/impl_H-017.md", "progress/review_H-017.md"],
+      "acceptance": [
+        "Se hace un inventario de los archivos de codigos python y Documentacion y se justifica cuáles se conservan, consolidan, archivan o retiran según el flujo de captura y comparación para fuerza y calistenia",
+        "Antes de mover o retirar algo se comprueban sus referencias desde Unity, el empaquetado de auxiliares, los scripts, las pruebas y la documentación; se actualizan las rutas y los enlaces afectados",
+        "La carpeta organizada conserva la captura, el análisis DTW, la lectura de CSV compatibles y la preparación de los auxiliares vigentes; pasan el preflight de Unity, el banco aislado y la suite del analizador"
+      ]
+    },
+    {
+      "id": "H-018",
+      "title": "Completar y unificar la documentación técnica y de uso",
+      "area": "docs",
+      "priority": 3,
+      "status": "pending",
+      "notes": "Retomar después de H-017 y H-020 para documentar la estructura, el nombre y las rutas definitivas.",
+      "refs": ["docs/architecture.md", "docs/app_flow.md", "docs/verification.md", "Tesis Unity/Documentacion", "docs/manuales"],
+      "acceptance": [
+        "La guía de usuario explica perfiles, preparación de sensores, captura, comparación y lectura de resultados, con un recorrido de demostración sin sensores y pasos para recuperar fallos habituales",
+        "La guía técnica explica arquitectura, requisitos y recursos externos, calibración, formato CSV, límites del análisis DTW y cómo ejecutar y verificar el proyecto desde una copia limpia",
+        "Se consolidan guías duplicadas, se identifica el material histórico y se distingue el proyecto actual de la app instalada y del distribuible de Windows en pausa; los enlaces y comandos vigentes se verifican"
+      ]
+    },
+    {
+      "id": "H-019",
+      "title": "Reescribir el README como punto de entrada de SINCO",
+      "area": "docs",
+      "priority": 3,
+      "status": "pending",
+      "notes": "Retomar después de H-018 para enlazar las guías consolidadas.",
+      "refs": ["README.md", "docs/verification.md"],
+      "acceptance": [
+        "El README explica qué es SINCO, para quién es y qué permite hacer hoy con fuerza y calistenia",
+        "Incluye requisitos y arranque desde la raíz del repositorio sin rutas personales, con un recorrido rápido de demostración y una ruta para operar con hardware",
+        "Enlaza las guías de usuario, arquitectura, verificación y contribución; distingue qué está operativo y qué sigue pendiente, y verifica enlaces y comandos"
+      ]
+    },
+    {
+      "id": "H-020",
+      "title": "Renombrar Tesis MoCap y el repositorio Semillero a SINCO",
+      "area": "project",
+      "priority": 3,
+      "status": "blocked",
+      "blocked_by": "GitHub informa permiso WRITE sin administración en Cmouthong/Semillero. Windows devuelve WinError 32 al renombrar C:\\MoCap\\Semillero aunque el Editor de Unity del workspace ya está cerrado.",
+      "notes": "La marca visible SINCO y la continuidad de almacenamiento están aprobadas en Unity. Quedan el renombre efectivo, origin y la verificación bajo la nueva ruta antes de cerrar la documentación definitiva (H-018 y H-019).",
+      "refs": ["README.md", "AGENTS.md", "docs/traslado-unity.md", "docs/verification.md", "progress/impl_H-020.md", "progress/review_H-020.md"],
+      "acceptance": [
+        "SINCO es el nombre visible del proyecto y de la aplicación en Unity, del workspace local y del repositorio remoto de GitHub",
+        "El repositorio existente se renombra conservando su historial y ramas; origin apunta a la nueva URL y se verifican los enlaces de uso corriente, el acceso al repositorio y el workflow de CI",
+        "Se actualizan las rutas y referencias vigentes sin reescribir los créditos ni el historial; se comprueba que las preferencias y grabaciones existentes sigan accesibles, incluyendo una migración si cambia la identidad de almacenamiento de Unity",
+        "El workspace renombrado pasa el preflight, abre las escenas en Unity y conserva el recorrido de captura y comparación"
+      ]
+    },
+    {
+      "id": "H-021",
+      "title": "Estudio de movimiento: rediseñar Inicio",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron el preflight y el banco con persistencia, navegación y foco en tres tamaños efectivos. Evidencia: progress/review_H-021.md.",
+      "refs": ["docs/app_flow.md#dirección-visual-estudio-de-movimiento", "progress/impl_H-021.md", "progress/review_H-021.md"],
+      "acceptance": [
+        "Inicio destaca el ejercicio seleccionado y su familia, conserva sus variantes y la opción Sin carga externa, y aplica la paleta y la jerarquía tipográfica de Comparación",
+        "Preparar captura es la acción principal; Comparar archivos permanece visible y abre el flujo manual sin reutilizar una captura anterior",
+        "La selección por perfil se conserva al reiniciar; se verifican foco, navegación y disposición a 640 × 480, 1536 × 864 y 3840 × 1080 en el banco aislado"
+      ]
+    },
+    {
+      "id": "H-022",
+      "title": "Estudio de movimiento: rediseñar Preparación y Captura",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron el preflight y el banco con telemetría sintética, guardado, comparación y atajos de cámara en tres resoluciones efectivas. Evidencia: progress/review_H-022.md.",
+      "refs": ["docs/app_flow.md#dirección-visual-estudio-de-movimiento", "progress/impl_H-022.md", "progress/review_H-022.md"],
+      "acceptance": [
+        "Preparación ordena el ejercicio activo, el puerto, los sensores y los ajustes de ejes antes de iniciar, con foco visible por teclado",
+        "El avatar ocupa el área principal; el estado de sensores acompaña a los controles y Grabar y Detener usan la misma posición. La señal y el guardado se comunican con texto además de color",
+        "Comparar esta sesión aparece junto a la confirmación de un guardado válido y abre el CSV correcto; se conserva el comportamiento ante ausencia de señal, pérdida durante la captura y fallo de guardado",
+        "El banco de Unity con telemetría sintética comprueba el recorrido y la separación de controles a 640 × 480, 1536 × 864 y 3840 × 1080"
       ]
     }
   ]

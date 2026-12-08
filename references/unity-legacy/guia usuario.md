@@ -1,6 +1,6 @@
 # MANUAL DE USUARIO - SISTEMA DE CAPTURA DE MOVIMIENTO (MOCAP)
 
-> Las instrucciones de montaje siguientes son de una entrega anterior. Para el selector, los seis slots por perfil, la configuración actual y la grabación, consulta [Entrenamiento en Tesis MoCap](Perfiles%20de%20ejercicio.md).
+> **Guía histórica.** Las instrucciones de montaje siguientes son de una entrega anterior. Para el selector, los seis slots por perfil, la configuración actual y la grabación, consulta [Entrenamiento en Tesis MoCap](../../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md).
 
 Este manual contiene las instrucciones detalladas para la colocación de sensores, configuración del software, proceso de calibración y solución de problemas para el sistema de captura de movimiento inercial 3D de 13 ejes.
 

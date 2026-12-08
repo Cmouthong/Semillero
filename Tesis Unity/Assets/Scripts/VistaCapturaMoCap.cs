@@ -1,0 +1,494 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Presentación local de EscenaCapturaMoCap. Los controles reutilizados conservan sus callbacks.
+public sealed class VistaCapturaMoCap : MonoBehaviour
+{
+    internal static readonly Color Tinta = new Color32(16, 29, 43, 255);
+    internal static readonly Color Superficie = new Color32(32, 52, 71, 255);
+    internal static readonly Color Texto = new Color32(241, 246, 250, 255);
+    internal static readonly Color Secundario = new Color32(169, 186, 200, 255);
+    internal static readonly Color Accion = new Color32(101, 216, 241, 255);
+    internal static readonly Color Alerta = new Color32(255, 138, 120, 255);
+
+    [SerializeField] private TMP_FontAsset encabezados;
+    [SerializeField] private TMP_FontAsset lectura;
+    [SerializeField] private Button iniciar;
+    [SerializeField] private Button inicio;
+    [SerializeField] private Button ejesCaptura;
+    [SerializeField] private Button aplicarEjes;
+    [SerializeField] private RectTransform guardarEjes;
+    [SerializeField] private ScrollRect listaPreparacion;
+    [SerializeField] private ScrollRect listaCaptura;
+    [SerializeField] private ScrollRect listaEjes;
+    [SerializeField] private TMP_Text tituloEjesAnterior;
+    [SerializeField] private Slider sensibilidad;
+    [SerializeField] private TMP_Text valorSensibilidad;
+    [SerializeField] private ControladorVistaCamara camara;
+
+    private GestorConfiguracionInicial configuracion;
+    private GrabadorDatosCSV grabador;
+    private TMP_Text senal;
+    private Button grabar;
+    private Button prepararEjes;
+    private RectTransform controlesCaptura;
+    private ControladorModoVentana modoVentana;
+    private bool botonVentanaAnterior;
+    private readonly TMP_Text[] botonesVentana = new TMP_Text[3];
+
+    internal TMP_Text EstadoSesion { get; private set; }
+    internal Button Comparar { get; private set; }
+    internal Selectable FocoPreparacion => configuracion.inputPuertoCOM;
+    internal Selectable FocoCaptura => grabar;
+    internal Selectable FocoEjes => configuracion.dropdownGlobalMapX;
+    internal Button VolverAEjes(bool desdeCaptura) => desdeCaptura ? ejesCaptura : prepararEjes;
+
+    internal void Construir(Controlador_paneles paneles, GestorConfiguracionInicial gestor,
+        GrabadorDatosCSV registro, Button reiniciar)
+    {
+        configuracion = gestor;
+        grabador = registro;
+        string ejercicio = gestor.PerfilAplicado?.Nombre ?? "Configuración manual";
+        string condicion = registro.SinCargaExterna ? "Sin carga externa" :
+            gestor.PerfilAplicado != null && gestor.PerfilAplicado.AdmiteSinCargaExterna ? "Con carga externa" : "";
+        Preparacion(paneles.panelBienvenida.GetComponent<RectTransform>(), ejercicio, condicion,
+            paneles.TogglePanelCambioEjes);
+        Captura(paneles.panelCapturaDatos.GetComponent<RectTransform>(), ejercicio, condicion, reiniciar);
+        Ejes(paneles.panelDeCambioEjes.GetComponent<RectTransform>());
+        modoVentana = ControladorModoVentana.Instancia;
+        if (modoVentana != null)
+        {
+            botonVentanaAnterior = modoVentana.mostrarBotonEnPantalla;
+            modoVentana.mostrarBotonEnPantalla = false;
+        }
+        ActualizarModoVentana();
+    }
+
+    private void Update()
+    {
+        if (modoVentana != null) ActualizarModoVentana();
+    }
+
+    private void OnDestroy()
+    {
+        if (modoVentana != null) modoVentana.mostrarBotonEnPantalla = botonVentanaAnterior;
+    }
+
+    private void ActualizarModoVentana()
+    {
+        string texto = Screen.fullScreen && Screen.fullScreenMode != FullScreenMode.Windowed
+            ? "Modo ventana (F11)" : "Pantalla completa (F11)";
+        foreach (var boton in botonesVentana) boton.text = texto;
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        if (controlesCaptura != null)
+            controlesCaptura.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Min(1040, ((RectTransform)controlesCaptura.parent).rect.width));
+    }
+
+    private void Preparacion(RectTransform panel, string ejercicio, string condicion, UnityEngine.Events.UnityAction abrirEjes)
+    {
+        Pintar(panel.GetComponent<Image>(), Tinta);
+        var hoja = Caja(panel, "Preparación", 0.5f, 12, 560, 456, Superficie);
+        Rotulo(hoja, "Paso Preparación", "Preparar captura", 20, 10, 440, 20, 14, Accion);
+        BotonVentana(hoja, 0, 366, 9, 174);
+        Rotulo(hoja, "Ejercicio de preparación", ejercicio, 20, 36, 520, 47, 34, Texto, true);
+        Rotulo(hoja, "Condición de preparación", condicion, 20, 81, 520, 23, 14, Secundario);
+        Linea(hoja, 20, 106, 520, Accion);
+
+        Rotulo(hoja, "Rótulo de puerto", "Puerto del receptor", 20, 116, 170, 32, 16, Texto);
+        Mover(configuracion.inputPuertoCOM.transform, hoja, 297, 116, 104, 32);
+        Campo(configuracion.inputPuertoCOM);
+        var estadoPuerto = Rotulo(hoja, "Estado de preparación", "Ejemplo: COM3", 412, 109, 128, 49, 14, Secundario);
+        estadoPuerto.enableAutoSizing = true;
+        estadoPuerto.fontSizeMin = 12;
+        estadoPuerto.fontSizeMax = 14;
+        configuracion.textoEstado = estadoPuerto;
+
+        Rotulo(hoja, "Segmentos de preparación",
+            $"Sensores ({configuracion.configuracionSensores.sensores.Count} segmentos)", 20, 154, 260, 25, 16, Texto);
+        Rotulo(hoja, "Rótulo de MAC", "MAC o número del sensor", 297, 158, 240, 20, 14, Secundario);
+        Lista(listaPreparacion, hoja, 20, 182, 520, 224, 3);
+
+        Mover(inicio.transform, hoja, 20, 418, 102, 30);
+        Boton(inicio, "Inicio", Tinta, Texto);
+        prepararEjes = NuevoBoton(hoja, "Ajustar ejes", 132, 418, 130, 30);
+        prepararEjes.onClick.AddListener(abrirEjes);
+        Mover(iniciar.transform, hoja, 356, 416, 184, 34);
+        Boton(iniciar, "Guardar e iniciar", Accion, Tinta);
+    }
+
+    private void Captura(RectTransform panel, string ejercicio, string condicion, Button reiniciar)
+    {
+        panel.GetComponent<Image>().enabled = false;
+
+        controlesCaptura = (RectTransform)new GameObject("Controles de captura", typeof(RectTransform)).transform;
+        controlesCaptura.SetParent(panel, false);
+        controlesCaptura.anchorMin = new Vector2(0.5f, 0);
+        controlesCaptura.anchorMax = new Vector2(0.5f, 1);
+        controlesCaptura.sizeDelta = Vector2.zero;
+        OnRectTransformDimensionsChange();
+
+        var vistas = Caja(controlesCaptura, "Vistas del avatar", 0, 12, 156, 180, Tinta, 12);
+        Rotulo(vistas, "Rótulo de vista", "Vista del avatar", 8, 7, 140, 22, 17, Texto, true);
+        NuevoBotonVista(vistas, "Frente", 1, 8, 34).onClick.AddListener(camara.VistaFrente);
+        NuevoBotonVista(vistas, "Atrás", 2, 80, 34).onClick.AddListener(camara.VistaAtras);
+        NuevoBotonVista(vistas, "Izquierda", 3, 8, 65).onClick.AddListener(camara.VistaIzquierda);
+        NuevoBotonVista(vistas, "Derecha", 4, 80, 65).onClick.AddListener(camara.VistaDerecha);
+        Mover(valorSensibilidad.transform, vistas, 8, 96, 140, 22);
+        Tipografia(valorSensibilidad, 13, Secundario);
+        valorSensibilidad.enableAutoSizing = true;
+        valorSensibilidad.fontSizeMin = 9;
+        valorSensibilidad.fontSizeMax = 13;
+        Mover(sensibilidad.transform, vistas, 8, 118, 140, 22);
+        sensibilidad.fillRect.GetComponent<Image>().color = Accion;
+        sensibilidad.targetGraphic.color = Texto;
+        Foco(sensibilidad, sensibilidad.targetGraphic);
+        BotonVentana(vistas, 1, 8, 146, 140);
+
+        var sesion = Caja(controlesCaptura, "Resumen de sesión", 1, 12, 200, 456, Superficie, -12);
+        Rotulo(sesion, "Paso Captura", "Captura", 12, 8, 176, 22, 14, Accion);
+        Rotulo(sesion, "Ejercicio de captura", ejercicio, 12, 29, 176, 58, 30, Texto, true);
+        Rotulo(sesion, "Condición de captura", condicion, 12, 89, 176, 18, 13, Secundario);
+        Linea(sesion, 12, 111, 176, Accion);
+        senal = Rotulo(sesion, "Estado de señal", "", 12, 116, 176, 25, 14, Texto);
+        Lista(listaCaptura, sesion, 12, 145, 176, 126, 4);
+
+        grabar = grabador.textoBotonGrabacion.GetComponentInParent<Button>(true);
+        Mover(grabar.transform, sesion, 12, 280, 176, 34);
+        Boton(grabar, "Grabar", Accion, Tinta);
+        EstadoSesion = Rotulo(sesion, "Estado de guardado", "", 12, 318, 176, 62, 14, Secundario);
+        EstadoSesion.alignment = TextAlignmentOptions.TopLeft;
+        EstadoSesion.enableAutoSizing = true;
+        EstadoSesion.fontSizeMin = 11;
+        EstadoSesion.fontSizeMax = 14;
+        Comparar = NuevoBoton(sesion, "Comparar esta sesión", 12, 384, 176, 28, Accion);
+        Comparar.gameObject.SetActive(false);
+        Mover(ejesCaptura.transform, sesion, 12, 420, 84, 28);
+        Boton(ejesCaptura, "Ajustar ejes", Tinta, Texto);
+        Mover(reiniciar.transform, sesion, 104, 420, 84, 28);
+        Boton(reiniciar, "Reiniciar", Tinta, Texto);
+    }
+
+    internal void MostrarCaptura(bool ocupada, bool videoOcupado, string estado, bool guardada)
+    {
+        bool grabando = grabador.estaGrabando;
+        if (!videoOcupado || grabando)
+            grabador.textoBotonGrabacion.text = grabando ? "Detener" : "Grabar";
+        grabar.image.color = grabando ? Alerta : Accion;
+        ejesCaptura.interactable = !ocupada;
+        EstadoSesion.text = estado;
+        EstadoSesion.color = grabando ? Alerta : guardada ? Texto : Secundario;
+
+        int asignados = 0;
+        int recientes = 0;
+        foreach (var slot in configuracion.configuracionSensores.sensores)
+        {
+            string mac = GrabadorDatosCSV.MacConfigurada(slot);
+            if (mac == null) continue;
+            asignados++;
+            if (grabador.sistemaConexion != null && grabador.sistemaConexion.isActiveAndEnabled &&
+                grabador.sistemaConexion.TryObtenerLecturaReciente(mac, Conexion.SegundosSensorEnLinea, out _))
+                recientes++;
+        }
+        senal.text = asignados == 0 ? "Sin sensores asignados" :
+            recientes == 0 ? $"Sin señal · 0/{asignados}" :
+            recientes < asignados ? $"Señal parcial · {recientes}/{asignados}" : $"En línea · {recientes}/{asignados}";
+        senal.color = recientes == asignados && asignados > 0 ? Accion : Alerta;
+    }
+
+    private void Ejes(RectTransform panel)
+    {
+        Pintar(panel.GetComponent<Image>(), Tinta);
+        var hoja = Caja(panel, "Ajustes de ejes", 0.5f, 12, 560, 456, Superficie);
+        tituloEjesAnterior.gameObject.SetActive(false);
+        BotonVentana(hoja, 2, 366, 9, 174);
+        Rotulo(hoja, "Título de ejes", "Ajustar ejes", 20, 8, 340, 48, 34, Texto, true);
+        Rotulo(hoja, "Ayuda de ejes", "Cambia el mapa de cada segmento o aplica uno a todos.", 20, 58, 520, 22, 15, Secundario);
+        Linea(hoja, 20, 90, 520, Accion);
+        Rotulo(hoja, "Rótulo de ejes globales", "Mapa global", 20, 110, 174, 33, 17, Texto);
+        var global = (RectTransform)aplicarEjes.transform.parent;
+        Mover(global, hoja, 195, 98, 345, 63);
+        if (global.TryGetComponent(out Image fondoGlobal)) fondoGlobal.enabled = false;
+        var selectores = new[] { configuracion.dropdownGlobalMapX,
+            configuracion.dropdownGlobalMapY, configuracion.dropdownGlobalMapZ };
+        string[] nombres = { "EJE X", "EJE Y", "EJE Z" };
+        for (int i = 0; i < selectores.Length; i++)
+        {
+            var etiqueta = global.Find(nombres[i]).GetComponent<TMP_Text>();
+            Mover(etiqueta.transform, global, i * 54, 0, 48, 18);
+            Tipografia(etiqueta, 12, Secundario, TextAlignmentOptions.Center);
+            Mover(selectores[i].transform, global, i * 54, 21, 48, 30);
+            Dropdown(selectores[i]);
+        }
+        Mover(aplicarEjes.transform, global, 169, 21, 176, 30);
+        Boton(aplicarEjes, "Aplicar a todos", Tinta, Texto);
+
+        Rotulo(hoja, "Rótulo de mapa individual", "Mapa por segmento", 20, 162, 252, 20, 16, Texto);
+        for (int i = 0; i < nombres.Length; i++)
+            Rotulo(hoja, "Columna " + nombres[i], nombres[i], 289 + i * 75, 162, 68, 20, 12, Secundario,
+                alineacion: TextAlignmentOptions.Center);
+        Lista(listaEjes, hoja, 20, 186, 520, 220, 4);
+        Mover(guardarEjes, hoja, 356, 416, 184, 34);
+        Boton(guardarEjes.GetComponent<Button>(), "Guardar ejes y volver", Accion, Tinta);
+    }
+
+    internal void EstilizarFila(FilaConfiguracionSensor fila, bool ejes)
+    {
+        var rect = (RectTransform)fila.transform;
+        var layout = fila.GetComponent<LayoutElement>();
+        layout.minHeight = layout.preferredHeight = 32;
+        if (fila.TryGetComponent(out HorizontalLayoutGroup grupo)) grupo.enabled = false;
+        if (fila.TryGetComponent(out Image imagen)) Pintar(imagen, Superficie, true);
+        Mover(fila.Extremidad.transform, rect, 8, 2, 252, 29);
+        Tipografia(fila.Extremidad, 15, Texto);
+        if (!ejes)
+        {
+            Mover(fila.inputFieldMac.transform, rect, 277, 2, 216, 29);
+            Campo(fila.inputFieldMac, listaPreparacion);
+            return;
+        }
+
+        var selectores = new[] { fila.dropdownMapX, fila.dropdownMapY, fila.dropdownMapZ };
+        for (int i = 0; i < selectores.Length; i++)
+        {
+            Mover(selectores[i].transform, rect, 269 + i * 75, 2, 68, 29);
+            Dropdown(selectores[i], listaEjes);
+        }
+    }
+
+    internal void EstilizarSensor(Mostrar_dato sensor)
+    {
+        var rect = (RectTransform)sensor.transform;
+        if (sensor.TryGetComponent(out LayoutGroup grupo)) grupo.enabled = false;
+        if (sensor.TryGetComponent(out ContentSizeFitter ajuste)) ajuste.enabled = false;
+        var layout = sensor.GetComponent<LayoutElement>() ?? sensor.gameObject.AddComponent<LayoutElement>();
+        layout.minHeight = layout.preferredHeight = 98;
+        if (sensor.TryGetComponent(out Image imagen)) Pintar(imagen, Superficie, true);
+        Mover(sensor.tituloTexto.transform, rect, 5, 3, 148, 32);
+        Tipografia(sensor.tituloTexto, 12, Texto);
+        Mover(sensor.datosTexto.transform, rect, 5, 36, 148, 58);
+        Tipografia(sensor.datosTexto, 11, Secundario, TextAlignmentOptions.TopLeft);
+        sensor.datosTexto.enableAutoSizing = true;
+        sensor.datosTexto.fontSizeMin = 10;
+        sensor.datosTexto.fontSizeMax = 11;
+        sensor.datosTexto.lineSpacing = -3;
+    }
+
+    private void Campo(TMP_InputField campo, ScrollRect lista = null)
+    {
+        Pintar((Image)campo.targetGraphic, Tinta, true);
+        campo.shouldActivateOnSelect = false;
+        campo.customCaretColor = true;
+        campo.caretColor = Accion;
+        campo.selectionColor = new Color32(59, 100, 124, 255);
+        campo.textViewport.offsetMin = new Vector2(8, 1);
+        campo.textViewport.offsetMax = new Vector2(-8, -1);
+        Tipografia(campo.textComponent, 15, Texto);
+        campo.textComponent.overflowMode = TextOverflowModes.Overflow;
+        if (campo.placeholder is TMP_Text ayuda) Tipografia(ayuda, 14, Secundario);
+        Foco(campo, campo.targetGraphic, lista);
+    }
+
+    private void Dropdown(TMP_Dropdown selector, ScrollRect lista = null)
+    {
+        Pintar((Image)selector.targetGraphic, Tinta, true);
+        Tipografia(selector.captionText, 15, Texto, TextAlignmentOptions.Center);
+        selector.captionText.rectTransform.offsetMin = new Vector2(2, 0);
+        selector.captionText.rectTransform.offsetMax = new Vector2(-16, 0);
+        Tipografia(selector.itemText, 15, Texto, TextAlignmentOptions.Center);
+        var flecha = selector.transform.Find("Arrow").GetComponent<Image>();
+        flecha.raycastTarget = false;
+        flecha.enabled = false;
+        if (flecha.transform.childCount == 0)
+            Rotulo(flecha.rectTransform, "Indicador", "↓", 0, 0, flecha.rectTransform.rect.width,
+                flecha.rectTransform.rect.height, 13, Accion, alineacion: TextAlignmentOptions.Center)
+                .overflowMode = TextOverflowModes.Overflow;
+        Pintar(selector.template.GetComponent<Image>(), Tinta, true);
+        foreach (var boton in selector.template.GetComponentsInChildren<Toggle>(true))
+        {
+            Pintar((Image)boton.targetGraphic, Color.white, true);
+            ((Image)boton.graphic).color = Accion;
+            Estados(boton);
+            var colores = boton.colors;
+            colores.normalColor = Superficie;
+            colores.highlightedColor = new Color32(39, 64, 86, 255);
+            colores.selectedColor = new Color32(53, 85, 111, 255);
+            colores.pressedColor = Tinta;
+            boton.colors = colores;
+        }
+        Foco(selector, selector.targetGraphic, lista);
+    }
+
+    private Button NuevoBoton(RectTransform padre, string nombre, float x, float y, float ancho, float alto, Color? fondo = null)
+    {
+        var boton = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
+        boton.targetGraphic = boton.GetComponent<Image>();
+        Mover(boton.transform, padre, x, y, ancho, alto);
+        Rotulo((RectTransform)boton.transform, "Etiqueta", nombre, 0, 0, ancho, alto, 14, Texto);
+        Boton(boton, nombre, fondo ?? Superficie, fondo.HasValue ? Tinta : Texto);
+        return boton;
+    }
+
+    private void BotonVentana(RectTransform padre, int panel, float x, float y, float ancho)
+    {
+        var boton = NuevoBoton(padre, "Modo de pantalla", x, y, ancho, 26);
+        var etiqueta = boton.GetComponentInChildren<TMP_Text>(true);
+        etiqueta.fontSize = 12;
+        botonesVentana[panel] = etiqueta;
+        boton.onClick.AddListener(ControladorModoVentana.Alternar);
+    }
+
+    private Button NuevoBotonVista(RectTransform padre, string nombre, int tecla, float x, float y)
+    {
+        var boton = NuevoBoton(padre, nombre, x, y, 68, 26);
+        var etiqueta = boton.GetComponentInChildren<TMP_Text>(true);
+        etiqueta.text = $"<color=#65D8F1>{tecla}</color> {nombre}";
+        etiqueta.fontSize = 12;
+        return boton;
+    }
+
+    private void Boton(Button boton, string nombre, Color fondo, Color texto)
+    {
+        Pintar(boton.image, fondo, true);
+        var rotulo = boton.GetComponentInChildren<TMP_Text>(true);
+        rotulo.text = nombre;
+        Tipografia(rotulo, 14, texto, TextAlignmentOptions.Center);
+        rotulo.rectTransform.anchorMin = Vector2.zero;
+        rotulo.rectTransform.anchorMax = Vector2.one;
+        rotulo.rectTransform.offsetMin = new Vector2(2, 0);
+        rotulo.rectTransform.offsetMax = new Vector2(-2, 0);
+        Foco(boton, boton.image);
+    }
+
+    private static void Foco(Selectable control, Graphic grafico, ScrollRect lista = null)
+    {
+        Estados(control);
+        var foco = control.GetComponent<FocoCapturaMoCap>() ?? control.gameObject.AddComponent<FocoCapturaMoCap>();
+        foco.Configurar(grafico, Accion, lista);
+    }
+
+    private static void Estados(Selectable control)
+    {
+        control.transition = Selectable.Transition.ColorTint;
+        var colores = ColorBlock.defaultColorBlock;
+        colores.highlightedColor = new Color32(223, 235, 242, 255);
+        colores.pressedColor = new Color32(185, 205, 219, 255);
+        colores.selectedColor = Color.white;
+        colores.disabledColor = new Color32(125, 144, 158, 255);
+        control.colors = colores;
+        control.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+    }
+
+    private static void Lista(ScrollRect lista, RectTransform padre, float x, float y, float ancho, float alto, float espacio)
+    {
+        Mover(lista.transform, padre, x, y, ancho, alto);
+        Pintar(lista.GetComponent<Image>(), Tinta, true);
+        lista.horizontal = false;
+        if (lista.horizontalScrollbar != null) lista.horizontalScrollbar.gameObject.SetActive(false);
+        lista.horizontalScrollbar = null;
+        lista.movementType = ScrollRect.MovementType.Clamped;
+        lista.scrollSensitivity = 37;
+        var barra = lista.verticalScrollbar;
+        var rectBarra = (RectTransform)barra.transform;
+        rectBarra.anchorMin = new Vector2(1, 0);
+        rectBarra.anchorMax = Vector2.one;
+        rectBarra.offsetMin = new Vector2(-9, 3);
+        rectBarra.offsetMax = new Vector2(-3, -3);
+        Pintar(barra.GetComponent<Image>(), Superficie, true);
+        Pintar((Image)barra.targetGraphic, Secundario, true);
+        Foco(barra, barra.targetGraphic);
+        lista.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        lista.viewport.anchorMin = Vector2.zero;
+        lista.viewport.anchorMax = Vector2.one;
+        lista.viewport.offsetMin = new Vector2(4, 4);
+        lista.viewport.offsetMax = new Vector2(-13, -4);
+        if (lista.viewport.TryGetComponent(out Image fondoViewport)) fondoViewport.color = Color.white;
+
+        var contenido = lista.content;
+        contenido.anchorMin = new Vector2(0, 1);
+        contenido.anchorMax = Vector2.one;
+        contenido.pivot = new Vector2(0.5f, 1);
+        contenido.anchoredPosition = Vector2.zero;
+        contenido.sizeDelta = Vector2.zero;
+        var layout = contenido.GetComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(0, 0, 2, 2);
+        layout.spacing = espacio;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+    }
+
+    private TMP_Text Rotulo(RectTransform padre, string nombre, string texto, float x, float y,
+        float ancho, float alto, float tamano, Color color, bool titulo = false,
+        TextAlignmentOptions alineacion = TextAlignmentOptions.MidlineLeft)
+    {
+        var rotulo = new GameObject(nombre, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+        Mover(rotulo.transform, padre, x, y, ancho, alto);
+        Tipografia(rotulo, tamano, color, alineacion, titulo);
+        rotulo.text = texto;
+        if (titulo)
+        {
+            rotulo.enableAutoSizing = true;
+            rotulo.fontSizeMin = 17;
+            rotulo.fontSizeMax = tamano;
+        }
+        return rotulo;
+    }
+
+    private void Tipografia(TMP_Text rotulo, float tamano, Color color,
+        TextAlignmentOptions alineacion = TextAlignmentOptions.MidlineLeft, bool titulo = false)
+    {
+        rotulo.font = titulo ? encabezados : lectura;
+        rotulo.fontSize = tamano;
+        rotulo.enableAutoSizing = false;
+        rotulo.fontStyle = FontStyles.Normal;
+        rotulo.alignment = alineacion;
+        rotulo.color = color;
+        rotulo.margin = Vector4.zero;
+        rotulo.textWrappingMode = TextWrappingModes.Normal;
+        rotulo.overflowMode = TextOverflowModes.Ellipsis;
+        rotulo.raycastTarget = false;
+    }
+
+    private static RectTransform Caja(RectTransform padre, string nombre, float anclaX,
+        float y, float ancho, float alto, Color color, float x = 0)
+    {
+        var imagen = new GameObject(nombre, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        var rect = imagen.rectTransform;
+        rect.SetParent(padre, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(anclaX, 1);
+        rect.pivot = new Vector2(anclaX, 1);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(ancho, alto);
+        Pintar(imagen, color);
+        return rect;
+    }
+
+    private static void Linea(RectTransform padre, float x, float y, float ancho, Color color) =>
+        Caja(padre, "Divisor", 0, y, ancho, 1, color, x);
+
+    private static void Pintar(Image imagen, Color color, bool raycast = false)
+    {
+        imagen.sprite = null;
+        imagen.type = Image.Type.Simple;
+        imagen.color = color;
+        imagen.raycastTarget = raycast;
+    }
+
+    private static void Mover(Transform objeto, RectTransform padre, float x, float y, float ancho, float alto)
+    {
+        var rect = (RectTransform)objeto;
+        if (rect.parent != padre) rect.SetParent(padre, false);
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+        rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
+        rect.pivot = new Vector2(0, 1);
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(ancho, alto);
+    }
+}

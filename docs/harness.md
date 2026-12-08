@@ -1,4 +1,4 @@
-# Arnés de trabajo — Tesis MoCap
+# Arnés de trabajo — SINCO
 
 Este workspace usa un arnés inspirado en `ejemplo-harness-subagentes-main`, adaptado a Windows/PowerShell y a un proyecto de hardware + Unity.
 

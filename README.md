@@ -1,11 +1,12 @@
-# Tesis MoCap — workspace
+# SINCO — sistema de captura de movimiento
 
-Sistema de captura de movimiento con nodos ESP-01S + ICM-20948, receptor ESP32 DevKit V1 y la app Unity **Tesis MoCap 5.1.2**.
+SINCO es el nombre del proyecto y de la aplicación en las escenas actuales de Unity. Usa nodos ESP-01S + ICM-20948 y un receptor ESP32 DevKit V1. El ejecutable instalado conserva el nombre **Tesis MoCap 5.1.2**; la carpeta local y el repositorio remoto al que apunta `origin` todavía se llaman `Semillero`.
 
 ## Arranque rápido
 
+Desde la raíz del repositorio:
+
 ```powershell
-cd C:\Semillero
 .\init.ps1
 ```
 
@@ -40,7 +41,7 @@ El proyecto recuperado está en `Tesis Unity\` y ya compila y ejecuta las escena
 
 La app instalada se abre desde `C:\Program Files (x86)\TesisMoCap\Tesis.exe`. La copia del build, `Scripts_Unity` y el ZIP quedaron fuera de Git en `C:\Semillero-local\`.
 
-En el proyecto actual, empieza por `Assets/Scenes/MenuPrincipal.unity`. Consulta [Entrenamiento en Tesis MoCap](Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md) para elegir un perfil, grabar y comparar; la [guía de registro y análisis](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) explica cómo preparar el auxiliar vigente.
+En el proyecto actual, empieza por `Assets/Scenes/MenuPrincipal.unity`. Consulta [Entrenamiento en SINCO](Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md) para elegir un perfil, grabar y comparar; la [guía de registro y análisis](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) explica cómo preparar el auxiliar vigente.
 
 ## Presets de ejes
 

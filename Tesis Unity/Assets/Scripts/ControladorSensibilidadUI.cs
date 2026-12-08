@@ -120,7 +120,7 @@ public class ControladorSensibilidadUI : MonoBehaviour
         // El valor del slider (1 a 100) representa la sensibilidad de movimiento:
         // 100% = Máxima sensibilidad (responde a todo movimiento, umbral 0)
         // Entre menor sea el porcentaje, menor sensibilidad (filtra micromovimientos e imperceptibles)
-        string textoDisplay = $"Sensibilidad Movimiento: {(int)val}%";
+        string textoDisplay = $"Sensibilidad: {(int)val}%";
 
         if (textoSensibilidadTMP != null)
         {

@@ -12,6 +12,7 @@ public class Mostrar_dato : MonoBehaviour
     [Header("Referencias UI")]
     public TMP_Text tituloTexto; // Ej: [Muslo Derecho] - MAC
     public TMP_Text datosTexto;  // Ej: Acel: X:0, Y:0...
+    internal bool PresentacionCompacta { get; set; }
 
     void Start()
     {
@@ -42,10 +43,11 @@ public class Mostrar_dato : MonoBehaviour
         // 3. Actualizar UI del Título (Se ejecuta SIEMPRE para evitar el "New Text")
         if (tituloTexto != null)
         {
-            tituloTexto.text = numeroSensor > 0
-                ? $"[#{numeroSensor} · {nombreSensor}] - {macLimpia}"
-                : $"[{nombreSensor}] - {macLimpia}";
-            tituloTexto.color = estaConectado ? new Color(0.2f, 0.8f, 0.2f) : Color.red; 
+            string etiqueta = numeroSensor > 0 ? $"#{numeroSensor} · {nombreSensor}" : nombreSensor;
+            tituloTexto.text = PresentacionCompacta ? $"{etiqueta}\n{macLimpia}" : $"[{etiqueta}] - {macLimpia}";
+            tituloTexto.color = PresentacionCompacta
+                ? (estaConectado ? VistaCapturaMoCap.Accion : VistaCapturaMoCap.Texto)
+                : (estaConectado ? new Color(0.2f, 0.8f, 0.2f) : Color.red);
         }
 
         // 4. Actualizar UI de Datos (Solo muestra cuaterniones y MAC de forma simplificada)
@@ -63,12 +65,16 @@ public class Mostrar_dato : MonoBehaviour
                         float deltaT = data.temp - f.TemperaturaReferencia;
                         if (Mathf.Abs(deltaT) >= 4.0f)
                         {
-                            infoTemp += $" <color=yellow>(Δ{deltaT:+0.0;-0.0}°C)</color>";
+                            infoTemp += PresentacionCompacta
+                                ? $" <color=#FF8A78>(Δ{deltaT:+0.0;-0.0}°C)</color>"
+                                : $" <color=yellow>(Δ{deltaT:+0.0;-0.0}°C)</color>";
                         }
                     }
                 }
 
-                datosTexto.text = $"<b>CUATERNIONES:</b>\n" +
+                datosTexto.text = PresentacionCompacta
+                    ? $"En línea\nQW {data.qw:F1}  QX {data.qx:F1}\nQY {data.qy:F1}  QZ {data.qz:F1}\nTemp. {infoTemp}"
+                    : $"<b>CUATERNIONES:</b>\n" +
                                   $"QW: {data.qw:F1}\n" +
                                   $"QX: {data.qx:F1}\n" +
                                   $"QY: {data.qy:F1}\n" +
@@ -78,7 +84,8 @@ public class Mostrar_dato : MonoBehaviour
             else
             {
                 // Si no está en el diccionario o pasó el timeout
-                datosTexto.text = "<color=red><i>SENSOR FUERA DE LÍNEA</i></color>";
+                datosTexto.text = PresentacionCompacta ? "<color=#FF8A78>Sin señal</color>"
+                    : "<color=red><i>SENSOR FUERA DE LÍNEA</i></color>";
             }
         }
     }

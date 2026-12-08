@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe",
-    [string]$PythonPath
+    [string]$PythonPath,
+    [switch]$VerificarOverlayInicio,
+    [switch]$VerificarOverlayCaptura
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,6 +57,7 @@ $content = $content -replace $pattern, '$0
 [IO.File]::WriteAllText($comparator, $content, $utf8)
 
 Copy-Item (Join-Path $PSScriptRoot 'VerificarPerfilEjercicio.cs') (Join-Path $project 'Assets\Editor\VerificarPerfilEjercicio.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarVistaCaptura.cs') (Join-Path $project 'Assets\Editor\VerificarVistaCaptura.cs')
 if ($PythonPath) { $env:PYTHONPATH = $PythonPath }
 $env:MPLBACKEND = 'Agg'
 
@@ -80,4 +83,31 @@ foreach ($phase in @('perfiles', 'reinicio')) {
         throw "Missing H-009 PASS in $log"
     }
     Write-Host "[H-009] PASS $phase"
+}
+
+if ($VerificarOverlayInicio) {
+    # Batch mode has a fixed 640x480 game surface. Use a Game View on a separate, inactive desktop.
+    foreach ($size in @('1536x864', '3840x1080')) {
+        $log = Join-Path $scratch "overlay-$size.log"
+        $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
+            $testArgs + @('-mocapInicioOverlay', $size)
+        $code = & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-021] PASS Overlay $size" -SimpleMatch -Quiet)) {
+            throw "Overlay $size failed (Unity exit $code). See $log"
+        }
+        Write-Host "[H-021] PASS Overlay $size"
+    }
+}
+
+if ($VerificarOverlayCaptura) {
+    foreach ($size in @('640x480', '1536x864', '3840x1080')) {
+        $log = Join-Path $scratch "captura-$size.log"
+        $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
+            $testArgs + @('-mocapCapturaOverlay', $size)
+        $code = & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet)) {
+            throw "Captura Overlay $size failed (Unity exit $code). See $log"
+        }
+        Write-Host "[H-022] PASS Overlay $size"
+    }
 }

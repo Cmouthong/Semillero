@@ -1,5 +1,7 @@
 # Registro de Cambios - 27 de Junio de 2026
 
+> **Bitácora histórica.** Las rutas locales de código corresponden a la máquina de origen. EasyChart se usaba en una versión anterior.
+
 Este documento detalla las modificaciones y tareas de mantenimiento realizadas en el proyecto de Tesis de Captura de Movimiento (MoCap) en esta fecha.
 
 ---

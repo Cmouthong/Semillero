@@ -1,5 +1,7 @@
 # Documentación: Protocolo MoCap Directo por Puerto Serie y Mapeo de Ejes
 
+> **Referencia histórica.** La trama de cuaterniones que aparece aquí fue reemplazada por la telemetría descrita en [Arquitectura](../../docs/architecture.md).
+
 Este manual documenta el protocolo de comunicación de alta velocidad (1.000.000 baudios) implementado entre el receptor de hardware ESP32 y el entorno Unity, detallando el formato de cuaterniones directo y la conversión del sistema de coordenadas.
 
 ---

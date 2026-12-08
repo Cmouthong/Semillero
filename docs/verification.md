@@ -98,6 +98,10 @@ El chequeo estático no inicia el editor ni acredita una compilación. Mientras 
 
 Para probar el catálogo sin sensores, ejecuta `.\tests\run_perfil_ejercicio.ps1` con las dependencias de [Registro y análisis de sesiones](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) accesibles para `python.exe`. El banco crea una copia de Unity con PlayerPrefs independientes y bloquea solo en la copia la apertura serial y el vídeo. Verifica navegación, ampliación por asset, persistencia, montaje de prueba, captura CSV, comparación y copia de auxiliares sin generar un build. También comprueba que el catálogo rechace una referencia nula o con solo cabecera.
 
+Para repetir la comprobación de foco, listas y navegación de Inicio a 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayInicio`. El banco comprueba las dimensiones efectivas del Game View en un escritorio Windows aislado y envía eventos de Unity; la prueba base ya cubre 640 × 480. Al terminar las pruebas y cerrar los procesos de la copia, se puede eliminar su `Library` conservando logs y capturas.
+
+Para repetir el recorrido de Preparación y Captura con telemetría sintética en el Game View efectivo de 640 × 480, 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayCaptura`. Comprueba puertos y MAC como campos editables, ejes, foco, atajos con teclado sintético, encuadre del avatar y entrega del CSV a Comparación. El banco simula la espera de vídeo y comprueba un fotograma de cámara; no codifica un MP4.
+
 Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
 
 ### Distribuible de Windows

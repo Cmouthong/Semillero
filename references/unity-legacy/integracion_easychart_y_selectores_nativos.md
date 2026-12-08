@@ -1,6 +1,6 @@
 # Manual de Integración: EasyChart y Selectores de Archivos Nativos (Win32) en Unity 6
 
-> **Referencia histórica.** EasyChart, el reporte y las rutas de este documento corresponden a una versión anterior. Consulta [Registro y análisis de sesiones](manual_calculo_angulos_y_ia.md) para el analizador DTW y el gráfico nativo vigentes.
+> **Referencia histórica.** EasyChart, el reporte y las rutas de este documento corresponden a una versión anterior. Consulta [Registro y análisis de sesiones](../../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) para el analizador DTW y el gráfico nativo vigentes.
 
 Este documento detalla la implementación, el flujo de arquitectura y los pasos paso a paso para configurar y utilizar el sistema de visualización interactiva **EasyChart** junto con los **Selectores de Archivos Nativos de WindowsExplorer** en la escena de comparación cinemática.
 

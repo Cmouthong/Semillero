@@ -1,5 +1,7 @@
 # Análisis de Ejes y Quiralidad en el Sistema MoCap
 
+> **Referencia histórica.** Describe un flujo anterior de cuaterniones y mapeo global. La ruta local a `Conexion.cs` corresponde a la máquina de origen.
+
 Este documento detalla el diagnóstico del comportamiento de los ejes tridimensionales al realizar pruebas con el simulador y con el hardware real (microcontroladores ESP32/ESP8266 e IMUs `GY-ICM20948V2`).
 
 ---

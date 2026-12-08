@@ -1,4 +1,4 @@
-# Entrenamiento en Tesis MoCap
+# Entrenamiento en SINCO
 
 Abre `Assets/Scenes/MenuPrincipal.unity` en el Editor. El menú ofrece **Configuración manual** y las siguientes familias del catálogo:
 

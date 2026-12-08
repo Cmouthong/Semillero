@@ -1,4 +1,4 @@
-# Flujo de Tesis MoCap
+# Flujo de SINCO
 
 El recorrido principal empieza con un ejercicio y termina con una comparación de la captura. La interfaz debe mostrar en qué paso está el usuario, qué puede hacer ahora y cómo retomar el recorrido si algo falla.
 
@@ -9,7 +9,7 @@ Inicio → Comparar archivos existentes ─────────────�
 
 | Vista | Qué muestra | Acción principal | Qué se conserva |
 |---|---|---|---|
-| Inicio | Ejercicio seleccionado, su familia y la condición de carga si corresponde | Ir a Captura | Último perfil y su configuración. La comparación de archivos existentes queda accesible desde aquí. |
+| Inicio | Ejercicio seleccionado, su familia y la condición de carga si corresponde | Preparar captura | Último perfil y su configuración. La comparación de archivos existentes queda accesible desde aquí. |
 | Preparar captura | Nombre del ejercicio, puerto y configuración de sensores del perfil | Guardar e iniciar | MAC y ejes por perfil; la configuración manual conserva sus propios valores. |
 | Captura | Avatar, estado de sensores y estado de grabación | Iniciar o detener grabación | El ejercicio activo y la condición de carga durante la sesión. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
@@ -36,8 +36,23 @@ Verificación: `init.ps1 -RequireUnity`, el banco de perfiles en una copia aisla
 - **Captura:** el resumen y **Comparar esta sesión** deben quedar separados de **Grabar**, **Reiniciar** y **Cambiar EJES** en ultrapanorámico (3840 × 1080), manteniendo los controles alcanzables también en 1536 × 864 y 640 × 480.
 - **Comparación:** cancelar el diálogo conserva la selección. Vaciar el campo de referencia o de evaluado deselecciona ese archivo, aunque estuviera precargado. Si falta alguno al iniciar, se identifica el campo faltante y se conserva la otra selección.
 
+## Rediseño de Comparación H-016
+
+Primera entrega visual de **Estudio de movimiento**. Comparación conserva la misma escena y acciones. La **Referencia** y la **Sesión evaluada** ocupan filas propias, con campo y selector asociados. **Iniciar comparación** conduce a los resultados: similitud angular con porcentaje por articulación y reporte desplazable con la procedencia de la referencia. Una demostración sintética se identifica antes y después del análisis. La navegación de vuelta sigue disponible desde ambas vistas.
+
+La interfaz usa azul tinta (`#101D2B`), pizarra (`#203447`), blanco frío (`#F1F6FA`), gris azulado (`#A9BAC8`), cian (`#65D8F1`) y coral (`#FF8A78`). Las etiquetas se alinean a la izquierda y los porcentajes a la derecha. El texto de la acción principal va en tinta sobre cian; los estados y avisos incluyen texto para que el color no sea la única señal. Se comprueban las acciones, el foco y el layout en 640 × 480, 1536 × 864 y 3840 × 1080 usando el banco aislado según el alcance de cada prueba.
+
+## Dirección visual: Estudio de movimiento
+
+| Entrega | Estado | Alcance |
+|---|---|---|
+| **H-016 · Comparación** | Implementada y aprobada | Dos filas de selección y resultados centrados en la similitud angular. [Informe de implementación](../progress/impl_H-016.md) y [revisión](../progress/review_H-016.md). |
+| **H-021 · Inicio** | Implementada y aprobada | El nombre del ejercicio seleccionado encabeza la vista, con su familia y la condición de carga junto al selector. **Preparar captura** es la acción principal; **Comparar archivos** sigue visible como entrada directa. [Revisión](../progress/review_H-021.md). |
+| **H-022 · Preparación y Captura** | Implementada y aprobada | Preparación ordena ejercicio, puerto, sensores y ejes. En Captura, el avatar conserva el centro; señal, **Grabar / Detener** y **Comparar esta sesión** comparten la zona de control. [Revisión](../progress/review_H-022.md). |
+
+Las tres entregas comparten la paleta del piloto, **Barlow Semi Condensed** para títulos e **IBM Plex Sans** para controles y lectura. En Captura, **1** muestra el frente del avatar, **2** la parte de atrás, **3** la izquierda y **4** la derecha. Las flechas navegan por la interfaz cuando hay un control enfocado.
+
 ## Siguientes mejoras
 
 - Preparación y recuperación de conexión: mostrar el puerto seleccionado y distinguir puerto abierto, espera de señal y señal parcial; mover ajustes avanzados fuera del recorrido habitual.
 - Análisis sin bloquear la interfaz: mostrar progreso y conservar ambos archivos ante un error.
-- Revisión visual de escritorio: jerarquía de acciones, redimensionamiento, contraste, foco de teclado y textos legibles. A 32:9 queda pendiente el solapamiento previo de los botones **Elegir CSV** en Comparación, registrado en la [revisión de H-014](../progress/review_H-014.md).

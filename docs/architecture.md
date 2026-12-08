@@ -1,10 +1,10 @@
-# Arquitectura — Tesis MoCap
+# Arquitectura — SINCO
 
 ## Capas
 
 ```
-[ESP-01S + ICM-20948]  --ESP-NOW-->  [ESP32 DevKit V1]  --USB 1 Mbps-->  [Tesis MoCap]
-        firmware b                    firmware a                         Unity 5.1.2
+[ESP-01S + ICM-20948]  --ESP-NOW-->  [ESP32 DevKit V1]  --USB 1 Mbps-->  [SINCO]
+        firmware b                    firmware a                        aplicación Unity
                                                                               |
                                                                         PlayerPrefs
                                                                               |
@@ -55,7 +55,7 @@
 - **El enlace serial del receptor a la PC usa 1 Mbps.** La opción `Upload Speed` del IDE (por ejemplo, 921600) solo se aplica al cargar firmware.
 - **El paquete actual es de 22 bytes.** El código viejo de 20 bytes no es compatible.
 - **La app instalada es un build de Unity.** Los cambios en `Assets/Scripts` se incorporan al generar e instalar un nuevo build.
-- **Hay dos instalaciones de la app** con el mismo build (`Program Files (x86)` y la copia del workspace); el `Player.log` es compartido.
+- **La identidad de almacenamiento sigue siendo `DefaultCompany` / `Tesis`.** SINCO es la marca visible en las escenas actuales. La versión instalada 5.1.2 y su copia archivada conservan el nombre Tesis MoCap y comparten `Player.log`. Se conservan las claves de PlayerPrefs y los destinos del gestor de presets. En el Editor, `Registros_MoCap` sigue junto a `Assets`; en el ejecutable, junto a `Tesis_Data`. El cambio de marca no requiere migración.
 - **Los presets se atan al slot corporal**, no al sensor físico, porque los sensores son intercambiables.
 - **Los mapas iniciales y el montaje calibrado cumplen funciones distintas.** El ejecutable archivado 5.1.2 trae auto-calibración T-pose; las fuentes actuales también pueden guardar una referencia explícita de montaje por slot, hueso y MAC (ver [el estado de recuperación](unity-roadmap.md)).
 

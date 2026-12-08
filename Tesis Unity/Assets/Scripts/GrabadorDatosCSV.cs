@@ -102,7 +102,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         return coincide ? mac : null;
     }
 
-    private static string MacConfigurada(SensorSlot slot)
+    internal static string MacConfigurada(SensorSlot slot)
     {
         string mac = slot?.MacAddress?.Trim().ToUpperInvariant();
         return string.IsNullOrEmpty(mac) || mac.Contains("INGRESE") || mac.Contains("MAC") ? null : mac;

@@ -1,11 +1,11 @@
-# AGENTS.md — Tesis MoCap / Sistema de captura de movimiento
+# AGENTS.md — SINCO / Sistema de captura de movimiento
 
 > **Archivo de traspaso para agentes.** Léelo completo antes de tocar firmware, hardware o la aplicación.
 >
 > - **Última actualización:** 2026-12-03 (America/Bogota)
 > - **Estado:** firmware del receptor y de los nodos funcionando; la app `Tesis MoCap` ya recibe datos. Quedan pendientes la calibración de ejes por slot, la auditoría del sexto módulo y la integración con 6 nodos.
 > - **Objetivo inmediato:** mantener el sistema funcionando, calibrar ejes por slot y dejar lista la integración con 6 nodos. La app ya recibe datos; el siguiente trabajo es presets/montaje y auditoría de módulos.
-> - **Control de versiones:** el código Unity se mantiene en `Tesis Unity\`. El ejecutable, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`. El repositorio tiene configurado el remoto `origin`.
+> - **Control de versiones:** SINCO es la marca de las fuentes actuales en `Tesis Unity\`. La carpeta del workspace y el repositorio de GitHub configurado como `origin` todavía se llaman `Semillero`. El ejecutable Tesis MoCap 5.1.2, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`.
 > - **Estado de Unity:** fuentes y escenas recuperadas parcialmente. `.\init.ps1 -RequireUnity` detalla los faltantes; ver `docs/unity-roadmap.md` antes de abrir el proyecto.
 
 ---
@@ -107,7 +107,7 @@ El orden que devuelve `SerialPort.GetPortNames()` en este PC puede ser `COM4, CO
 
 ### 3.1 Receptor — `sketch_oct23a.ino`
 
-- Archivo: `C:\Semillero\sketch_oct23a\sketch_oct23a.ino` (la carpeta y el `.ino` deben llamarse igual, requisito de Arduino).
+- Archivo: `sketch_oct23a\sketch_oct23a.ino` (la carpeta y el `.ino` deben llamarse igual, requisito de Arduino).
 - Placa objetivo: **ESP32 DevKit V1** (el comentario dice “ESP32-S3”, pero el código es genérico y compila para `esp32:esp32:esp32`).
 - Core probado: **esp32 3.3.12**.
 - Compila sin errores (verificado 2026-12-02 con `arduino-cli` 1.6.0): **880.332 bytes (67% flash)**, **46.072 bytes RAM (14%)**.
@@ -140,11 +140,11 @@ El orden que devuelve `SerialPort.GetPortNames()` en este PC puede ser `COM4, CO
   - `timestamp`: milisegundos desde el primer paquete recibido
 - **No** incluye la MAC del receptor en la trama: la primera MAC es la del **nodo emisor**.
 
-Compilación/carga verificada (2026-12-02; `arduino-cli` compila directamente el `.ino`, sin copiarlo a `build\`):
+Compilación/carga verificada (2026-12-02; ejecutar desde la raíz del repositorio; `arduino-cli` compila directamente el `.ino`, sin copiarlo a `build\`):
 
 ```powershell
 $cli = "$env:LOCALAPPDATA\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe"
-$sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
+$sketch = (Resolve-Path .\sketch_oct23a\sketch_oct23a.ino).Path
 & $cli compile --fqbn esp32:esp32:esp32 $sketch
 & $cli upload -p COM3 --fqbn esp32:esp32:esp32 $sketch
 ```
@@ -155,7 +155,7 @@ $sketch = "C:\Semillero\sketch_oct23a\sketch_oct23a.ino"
 
 ### 3.2 Emisor — `sketch_oct23b.ino`
 
-- Archivo: `C:\Semillero\sketch_oct23b\sketch_oct23b.ino` (carpeta y `.ino` con el mismo nombre).
+- Archivo: `sketch_oct23b\sketch_oct23b.ino` (carpeta y `.ino` con el mismo nombre).
 - Placa objetivo: **ESP-01S / ESP8266**.
 - **No compila para ESP32**: incluye `ESP8266WiFi.h`, `espnow.h` y `user_interface.h`.
 - Configuración:
@@ -549,15 +549,15 @@ En Arduino IDE:
 
 ### 8.4 Script para obtener MACs sin Arduino
 
-Se agregaron dos archivos:
+Desde la raíz del repositorio:
 
-- `C:\Semillero\macs_esp01.bat` — menú para doble clic.
-- `C:\Semillero\macs_esp01.ps1` — script con dos modos.
+- `macs_esp01.bat` — menú para doble clic.
+- `macs_esp01.ps1` — script de captura y auditoría.
 
 **Modo Flasher (recomendado para etiquetar cada ESP-01S):**
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Semillero\macs_esp01.ps1 -Modo Flasher
+powershell -NoProfile -ExecutionPolicy Bypass -File .\macs_esp01.ps1 -Modo Flasher
 ```
 
 - Usa `esptool.exe` y el flasher FTDI en **COM6**.
@@ -568,19 +568,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Semillero\macs_esp01.ps1 
 **Modo Receptor (para ver todos los nodos activos):**
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Semillero\macs_esp01.ps1 -Modo Receptor -Segundos 30
+powershell -NoProfile -ExecutionPolicy Bypass -File .\macs_esp01.ps1 -Modo Receptor -Segundos 30
 ```
 
 - Abre **COM3 a 1.000.000** y parsea las tramas `{MAC,...}`.
 - Requiere que los nodos estén encendidos y transmitiendo.
 - **Cierra `Tesis MoCap` y el Monitor Serie de Arduino** (solo un programa puede abrir COM3).
-- Guarda el resultado en `C:\Semillero\macs_detectadas.csv`.
+- Guarda el resultado en `macs_detectadas.csv` en la raíz del repositorio.
 - Si hay varios nodos, los lista todos; para asociarlos a una extremidad, enciende uno a la vez o usa la app.
 
 **Modo Auditoría (detectar módulos que no transmiten):**
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Semillero\macs_esp01.ps1 -Modo Auditoria
+powershell -NoProfile -ExecutionPolicy Bypass -File .\macs_esp01.ps1 -Modo Auditoria
 ```
 
 Uso:
@@ -592,7 +592,7 @@ Uso:
    - `OK`: el módulo sí transmitió.
    - `NO_TRANSMITE`: el módulo no aparece en la captura; es el sospechoso.
    - Si `esptool` no puede leer la MAC, el ESP-01S podría estar dañado.
-5. Guarda `C:\Semillero\macs_auditoria.csv` con `MAC,Estado,Fecha`.
+5. Guarda `macs_auditoria.csv` en la raíz del repositorio con `MAC,Estado,Fecha`.
 
 Si hay 6 nodos encendidos y solo aparecen 5, la auditoría identifica cuál de los 6 módulos no está transmitiendo. Ese es el objetivo actual.
 
@@ -688,25 +688,25 @@ Eso sí requiere el proyecto Unity completo. Mientras tanto, presets por slot + 
 
 | Ruta | Rol |
 |---|---|
-| `C:\Semillero\sketch_oct23a\sketch_oct23a.ino` | Receptor ESP32 (usar este) |
-| `C:\Semillero\sketch_oct23b\sketch_oct23b.ino` | Emisor ESP-01S (usar este en nodos) |
-| `C:\Semillero\AGENTS.md` | Este documento |
-| `C:\Semillero\README.md` | Entrada para humanos |
-| `C:\Semillero\CLAUDE.md` | Instrucciones cortas para Claude Code (rol líder) |
-| `C:\Semillero\init.ps1` | Verificación del arnés |
-| `C:\Semillero\feature_list.json` | Backlog de features |
-| `C:\Semillero\CHECKPOINTS.md` | Criterios de done |
-| `C:\Semillero\.gitignore` / `.gitattributes` | Excluye el build de Unity; fuerza CRLF en `.bat` |
-| `C:\Semillero\progress\` | Estado de sesiones |
-| `C:\Semillero\docs\` | Arquitectura, convenciones, verificación, presets, harness, roadmap Unity |
-| `C:\Semillero\.agents\` | Roles líder/implementador/revisor |
-| `C:\Semillero\presets\presets_ejes.json` | Presets de ejes por slot/ejercicio |
-| `C:\Semillero\scripts\` | Gestor de presets (4 `.ps1`) |
-| `C:\Semillero\macs_esp01.ps1` | MACs y auditoría de módulos ESP-01S (modos Flasher/Receptor/Auditoria) |
-| `C:\Semillero\macs_esp01.bat` | Menú para doble clic del script de MACs |
-| `C:\Semillero\presets_ejes.bat` | Menú para doble clic del gestor de presets |
-| `C:\Semillero\tests\test_presets.ps1` | Pruebas del gestor de presets (142 assertions) |
-| `C:\Semillero\tests\run_all.ps1` | Ejecuta todos los `test_*.ps1` |
+| `sketch_oct23a\sketch_oct23a.ino` | Receptor ESP32 (usar este) |
+| `sketch_oct23b\sketch_oct23b.ino` | Emisor ESP-01S (usar este en nodos) |
+| `AGENTS.md` | Este documento |
+| `README.md` | Entrada para humanos |
+| `CLAUDE.md` | Instrucciones cortas para Claude Code (rol líder) |
+| `init.ps1` | Verificación del arnés |
+| `feature_list.json` | Backlog de features |
+| `CHECKPOINTS.md` | Criterios de done |
+| `.gitignore` / `.gitattributes` | Excluye el build de Unity; fuerza CRLF en `.bat` |
+| `progress\` | Estado de sesiones |
+| `docs\` | Arquitectura, convenciones, verificación, presets, harness, roadmap Unity |
+| `.agents\` | Roles líder/implementador/revisor |
+| `presets\presets_ejes.json` | Presets de ejes por slot/ejercicio |
+| `scripts\` | Gestor de presets (4 `.ps1`) |
+| `macs_esp01.ps1` | MACs y auditoría de módulos ESP-01S (modos Flasher/Receptor/Auditoria) |
+| `macs_esp01.bat` | Menú para doble clic del script de MACs |
+| `presets_ejes.bat` | Menú para doble clic del gestor de presets |
+| `tests\test_presets.ps1` | Pruebas del gestor de presets (142 assertions) |
+| `tests\run_all.ps1` | Ejecuta todos los `test_*.ps1` |
 | `Tesis Unity\` | Proyecto Unity parcialmente recuperado |
 | `Tesis Unity\Assets\Scripts\` | Fuente C# de trabajo (19 scripts) |
 | `scripts\unity_preflight.ps1` | Verificaciones estáticas del proyecto Unity |
