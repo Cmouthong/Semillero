@@ -5,6 +5,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System;
 using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
 
 [System.Serializable]
 public class IMUData
@@ -70,15 +72,36 @@ public class Conexion : MonoBehaviour
         }
     }
 
-    private SerialPort serialPort;
-    private Thread readThread;
-    private bool isRunning = false;
-    
-    private ConcurrentQueue<string> messageQueue = new ConcurrentQueue<string>();
-    
-    private float lastMessageTime = 0f;
-    private float nextNoDataLogTime = 0f;
+    internal enum EstadoPuerto { SinSeleccion, Abriendo, NoDisponible, Ocupado, NoAbierto, Abierto }
+
+    private sealed class LecturaSerie
+    {
+        public readonly ConcurrentQueue<string> lineas = new ConcurrentQueue<string>();
+        public Thread hilo;
+        public volatile bool detener;
+        public volatile EstadoPuerto estado = EstadoPuerto.Abriendo;
+        public EstadoPuerto estadoPublicado = EstadoPuerto.Abriendo;
+        public string error;
+    }
+
+    // Un cambio de escena puede crear otra instancia antes de que termine Dispose.
+    private static readonly ConcurrentDictionary<string, LecturaSerie> puertosEnUso =
+        new ConcurrentDictionary<string, LecturaSerie>(StringComparer.OrdinalIgnoreCase);
+    private LecturaSerie lectura;
+    private bool aperturaPendiente;
+    private float ultimaTramaValida = float.NegativeInfinity;
     private float lastParseErrorTime = 0f;
+
+    internal EstadoPuerto Estado
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(portName)) return EstadoPuerto.SinSeleccion;
+            if (aperturaPendiente) return EstadoPuerto.Abriendo;
+            return lectura == null || lectura.detener ? EstadoPuerto.NoAbierto : lectura.estado;
+        }
+    }
+    internal bool HayTramasRecientes => Time.time - ultimaTramaValida < SegundosSensorEnLinea;
 
     [Header("Configuración Fusión Madgwick Local")]
     [Tooltip("Ganancia beta para el filtro de fusión inercial local (0.013 = 1% óptimo anti-deriva)")]
@@ -118,7 +141,8 @@ public class Conexion : MonoBehaviour
 
     public bool TryObtenerLecturaReciente(string mac, float maxAntiguedad, out IMUData datos)
     {
-        return SensoresActivos.TryGetValue(mac, out datos) && datos != null &&
+        datos = null;
+        return Estado == EstadoPuerto.Abierto && SensoresActivos.TryGetValue(mac, out datos) && datos != null &&
             UltimaVezVisto.TryGetValue(mac, out float ultimaVez) &&
             Time.time - ultimaVez < maxAntiguedad;
     }
@@ -215,11 +239,10 @@ public class Conexion : MonoBehaviour
 
         ReiniciarRecepcion();
         CambiarSensibilidad(sensibilidadGlobal);
-        lastMessageTime = Time.time;
-        ConnectToPort();
+        ReintentarPuerto(portName);
     }
 
-    private void ReiniciarRecepcion()
+    internal void ReiniciarRecepcion()
     {
         SesionOrientacion++;
         SensoresActivos.Clear();
@@ -231,8 +254,9 @@ public class Conexion : MonoBehaviour
         contadorPaquetes.Clear();
         tiempoInicioCalculo.Clear();
         dtEstimadoSensor.Clear();
-        while (messageQueue.TryDequeue(out _)) { }
-        bufferLectura = "";
+        ultimaTramaValida = float.NegativeInfinity;
+        if (lectura != null)
+            while (lectura.lineas.TryDequeue(out _)) { }
 
         if (configuracionSensores != null)
         {
@@ -249,148 +273,156 @@ public class Conexion : MonoBehaviour
         }
     }
 
-    void ConnectToPort()
+    internal void ReintentarPuerto(string puerto)
     {
-        try
+        if (lectura != null) lectura.detener = true;
+        InvalidarLecturas();
+        portName = puerto;
+        aperturaPendiente = isActiveAndEnabled && !string.IsNullOrEmpty(puerto);
+    }
+
+    internal void AsegurarPuerto(string puerto)
+    {
+        if (!isActiveAndEnabled)
         {
-            if (serialPort != null)
-            {
-                if (serialPort.IsOpen) serialPort.Close();
-                serialPort.Dispose();
-            }
-
-            bool conectado = false;
-
-            // 1. Probar el puerto COM especificado
-            if (!string.IsNullOrEmpty(portName))
-            {
-                try
-                {
-                    serialPort = new SerialPort(portName, BAUD_RATE);
-                    serialPort.ReadTimeout = 50; 
-                    serialPort.ReadBufferSize = 8192;
-                    serialPort.DtrEnable = false;
-                    serialPort.RtsEnable = false;
-                    serialPort.Open();
-                    serialPort.DiscardInBuffer(); 
-                    conectado = true;
-                }
-                catch { conectado = false; }
-            }
-
-            // 2. Si falla el puerto por defecto, autodetectar puertos COM de Windows (ej. COM8)
-            if (!conectado)
-            {
-                string[] puertosDisponibles = SerialPort.GetPortNames();
-                foreach (string p in puertosDisponibles)
-                {
-                    try
-                    {
-                        serialPort = new SerialPort(p, BAUD_RATE);
-                        serialPort.ReadTimeout = 50; 
-                        serialPort.ReadBufferSize = 8192;
-                        serialPort.DtrEnable = false;
-                        serialPort.RtsEnable = false;
-                        serialPort.Open();
-                        serialPort.DiscardInBuffer(); 
-                        portName = p;
-                        conectado = true;
-                        Debug.Log($"<color=green>[SISTEMA CONEXION]</color> Puerto autodetectado exitosamente en: <b>{portName}</b>");
-                        break;
-                    }
-                    catch { continue; }
-                }
-            }
-
-            if (conectado && serialPort != null && serialPort.IsOpen)
-            {
-                isRunning = true;
-                readThread = new Thread(ReadSerialData);
-                readThread.IsBackground = true;
-                readThread.Start();
-                Debug.Log($"<color=green>[SISTEMA CONEXION]</color> Conectado exitosamente en {portName} a {BAUD_RATE} baudios.");
-            }
-            else
-            {
-                Debug.LogWarning($"<color=orange>[SISTEMA CONEXION]</color> Esperando conexión física de hardware serie...");
-            }
+            portName = puerto;
+            enabled = true;
         }
-        catch (Exception e)
+        else if (portName != puerto || (Estado != EstadoPuerto.Abierto && Estado != EstadoPuerto.Abriendo))
         {
-            Debug.LogError($"<color=red>[ERROR SERIAL]</color> Excepción al conectar puerto: {e.Message}");
+            ReintentarPuerto(puerto);
         }
     }
 
-    private string bufferLectura = "";
+    internal static string[] ObtenerPuertosSerie() => SerialPort.GetPortNames();
 
-    void ReadSerialData()
+    // El hilo es dueño del puerto desde que lo abre hasta que lo libera.
+    private static Func<string> AbrirPuertoSerie(string puerto, out Action cerrar)
     {
-        while (isRunning && serialPort != null && serialPort.IsOpen)
+        var serial = new SerialPort(puerto, BAUD_RATE);
+        cerrar = serial.Dispose;
+        serial.ReadTimeout = 50;
+        serial.ReadBufferSize = 8192;
+        serial.DtrEnable = false;
+        serial.RtsEnable = false;
+        serial.Open();
+        serial.DiscardInBuffer();
+        return serial.ReadExisting;
+    }
+
+    private static void LeerSerie(string puerto, LecturaSerie sesion)
+    {
+        Action cerrar = null;
+        EstadoPuerto fallo = EstadoPuerto.NoAbierto;
+        try
         {
-            try
+            if (sesion.detener) return;
+            var leer = AbrirPuertoSerie(puerto, out cerrar);
+            if (sesion.detener) return;
+            sesion.estado = EstadoPuerto.Abierto;
+            string pendiente = "";
+            bool descartarHastaSalto = false;
+            while (!sesion.detener)
             {
-                if (serialPort.BytesToRead > 0)
+                string chunk = leer();
+                if (!string.IsNullOrEmpty(chunk))
                 {
-                    string chunk = serialPort.ReadExisting();
-                    if (string.IsNullOrEmpty(chunk)) continue;
-
-                    bufferLectura += chunk;
-
-                    if (bufferLectura.Length > 10000) bufferLectura = ""; 
-
-                    if (bufferLectura.Contains("\n"))
+                    var lineas = (pendiente + chunk).Split('\n');
+                    for (int i = 0; i < lineas.Length - 1; i++)
                     {
-                        string[] lineas = bufferLectura.Split('\n');
-                        
-                        for (int i = 0; i < lineas.Length - 1; i++)
-                        {
-                            string m = lineas[i].Trim();
-                            if (!string.IsNullOrEmpty(m)) messageQueue.Enqueue(m);
-                        }
-                        
-                        bufferLectura = lineas[lineas.Length - 1];
+                        if (!descartarHastaSalto && lineas[i].Length > 0 && lineas[i].Length <= 10000)
+                            sesion.lineas.Enqueue(lineas[i]);
+                        descartarHastaSalto = false;
                     }
+                    pendiente = lineas[lineas.Length - 1];
+                    if (pendiente.Length > 10000)
+                    {
+                        pendiente = "";
+                        descartarHastaSalto = true;
+                    }
+                    // Si Unity queda en pausa, conserva las tramas más nuevas y acota la cola.
+                    if (sesion.lineas.Count > 150)
+                        while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out _)) { }
                 }
+                Thread.Sleep(1);
             }
-            catch (Exception) 
-            { 
+        }
+        catch (Exception ex)
+        {
+            if (sesion.estado == EstadoPuerto.Abriendo)
+            {
+                // Acceso denegado por sí solo no demuestra que otro programa tenga el puerto.
+                if (ex.HResult == unchecked((int)0x80070020)) fallo = EstadoPuerto.Ocupado;
+                else if (ex is FileNotFoundException || ex.HResult == unchecked((int)0x80070002))
+                    fallo = EstadoPuerto.NoDisponible;
             }
-            Thread.Sleep(1);
+            sesion.error = ex.Message;
+        }
+        finally
+        {
+            sesion.estado = fallo;
+            while (sesion.lineas.TryDequeue(out _)) { }
+            try { cerrar?.Invoke(); }
+            catch (Exception ex)
+            {
+                sesion.error = ex.Message;
+            }
+            finally
+            {
+                puertosEnUso.TryRemove(puerto, out _);
+            }
         }
     }
 
     void Update()
     {
-        bool llegoAlgoFrame = false;
-        int count = 0;
-        int maxPacketsPerFrame = 50; // Evitar congelamiento si el hilo de lectura recibe datos más rápido de lo que Unity los procesa
-
-        // Si la cola se congestiona (ej: al perder foco), purgarla para evitar lag y "locuras"
-        if (messageQueue.Count > 150)
+        if (aperturaPendiente && lectura?.hilo?.IsAlive != true && !puertosEnUso.ContainsKey(portName))
         {
-            while (messageQueue.Count > 50)
+            var sesion = new LecturaSerie();
+            string puerto = portName;
+            if (puertosEnUso.TryAdd(puerto, sesion))
             {
-                messageQueue.TryDequeue(out _);
+                aperturaPendiente = false;
+                lectura = sesion;
+                try
+                {
+                    sesion.hilo = new Thread(() => LeerSerie(puerto, sesion)) { IsBackground = true };
+                    sesion.hilo.Start();
+                }
+                catch (Exception ex)
+                {
+                    sesion.error = ex.Message;
+                    sesion.estado = EstadoPuerto.NoAbierto;
+                    sesion.hilo = null;
+                    puertosEnUso.TryRemove(puerto, out _);
+                }
             }
         }
 
-        while (count < maxPacketsPerFrame && messageQueue.TryDequeue(out string message))
+        PublicarEstadoSerie();
+        if (Estado != EstadoPuerto.Abierto)
         {
-            count++;
-            llegoAlgoFrame = true;
-            lastMessageTime = Time.time;
-            
-            ProcessData(message);
+            if (!float.IsNegativeInfinity(ultimaTramaValida)) InvalidarLecturas();
+            return;
         }
 
-        if (isRunning && !llegoAlgoFrame)
-        {
-            if (Time.time - lastMessageTime > 2.0f && Time.time > nextNoDataLogTime)
-            {
-                Debug.Log($"<color=orange>[SISTEMA]</color> Puerto abierto ({portName}) pero sin datos entrantes. Verifica la conexion del ESP32 y que el puerto sea el correcto.");
-                nextNoDataLogTime = Time.time + 1.5f;
-            }
-        }
+        var cola = lectura.lineas;
+        for (int i = 0; i < 50 && Estado == EstadoPuerto.Abierto && cola.TryDequeue(out string linea); i++)
+            ProcessData(linea);
+
+        if (Estado != EstadoPuerto.Abierto) InvalidarLecturas();
+    }
+
+    private void PublicarEstadoSerie()
+    {
+        if (aperturaPendiente || lectura == null || lectura.detener) return;
+        EstadoPuerto estado = lectura.estado;
+        if (estado == lectura.estadoPublicado) return;
+        lectura.estadoPublicado = estado;
+        if (estado == EstadoPuerto.Abierto)
+            Debug.Log($"[SISTEMA CONEXION] Conectado exitosamente en {portName} a {BAUD_RATE} baudios.");
+        else if (lectura.error != null)
+            Debug.LogWarning($"[SERIAL] {portName}: {lectura.error}");
     }
 
     public static bool EsMacFormatoValido(string mac)
@@ -400,6 +432,8 @@ public class Conexion : MonoBehaviour
         if (clean.Length != 17) return false;
         if (clean[2] != ':' || clean[5] != ':' || clean[8] != ':' || clean[11] != ':' || clean[14] != ':')
             return false;
+        for (int i = 0; i < clean.Length; i++)
+            if (i % 3 != 2 && !Uri.IsHexDigit(clean[i])) return false;
         return true;
     }
 
@@ -478,28 +512,73 @@ public class Conexion : MonoBehaviour
             sumaCuadrados <= MaximoGiroRms * MaximoGiroRms * total;
     }
 
+    private const string EspacioJson = @"[ \t\r\n]*";
+    private const string CadenaJson = @"""(?:[^""\\\x00-\x1F]|\\(?:[""\\/bfnrt]|u[0-9A-Fa-f]{4}))*""";
+    private const string NumeroJson = @"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+    private static readonly Regex CampoJson = new Regex(
+        $@"\G{EspacioJson}(?<clave>{CadenaJson}){EspacioJson}:{EspacioJson}(?<valor>{CadenaJson}|{NumeroJson}){EspacioJson}");
+    private const NumberStyles EstiloNumero = NumberStyles.Float;
+
+    private static bool ValidarCamposJson(string trama, out HashSet<string> campos)
+    {
+        campos = new HashSet<string>(StringComparer.Ordinal);
+        int posicion = 1;
+        // JsonUtility acepta campos desconocidos, repetidos y sintaxis permisiva. Valida primero
+        // cada miembro del objeto plano de telemetría según la gramática de JSON.
+        while (posicion < trama.Length - 1)
+        {
+            Match campo = CampoJson.Match(trama, posicion);
+            if (!campo.Success) return false;
+            string claveCitada = campo.Groups["clave"].Value;
+            string clave = Regex.Unescape(claveCitada.Substring(1, claveCitada.Length - 2));
+            string valor = campo.Groups["valor"].Value;
+            if (!campos.Add(clave)) return false;
+            switch (clave)
+            {
+                case "mac":
+                case "id":
+                    if (valor[0] != '"') return false;
+                    break;
+                case "c":
+                    if (!int.TryParse(valor, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
+                        return false;
+                    break;
+                case "qw": case "qx": case "qy": case "qz":
+                case "ax": case "ay": case "az": case "gx": case "gy": case "gz":
+                case "mx": case "my": case "mz": case "temp":
+                    if (!float.TryParse(valor, EstiloNumero, CultureInfo.InvariantCulture, out float numero) ||
+                        !float.IsFinite(numero)) return false;
+                    break;
+                default: return false;
+            }
+
+            posicion += campo.Length;
+            if (posicion == trama.Length - 1) return campos.Contains("mac");
+            if (trama[posicion++] != ',') return false;
+        }
+        return false;
+    }
+
     void ProcessData(string rawData)
     {
         try 
         {
-            string cleanData = rawData.Replace("\r", "").Trim();
-            if (string.IsNullOrEmpty(cleanData)) return;
+            string cleanData = rawData.Trim(' ', '\t', '\r');
+            if (string.IsNullOrEmpty(cleanData) || cleanData.IndexOf('\0') >= 0) return;
 
-            // Limpiar prefijos basura como [OK]{...} o cualquier texto antes de las llaves
-            int openBrace = cleanData.IndexOf('{');
-            int closeBrace = cleanData.LastIndexOf('}');
-            if (openBrace >= 0 && closeBrace > openBrace)
-            {
-                cleanData = cleanData.Substring(openBrace, closeBrace - openBrace + 1);
-            }
+            // El receptor histórico imprimía [OK] junto al comienzo de una trama.
+            if (cleanData.StartsWith("[OK]{", StringComparison.Ordinal))
+                cleanData = cleanData.Substring(4);
+            bool entreLlaves = cleanData[0] == '{' && cleanData[cleanData.Length - 1] == '}';
 
             IMUData sensorData = null;
 
             // Formato A: Datos en JSON (contiene llaves y comillas)
-            if (cleanData.StartsWith("{") && cleanData.EndsWith("}") && cleanData.Contains("\""))
+            if (entreLlaves && cleanData.Contains("\""))
             {
+                if (!ValidarCamposJson(cleanData, out var campos)) return;
                 sensorData = JsonUtility.FromJson<IMUData>(cleanData);
-                if (sensorData != null && !string.IsNullOrEmpty(sensorData.mac))
+                if (sensorData != null && EsMacFormatoValido(sensorData.mac))
                 {
                     string macUpper = sensorData.mac.Trim().ToUpper();
                     sensorData.mac = macUpper;
@@ -511,6 +590,7 @@ public class Conexion : MonoBehaviour
                         float qxRaw = sensorData.qx;
                         float qyRaw = sensorData.qy;
                         float qzRaw = sensorData.qz;
+                        if (!SonComponentesFinitos(qwRaw, qxRaw, qyRaw, qzRaw)) return;
 
                         string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
                         if (configuracionSensores != null)
@@ -534,6 +614,11 @@ public class Conexion : MonoBehaviour
                     }
                     else // Si es un JSON con datos crudos
                     {
+                        if (!campos.Contains("ax") || !campos.Contains("ay") || !campos.Contains("az") ||
+                            !campos.Contains("gx") || !campos.Contains("gy") || !campos.Contains("gz")) return;
+                        int camposMag = (campos.Contains("mx") ? 1 : 0) + (campos.Contains("my") ? 1 : 0) +
+                            (campos.Contains("mz") ? 1 : 0);
+                        if (camposMag != 0 && camposMag != 3) return;
                         if (!filtrosMadgwick.ContainsKey(macUpper))
                         {
                             var nuevoFiltro = new MadgwickAHRS(betaFiltro);
@@ -594,19 +679,21 @@ public class Conexion : MonoBehaviour
                         sensorData.qz = mqz;
                     }
                 }
+                else return;
             }
             // Formato B: Datos planos delimitados por comas (con o sin llaves, ej: "{MAC,ax,ay,az...}" o "MAC,Timestamp,ax,ay,az...")
             else
             {
                 string content = cleanData;
-                if (content.StartsWith("{") && content.EndsWith("}"))
+                if (entreLlaves)
                 {
                     content = content.Substring(1, content.Length - 2);
                 }
 
                 string[] parts = content.Split(',');
-                if (parts.Length >= 5)
+                if (parts.Length == 5 || parts.Length == 7 || parts.Length == 10 || parts.Length == 11 || parts.Length == 12)
                 {
+                    if (!EsMacFormatoValido(parts[0])) return;
                     // Caso B.1: Trama de 5 elementos {MAC, qw, qx, qy, qz} (Cuaternión procesado previamente)
                     if (parts.Length == 5)
                     {
@@ -616,6 +703,7 @@ public class Conexion : MonoBehaviour
                         float qxRaw = float.Parse(parts[2].Trim(), CultureInfo.InvariantCulture);
                         float qyRaw = float.Parse(parts[3].Trim(), CultureInfo.InvariantCulture);
                         float qzRaw = float.Parse(parts[4].Trim(), CultureInfo.InvariantCulture);
+                        if (!SonComponentesFinitos(qwRaw, qxRaw, qyRaw, qzRaw)) return;
 
                         string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
                         if (configuracionSensores != null)
@@ -637,22 +725,15 @@ public class Conexion : MonoBehaviour
                         sensorData.qy = -mqy;
                         sensorData.qz = mqz;
                     }
-                    // Caso B.2: Trama de datos crudos (7 o más elementos)
-                    else if (parts.Length >= 7)
+                    // Caso B.2: IMU mínima, MPU9250 o ICM-20948 con/sin temperatura.
+                    else
                     {
-                        // Detectar si la trama incluye el Timestamp en la segunda posición (Nuevo formato de 12 campos: MAC,ts,ax,ay,az,gx,gy,gz,mx,my,mz,t)
-                        bool hasTimestamp = false;
-                        if (parts.Length >= 12)
-                        {
-                            hasTimestamp = true;
-                        }
-                        else if (parts.Length == 11)
-                        {
-                            if (!parts[1].Contains(".") && long.TryParse(parts[1].Trim(), out long tsVal) && tsVal >= 0)
-                            {
-                                hasTimestamp = true;
-                            }
-                        }
+                        // En 11 campos, el protocolo heredado distingue el timestamp entero
+                        // de la aceleración inicial decimal del formato sin timestamp.
+                        bool timestampValido = uint.TryParse(parts[1].Trim(), NumberStyles.None,
+                            CultureInfo.InvariantCulture, out uint timestamp);
+                        if (parts.Length == 12 && !timestampValido) return;
+                        bool hasTimestamp = parts.Length >= 11 && timestampValido;
 
                         int offset = hasTimestamp ? 1 : 0;
 
@@ -686,6 +767,8 @@ public class Conexion : MonoBehaviour
                             sensorData.temp = float.Parse(parts[10 + offset].Trim(), CultureInfo.InvariantCulture);
                         }
 
+                        if (!TieneLecturaCrudaFinita(sensorData)) return;
+
                         // --- FUSIÓN INERCIAL LOCAL 6 DoF EN UNITY ---
                         string macUpper = sensorData.mac;
 
@@ -703,37 +786,16 @@ public class Conexion : MonoBehaviour
                         float dt = 0.016667f; // 60 Hz por defecto
                         if (hasTimestamp)
                         {
-                            // parts[1] contiene el timestamp de hardware en milisegundos
-                            if (float.TryParse(parts[1].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out float currentSensorTS))
+                            float currentSensorTS = timestamp;
+                            if (ultimoTimestampSensor.TryGetValue(macUpper, out float anterior))
                             {
-                                if (ultimoTimestampSensor.ContainsKey(macUpper))
-                                {
-                                    float deltaMs = currentSensorTS - ultimoTimestampSensor[macUpper];
-                                    if (deltaMs == 0f)
-                                    {
-                                        dt = 0.004f; // Dos paquetes en el mismo tick de millis()
-                                    }
-                                    else
-                                    {
-                                        dt = deltaMs / 1000.0f;
-                                        // Protección ante reinicios, saltos por paquetes descartados o desbordamiento de millis()
-                                        if (dt < 0f || dt > 0.15f)
-                                        {
-                                            dt = 0.016667f;
-                                        }
-                                        else
-                                        {
-                                            dt = Mathf.Clamp(dt, 0.003f, 0.035f);
-                                        }
-                                    }
-                                    ultimoTimestampSensor[macUpper] = currentSensorTS;
-                                }
-                                else
-                                {
-                                    ultimoTimestampSensor.Add(macUpper, currentSensorTS);
-                                    dt = 0.016667f;
-                                }
+                                float deltaMs = currentSensorTS - anterior;
+                                if (deltaMs == 0f)
+                                    dt = 0.004f; // Dos paquetes en el mismo tick de millis()
+                                else if (deltaMs > 0f && deltaMs <= 150f)
+                                    dt = Mathf.Clamp(deltaMs / 1000f, 0.003f, 0.035f);
                             }
+                            ultimoTimestampSensor[macUpper] = currentSensorTS;
                         }
                         else
                         {
@@ -790,7 +852,10 @@ public class Conexion : MonoBehaviour
                 }
             }
             
-            if (sensorData == null || string.IsNullOrEmpty(sensorData.mac) || !EsMacFormatoValido(sensorData.mac)) return;
+            if (sensorData == null || !TieneLecturaCrudaFinita(sensorData)) return;
+            float norma = sensorData.qw * sensorData.qw + sensorData.qx * sensorData.qx +
+                sensorData.qy * sensorData.qy + sensorData.qz * sensorData.qz;
+            if (!float.IsFinite(norma) || norma <= 0f) return;
 
             // Garantizar siempre hemisferio canónico positivo (QW >= 0) tras el mapeo de ejes
             if (sensorData.qw < 0f)
@@ -841,6 +906,7 @@ public class Conexion : MonoBehaviour
                 }
                 UltimaVezVisto[macRecibida] = Time.time;
             }
+            ultimaTramaValida = Time.time;
         }
         catch (Exception ex)
         {
@@ -851,40 +917,35 @@ public class Conexion : MonoBehaviour
             }
         }
     }
+    private static bool TieneLecturaCrudaFinita(IMUData datos) =>
+        float.IsFinite(datos.ax) && float.IsFinite(datos.ay) && float.IsFinite(datos.az) &&
+        float.IsFinite(datos.gx) && float.IsFinite(datos.gy) && float.IsFinite(datos.gz) &&
+        float.IsFinite(datos.mx) && float.IsFinite(datos.my) && float.IsFinite(datos.mz) &&
+        float.IsFinite(datos.temp);
 
+    private static bool SonComponentesFinitos(float a, float b, float c, float d) =>
+        float.IsFinite(a) && float.IsFinite(b) && float.IsFinite(c) && float.IsFinite(d);
 
-
-    public void CerrarPuerto()
+    private void InvalidarLecturas()
     {
-        isRunning = false;
-        
-        if (readThread != null && readThread.IsAlive) 
-        {
-            readThread.Join(200);
-        }
-
-        if (serialPort != null && serialPort.IsOpen)
-        {
-            serialPort.Close();
-            Debug.Log("<color=yellow>[SERIAL]</color> Puerto cerrado correctamente.");
-        }
-
-        while (messageQueue.TryDequeue(out _)) { }
+        ultimaTramaValida = float.NegativeInfinity;
         foreach (var mac in SensoresActivos.Keys) UltimaVezVisto[mac] = float.NegativeInfinity;
         foreach (var estado in estadosMontaje.Values) estado.quietud.Clear();
     }
 
-    void OnApplicationQuit() 
+    public void CerrarPuerto()
+    {
+        aperturaPendiente = false;
+        if (lectura != null) lectura.detener = true;
+        InvalidarLecturas();
+    }
+
+    void OnApplicationQuit()
     {
         CerrarPuerto();
     }
 
     void OnDisable()
-    {
-        CerrarPuerto();
-    }
-
-    void OnDestroy()
     {
         CerrarPuerto();
     }

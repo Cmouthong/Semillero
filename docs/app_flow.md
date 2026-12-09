@@ -1,6 +1,6 @@
 # Flujo de SINCO
 
-El recorrido principal empieza con un ejercicio y termina con una comparación de la captura. La interfaz debe mostrar en qué paso está el usuario, qué puede hacer ahora y cómo retomar el recorrido si algo falla.
+Mapa de navegación y registro de diseño. Las instrucciones de operación, demostración y recuperación están en la [guía de usuario de SINCO](../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md); el arranque y la verificación, en la [guía técnica](architecture.md).
 
 ```text
 Inicio → Preparar captura → Grabar → Sesión guardada → Comparar → Resultados
@@ -10,13 +10,14 @@ Inicio → Comparar archivos existentes ─────────────�
 | Vista | Qué muestra | Acción principal | Qué se conserva |
 |---|---|---|---|
 | Inicio | Ejercicio seleccionado, su familia y la condición de carga si corresponde | Preparar captura | Último perfil y su configuración. La comparación de archivos existentes queda accesible desde aquí. |
-| Preparar captura | Nombre del ejercicio, puerto y configuración de sensores del perfil | Guardar e iniciar | MAC y ejes por perfil; la configuración manual conserva sus propios valores. |
-| Captura | Avatar, estado de sensores y estado de grabación | Iniciar o detener grabación | El ejercicio activo y la condición de carga durante la sesión. |
+| Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
+| Ajustar ejes | Mapas por segmento y mapa global, desde Preparación o Captura | Guardar ejes y volver / Cancelar | Cancelar descarta el borrador local; ambas acciones devuelven el foco a Ajustar ejes en la vista de origen. |
+| Captura | Avatar, señal, ayuda y resultado de montaje, estado de grabación | Calibrar montaje (C) / Iniciar o detener grabación | La calibración usa la ventana de reposo de H-005 y conserva las referencias anteriores de los segmentos rechazados. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
-| Comparación | Referencia y sesión evaluada, ambas identificadas y reemplazables | Iniciar comparación | La selección mientras se corrige un error o se cambia uno de los archivos. |
+| Comparación | Referencia y sesión evaluada, estado del análisis y avisos por fila | Iniciar comparación / Cancelar análisis | Ambos CSV y su procedencia al cancelar, corregir un error o volver desde Resultados. |
 | Resultados | Parecido angular, articulaciones comparadas y procedencia de la referencia | Consultar resultados o comparar otra sesión | CSV originales y resultados ya generados. Una referencia sintética se identifica como demostración. |
 
-## Primera entrega H-013
+## Primera entrega H-013 (histórico)
 
 Se aprovechan el menú, los paneles de Captura y la escena de Comparación existentes. **Comparar esta sesión** aparece como acción de Captura cuando se guarda el CSV de la grabación y puede abandonarse la escena. Abre Comparación con la ruta de la sesión como **archivo evaluado** y el CSV del perfil como **referencia**. El usuario puede revisar o cambiar ambos antes de ejecutar DTW. En modo manual, puede elegir la referencia desde Comparación.
 
@@ -31,12 +32,12 @@ Se aprovechan el menú, los paneles de Captura y la escena de Comparación exist
 
 Verificación: `init.ps1 -RequireUnity`, el banco de perfiles en una copia aislada con telemetría sintética y una comprobación del control de navegación en Unity. El banco debe comprobar el archivo evaluado exacto y la referencia del perfil, además del acceso manual desde Inicio.
 
-## Ajustes de usabilidad H-014
+## Ajustes de usabilidad H-014 (histórico)
 
 - **Captura:** el resumen y **Comparar esta sesión** deben quedar separados de **Grabar**, **Reiniciar** y **Cambiar EJES** en ultrapanorámico (3840 × 1080), manteniendo los controles alcanzables también en 1536 × 864 y 640 × 480.
 - **Comparación:** cancelar el diálogo conserva la selección. Vaciar el campo de referencia o de evaluado deselecciona ese archivo, aunque estuviera precargado. Si falta alguno al iniciar, se identifica el campo faltante y se conserva la otra selección.
 
-## Rediseño de Comparación H-016
+## Rediseño de Comparación H-016 (histórico)
 
 Primera entrega visual de **Estudio de movimiento**. Comparación conserva la misma escena y acciones. La **Referencia** y la **Sesión evaluada** ocupan filas propias, con campo y selector asociados. **Iniciar comparación** conduce a los resultados: similitud angular con porcentaje por articulación y reporte desplazable con la procedencia de la referencia. Una demostración sintética se identifica antes y después del análisis. La navegación de vuelta sigue disponible desde ambas vistas.
 
@@ -52,7 +53,22 @@ La interfaz usa azul tinta (`#101D2B`), pizarra (`#203447`), blanco frío (`#F1F
 
 Las tres entregas comparten la paleta del piloto, **Barlow Semi Condensed** para títulos e **IBM Plex Sans** para controles y lectura. En Captura, **1** muestra el frente del avatar, **2** la parte de atrás, **3** la izquierda y **4** la derecha. Las flechas navegan por la interfaz cuando hay un control enfocado.
 
+## Recuperación del receptor (H-023)
+
+En Preparación puedes escribir el COM o elegirlo de la lista. **Reintentar puerto** prueba esa selección; **Guardar e iniciar** la guarda. Si el puerto falla, SINCO mantiene el nombre elegido. Un puerto abierto puede estar esperando tramas válidas o recibir tramas de un nodo sin asignar; ninguno de esos casos habilita la grabación.
+
+En Captura, **Reintentar puerto** vuelve a probar el mismo COM fuera de la grabación y del cierre de vídeo. El estado de señal cuenta los sensores asignados en línea. Si falta uno, indica su segmento; si faltan varios, sus tarjetas en la lista muestran **Sin señal**. Para elegir otro COM, usa **Reiniciar** y vuelve a Preparación.
+
+## Análisis y recuperación en Comparación (H-024)
+
+Al iniciar, se lee **Analizando las sesiones…** junto a **Cancelar análisis**. La acción ocupa el mismo lugar y recibe el foco; las dos filas siguen visibles. **Volver al inicio** también cancela la ejecución al salir. Para conservar los archivos y volver a intentar en la misma vista, elige **Cancelar análisis** y espera a que reaparezca **Iniciar comparación**.
+
+Si un archivo falta o no se puede abrir, la fila indica cuál debes corregir. Si el analizador rechaza los datos, revisa que los CSV tengan muestras con ángulos y columnas en común. Si falla el auxiliar autónomo y el script de respaldo está presente, SINCO prueba Python; un fallo de ambos deja disponibles las dos selecciones. Los detalles técnicos quedan en el log de Unity con la etiqueta `[COMPARADOR]`.
+
+## Ayuda junto a la acción (H-025)
+
+Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás. En Resultados, la explicación breve está junto a las barras y el aviso de referencia sintética conserva su lugar.
+
 ## Siguientes mejoras
 
-- Preparación y recuperación de conexión: mostrar el puerto seleccionado y distinguir puerto abierto, espera de señal y señal parcial; mover ajustes avanzados fuera del recorrido habitual.
-- Análisis sin bloquear la interfaz: mostrar progreso y conservar ambos archivos ante un error.
+- Mantener los ajustes avanzados fuera del recorrido habitual de preparación.

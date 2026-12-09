@@ -173,3 +173,19 @@
 ## 2026-12-07 — Marca SINCO y bloqueo de H-020
 
 - Inicio ya muestra **SINCO / Estudio de movimiento**. La revisión independiente verificó la marca, la persistencia y el recorrido de captura y comparación en una copia aislada; la identidad de almacenamiento no cambió. El renombre de GitHub requiere permiso de administración. El de la carpeta local devolvió `WinError 32` con Unity cerrado y la sesión de trabajo fuera de la carpeta; la ruta y `origin` siguen intactos. Evidencia: `progress/review_H-020.md`.
+
+## 2026-12-08 — Cierre de H-018
+
+- Se consolidaron la guía de usuario, la guía técnica y la referencia CSV/DTW; el índice de manuales distingue el material histórico de las fuentes actuales. Pasaron la importación y el recorrido sin sensores en Unity aislado, la suite DTW desde fuente y el preflight. La revisión comprobó comandos y enlaces. El contrato CSV aclara que las filas no guardan el estado de la señal por sensor. Evidencia: `progress/impl_H-018.md` y `progress/review_H-018.md`.
+
+## 2026-12-08 — Cierre de H-023
+
+- SINCO conserva el COM elegido, permite reintentar y distingue un puerto abierto que espera tramas válidas de la señal parcial o completa. Preparación marca segmentos sin señal y MAC duplicadas. La revisión independiente reprodujo el cierre demorado entre escenas, el rechazo de tramas inválidas y la entrega del CSV guardado a Comparación. Pasaron las tres resoluciones, el montaje sintético y la suite DTW. La recuperación con el receptor físico queda por verificar. Evidencia: `progress/review_H-023.md`.
+
+## 2026-12-08 — Cierre de H-024
+
+- Comparación mantiene la interfaz activa mientras ejecuta el análisis, identifica los archivos que requieren corrección y conserva ambas selecciones tras cancelar o fallar. El banco de Unity en tres resoluciones comprobó el cierre del auxiliar y su trabajador, el reintento con DTW real y el descarte de un resultado que había terminado justo antes de volver a Inicio. Pasaron el preflight y la revisión independiente. Evidencia: `progress/review_H-024.md`.
+
+## 2026-12-09 — Cierre de H-025
+
+- Captura ofrece **Calibrar montaje (C)** con ayuda y resultado visible. Ajustar ejes permite descartar el borrador completo y devolver el foco a su origen sin modificar los mapas activos ni las preferencias. Preparación explica cómo identificar el puerto y los sensores; Resultados explica el parecido angular. Pasaron el preflight, el montaje sintético y el banco a tres resoluciones, incluidas las regresiones H-023 y H-024. Evidencia: `progress/review_H-025.md`.

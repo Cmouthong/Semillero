@@ -414,21 +414,16 @@ public class FilaConfiguracionSensor : MonoBehaviour
     public static string FormatearAMacEstandar(string rawMac)
     {
         if (string.IsNullOrEmpty(rawMac)) return "";
-        
+        rawMac = rawMac.Trim().ToUpperInvariant();
         string cleanHex = "";
         foreach (char c in rawMac)
         {
-            char upperC = char.ToUpper(c);
-            if ((upperC >= '0' && upperC <= '9') || (upperC >= 'A' && upperC <= 'F'))
-            {
-                cleanHex += upperC;
-            }
+            if (c == ':' || c == '-' || c == '.' || c == ' ') continue;
+            if (!System.Uri.IsHexDigit(c)) return rawMac;
+            cleanHex += c;
         }
 
-        if (cleanHex.Length != 12)
-        {
-            return rawMac.Replace(" ", "").Trim().ToUpper();
-        }
+        if (cleanHex.Length != 12) return rawMac;
 
         return string.Format("{0}:{1}:{2}:{3}:{4}:{5}",
             cleanHex.Substring(0, 2),
@@ -459,12 +454,15 @@ public class FilaConfiguracionSensor : MonoBehaviour
                 error = $"{slotAsociado.Nombre}: número de sensor no registrado ({entrada}).";
                 return false;
             }
+            mac = FormatearAMacEstandar(mac);
             return true;
         }
 
         mac = FormatearAMacEstandar(entrada);
         return true;
     }
+
+    internal TMP_Text EstadoAsignacion { get; set; }
 
     public void ActualizarEtiquetaSensor()
     {

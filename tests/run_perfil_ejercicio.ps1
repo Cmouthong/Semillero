@@ -3,7 +3,8 @@ param(
     [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe",
     [string]$PythonPath,
     [switch]$VerificarOverlayInicio,
-    [switch]$VerificarOverlayCaptura
+    [switch]$VerificarOverlayCaptura,
+    [switch]$VerificarOverlayComparacion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,14 +29,19 @@ $yaml = [IO.File]::ReadAllText($settings) -replace '(?m)^  companyName: .*$', ' 
 $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
 [IO.File]::WriteAllText($settings, $yaml, $utf8)
 
-# Disable actual serial IO in the copy only. Keep the runtime lifecycle and parser.
+# Simulate the system's serial operations in the copy, including failed opens and reads.
 $connection = Join-Path $project 'Assets\Scripts\Conexion.cs'
 $content = [IO.File]::ReadAllText($connection)
-$pattern = 'void ConnectToPort\(\)\s*\{'
+$pattern = 'Func<string> AbrirPuertoSerie\(string puerto, out Action cerrar\)\s*\{'
 if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one serial-opening method.' }
 $content = $content -replace $pattern, '$0
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0) return;'
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0)
+            return PuertoSerieSimulado.Abrir(puerto, out cerrar);'
+$pattern = 'ObtenerPuertosSerie\(\) => SerialPort\.GetPortNames\(\);'
+if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one serial-enumeration method.' }
+$content = $content -replace $pattern, 'ObtenerPuertosSerie() => PuertoSerieSimulado.Enumerar();'
 [IO.File]::WriteAllText($connection, $content, $utf8)
+Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
 $video = Join-Path $project 'Assets\Scripts\GrabadorVideoMoCap.cs'
@@ -58,7 +64,8 @@ $content = $content -replace $pattern, '$0
 
 Copy-Item (Join-Path $PSScriptRoot 'VerificarPerfilEjercicio.cs') (Join-Path $project 'Assets\Editor\VerificarPerfilEjercicio.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarVistaCaptura.cs') (Join-Path $project 'Assets\Editor\VerificarVistaCaptura.cs')
-if ($PythonPath) { $env:PYTHONPATH = $PythonPath }
+Copy-Item (Join-Path $PSScriptRoot 'VerificarVistaComparacion.cs') (Join-Path $project 'Assets\Editor\VerificarVistaComparacion.cs')
+if ($PythonPath) { $env:PYTHONPATH = (@($PythonPath, $env:PYTHONPATH) | Where-Object { $_ }) -join ';' }
 $env:MPLBACKEND = 'Agg'
 
 function Invoke-Unity([string]$name, [string[]]$extra) {
@@ -71,6 +78,15 @@ function Invoke-Unity([string]$name, [string[]]$extra) {
     }
     if ($process.ExitCode -ne 0) { throw "Unity exit $($process.ExitCode). See $log" }
     return $log
+}
+
+function Invoke-OverlayUnity([string[]]$arguments) {
+    # A closed editor can leave scene-recovery state that opens a modal on the next inactive desktop.
+    $temp = Join-Path $project 'Temp'
+    if (Test-Path $temp) {
+        Move-Item -LiteralPath $temp -Destination (Join-Path $scratch ("Temp-" + [Guid]::NewGuid().ToString('N')))
+    }
+    & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments -TimeoutMs 220000
 }
 
 $null = Invoke-Unity 'importar' @('-quit')
@@ -91,7 +107,7 @@ if ($VerificarOverlayInicio) {
         $log = Join-Path $scratch "overlay-$size.log"
         $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
             $testArgs + @('-mocapInicioOverlay', $size)
-        $code = & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments
+        $code = Invoke-OverlayUnity $arguments
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-021] PASS Overlay $size" -SimpleMatch -Quiet)) {
             throw "Overlay $size failed (Unity exit $code). See $log"
         }
@@ -104,10 +120,43 @@ if ($VerificarOverlayCaptura) {
         $log = Join-Path $scratch "captura-$size.log"
         $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
             $testArgs + @('-mocapCapturaOverlay', $size)
-        $code = & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments
-        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet)) {
+        $code = Invoke-OverlayUnity $arguments
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-023] PASS Connection $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet)) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-022] PASS Overlay $size"
+        Write-Host "[H-023] PASS Connection $size"
+        Write-Host "[H-025] PASS Captura $size"
+    }
+}
+
+if ($VerificarOverlayComparacion) {
+    $fixture = Join-Path $scratch 'auxiliar'
+    $env:MOCAP_H024_FIXTURE = Join-Path $fixture 'analizador_mocap_dtw.exe'
+    $env:MOCAP_H024_EVIDENCIA = $scratch
+    $logEmpaquetado = Join-Path $scratch 'auxiliar.log'
+    $python = (Get-Command python.exe -CommandType Application).Source
+    $empaquetador = Start-Process $python -WorkingDirectory $scratch -ArgumentList @('-m', 'PyInstaller', '--onefile',
+        '--name', 'analizador_mocap_dtw', '--distpath', "`"$fixture`"",
+        "`"$(Join-Path $PSScriptRoot 'analizador_h024_lento.py')`"") -PassThru `
+        -RedirectStandardError $logEmpaquetado -RedirectStandardOutput (Join-Path $scratch 'auxiliar-stdout.log')
+    # Windows PowerShell puede perder ExitCode si no abre el handle antes de esperar.
+    $null = $empaquetador.Handle
+    $empaquetador.WaitForExit()
+    if ($empaquetador.ExitCode -ne 0 -or -not (Test-Path $env:MOCAP_H024_FIXTURE)) {
+        throw "Could not build H-024 onefile fixture. See $logEmpaquetado"
+    }
+
+    foreach ($size in @('640x480', '1536x864', '3840x1080')) {
+        $log = Join-Path $scratch "comparacion-$size.log"
+        $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
+            $testArgs + @('-mocapComparacionOverlay', $size)
+        $code = Invoke-OverlayUnity $arguments
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet)) {
+            throw "Comparacion Overlay $size failed (Unity exit $code). See $log"
+        }
+        Write-Host "[H-024] PASS Overlay $size"
     }
 }

@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
-using System.IO.Ports;
 using TMPro;
 
 [DefaultExecutionOrder(-100)]
@@ -22,7 +21,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
     public Transform contenedorFilasEjes;
 
     [Header("Seleccion de Puerto COM")]
-    [Tooltip("Campo de texto para escribir o autodetectar el puerto COM")]
+    [Tooltip("Campo de texto para escribir el puerto COM")]
     public TMP_InputField inputPuertoCOM;
 
     [Tooltip("Texto de estado (conexion, errores, etc.)")]
@@ -47,11 +46,16 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
     private List<FilaConfiguracionSensor> filasMacInstanciadas = new List<FilaConfiguracionSensor>();
     private List<FilaConfiguracionSensor> filasEjesInstanciadas = new List<FilaConfiguracionSensor>();
+    private bool editandoEjes;
     private SensorConfig configuracionRuntime;
     private List<SensorSlot> valoresPerfil;
     public PerfilEjercicio PerfilAplicado { get; private set; }
     private PerfilEjercicio ejercicioSeleccionado;
     private bool sinCargaExterna;
+    private const string ClavePuerto = "MoCap_COM";
+    internal string ErrorPreparacion { get; private set; }
+    internal string PuertoEditado => (inputPuertoCOM != null ? inputPuertoCOM.text :
+        PlayerPrefs.GetString(ClavePuerto, "")).Trim().ToUpperInvariant();
 
     public void ConfigurarEjercicio(PerfilEjercicio perfil, bool sinCarga)
     {
@@ -184,6 +188,8 @@ public class GestorConfiguracionInicial : MonoBehaviour
     /// </summary>
     public void AplicarMapeoGlobalATodos()
     {
+        if (!editandoEjes) return;
+
         string mapX = "x";
         string mapY = "z";
         string mapZ = "-y";
@@ -198,11 +204,6 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
         if (dropdownGlobalMapZ != null && dropdownGlobalMapZ.value >= 0 && dropdownGlobalMapZ.value < opciones.Length)
             mapZ = opciones[dropdownGlobalMapZ.value];
-
-        foreach (var fila in filasMacInstanciadas)
-        {
-            if (fila != null) fila.EstablecerMapeoEjes(mapX, mapY, mapZ);
-        }
 
         foreach (var fila in filasEjesInstanciadas)
         {
@@ -222,6 +223,12 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
         if (enabled && configuracionSensores != null)
             CargarConfiguracion();
+
+        if (sistemaConexion != null)
+        {
+            string puerto = PuertoGuardado();
+            sistemaConexion.portName = EsPuertoValido(puerto) ? puerto : "";
+        }
     }
 
     private void CargarConfiguracion()
@@ -250,17 +257,6 @@ public class GestorConfiguracionInicial : MonoBehaviour
             slot.mapX = LeerEje("MapX", slot.Nombre, string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX);
             slot.mapY = LeerEje("MapY", slot.Nombre, string.IsNullOrEmpty(slot.mapY) ? "z" : slot.mapY);
             slot.mapZ = LeerEje("MapZ", slot.Nombre, string.IsNullOrEmpty(slot.mapZ) ? "-y" : slot.mapZ);
-        }
-
-        if (PerfilAplicado != null)
-        {
-            var macs = new HashSet<string>();
-            if (configuracionSensores.sensores.Exists(slot => !PerfilEjercicio.EsMacValida(slot.MacAddress) || !macs.Add(slot.MacAddress)))
-            {
-                Debug.LogWarning($"[MoCap Perfil] Asignaciones guardadas inválidas en «{PerfilAplicado.Nombre}». Se usarán las MAC del perfil.");
-                for (int i = 0; i < valoresPerfil.Count; i++)
-                    configuracionSensores.sensores[i].MacAddress = valoresPerfil[i].MacAddress;
-            }
         }
 
         // Los consumidores de Captura deben compartir la copia antes de OnEnable/Start.
@@ -378,40 +374,61 @@ public class GestorConfiguracionInicial : MonoBehaviour
             inputPuertoCOM = GetComponentInChildren<TMP_InputField>(true);
         }
 
-        string puertoAutodetectado = "";
-        string[] puertosDisponibles = SerialPort.GetPortNames();
-
-        if (puertosDisponibles != null && puertosDisponibles.Length > 0)
-        {
-            // Autodetectar el último o primer puerto COM disponible (ej. COM8)
-            puertoAutodetectado = puertosDisponibles[puertosDisponibles.Length - 1];
-            Debug.Log($"<color=green>[MoCap Config]</color> Puerto COM autodetectado en sistema: <b>{puertoAutodetectado}</b>");
-        }
-        else
-        {
-            puertoAutodetectado = PlayerPrefs.GetString("MoCap_COM", "COM3");
-        }
-
+        string puertoGuardado = PuertoGuardado();
         if (inputPuertoCOM != null)
         {
-            inputPuertoCOM.text = puertoAutodetectado;
+            inputPuertoCOM.SetTextWithoutNotify(puertoGuardado);
+            inputPuertoCOM.onValueChanged.AddListener(_ => ErrorPreparacion = null);
         }
 
-        if (textoEstado != null)
-        {
-            textoEstado.text = $"Puerto COM actual: {puertoAutodetectado}";
-        }
-
-        // Activar e iniciar inmediatamente la recepción serie
-        if (sistemaConexion == null) sistemaConexion = FindAnyObjectByType<Conexion>();
-        if (sistemaConexion != null)
-        {
-            sistemaConexion.portName = puertoAutodetectado;
-            sistemaConexion.enabled = true;
-            PlayerPrefs.SetString("MoCap_COM", puertoAutodetectado);
-            PlayerPrefs.Save();
-        }
+        if (sistemaConexion == null) sistemaConexion = FindAnyObjectByType<Conexion>(FindObjectsInactive.Include);
+        sistemaConexion?.AsegurarPuerto(EsPuertoValido(puertoGuardado) ? puertoGuardado : "");
     }
+
+    private static string PuertoGuardado() => PlayerPrefs.GetString(ClavePuerto, "").Trim().ToUpperInvariant();
+
+    private static bool EsPuertoValido(string puerto) =>
+        puerto.StartsWith("COM", System.StringComparison.Ordinal) &&
+        int.TryParse(puerto.Substring(3), System.Globalization.NumberStyles.None, null, out int numero) && numero > 0;
+
+    internal void ReintentarEnPreparacion()
+    {
+        string puerto = PuertoEditado;
+        ErrorPreparacion = EsPuertoValido(puerto) ? null : "Escribe un puerto válido (ejemplo: COM3).";
+        if (ErrorPreparacion == null) sistemaConexion?.ReintentarPuerto(puerto);
+    }
+
+    internal enum EstadoAsignacion { Valida, SinAsignar, FaltaMac, Invalida, NumeroDesconocido, Duplicada }
+
+    internal IEnumerable<(FilaConfiguracionSensor fila, string mac, EstadoAsignacion estado)> AsignacionesEnPreparacion()
+    {
+        var asignaciones = new List<(FilaConfiguracionSensor fila, string mac, EstadoAsignacion estado)>();
+        var asignadas = new HashSet<string>();
+        var duplicadas = new HashSet<string>();
+        foreach (var fila in filasMacInstanciadas)
+        {
+            if (fila == null) continue;
+            EstadoAsignacion estado;
+            if (!fila.TryLeerMacConfigurada(out string mac, out _))
+                estado = EstadoAsignacion.NumeroDesconocido;
+            else if (string.IsNullOrEmpty(mac))
+                estado = PerfilAplicado == null ? EstadoAsignacion.SinAsignar : EstadoAsignacion.FaltaMac;
+            else if (!Conexion.EsMacFormatoValido(mac))
+                estado = EstadoAsignacion.Invalida;
+            else
+            {
+                estado = EstadoAsignacion.Valida;
+                if (!asignadas.Add(mac)) duplicadas.Add(mac);
+            }
+            asignaciones.Add((fila, mac, estado));
+        }
+
+        foreach (var (fila, mac, estado) in asignaciones)
+            yield return (fila, mac, duplicadas.Contains(mac) ? EstadoAsignacion.Duplicada : estado);
+    }
+
+    internal static bool RequiereCorreccion(EstadoAsignacion estado) =>
+        estado != EstadoAsignacion.Valida && estado != EstadoAsignacion.SinAsignar;
 
     public void GenerarVistaConfiguracion(bool regenerarMac = true)
     {
@@ -449,8 +466,6 @@ public class GestorConfiguracionInicial : MonoBehaviour
             }
         }
 
-        filasEjesInstanciadas.Clear();
-
         // 1. Limpiar e instanciar en el contenedor principal de la bienvenida (13 sensores para ingreso manual)
         if (regenerarMac && contenedorFilas != null)
         {
@@ -477,57 +492,59 @@ public class GestorConfiguracionInicial : MonoBehaviour
             }
         }
 
-        // 2. Limpiar e instanciar en el segundo contenedor si está asignado (PanelDeCambioEjes -> Content)
-        if (contenedorFilasEjes != null && contenedorFilasEjes != contenedorFilas)
+    }
+
+    internal void AbrirBorradorEjes()
+    {
+        DescartarBorradorEjes();
+        if (contenedorFilasEjes == null || contenedorFilasEjes == contenedorFilas || prefabFilaSensor == null ||
+            configuracionSensores == null) return;
+
+        // Las opciones ya se cargaron al iniciar; conserva el estilo de Captura.
+        dropdownGlobalMapX?.SetValueWithoutNotify(System.Array.IndexOf(opcionesEjes, "x"));
+        dropdownGlobalMapY?.SetValueWithoutNotify(System.Array.IndexOf(opcionesEjes, "z"));
+        dropdownGlobalMapZ?.SetValueWithoutNotify(System.Array.IndexOf(opcionesEjes, "-y"));
+        editandoEjes = true;
+        foreach (var slot in configuracionSensores.sensores)
         {
-            foreach (Transform child in contenedorFilasEjes)
+            GameObject nuevaFilaObj = Instantiate(prefabFilaSensor, contenedorFilasEjes);
+            nuevaFilaObj.name = $"FilaEje_{slot.Nombre}";
+            if (nuevaFilaObj.TryGetComponent(out FilaConfiguracionSensor fila))
             {
-                Destroy(child.gameObject);
-            }
-
-            foreach (var slot in configuracionSensores.sensores)
-            {
-                GameObject nuevaFilaObj = Instantiate(prefabFilaSensor, contenedorFilasEjes);
-                nuevaFilaObj.name = $"FilaEje_{slot.Nombre}";
-
-                FilaConfiguracionSensor scriptFila = nuevaFilaObj.GetComponent<FilaConfiguracionSensor>();
-                if (scriptFila != null)
-                {
-                    scriptFila.InicializarModoEjes(slot, dropdownGlobalMapX, configuracionSensores);
-                    controladorPaneles?.Vista?.EstilizarFila(scriptFila, true);
-                    filasEjesInstanciadas.Add(scriptFila);
-                }
+                fila.InicializarModoEjes(slot.Copiar(), dropdownGlobalMapX, configuracionSensores);
+                controladorPaneles?.Vista?.EstilizarFila(fila, true);
+                filasEjesInstanciadas.Add(fila);
             }
         }
     }
 
+    internal void DescartarBorradorEjes()
+    {
+        editandoEjes = false;
+        foreach (var fila in filasEjesInstanciadas)
+        {
+            if (fila == null) continue;
+            fila.gameObject.SetActive(false);
+            Destroy(fila.gameObject);
+        }
+        filasEjesInstanciadas.Clear();
+    }
+
     public void GuardarCambiosEIniciar()
     {
-        string mensajeError = "";
-        string puertoSeleccionado = PlayerPrefs.GetString("MoCap_COM", "COM2");
+        if (editandoEjes) return;
 
-        if (inputPuertoCOM != null && !string.IsNullOrEmpty(inputPuertoCOM.text))
+        string puertoSeleccionado = PuertoEditado;
+        ErrorPreparacion = EsPuertoValido(puertoSeleccionado) ? null : "Escribe un puerto válido (ejemplo: COM3).";
+        if (!string.IsNullOrEmpty(ErrorPreparacion))
         {
-            puertoSeleccionado = inputPuertoCOM.text.Trim().ToUpper();
+            Debug.LogError($"[MoCap Config] {ErrorPreparacion}");
+            return;
         }
-
-        if (string.IsNullOrEmpty(puertoSeleccionado))
+        foreach (var asignacion in AsignacionesEnPreparacion())
         {
-            mensajeError = "No has ingresado ningún puerto COM válido (ej. COM3)";
-        }
-        else
-        {
-            mensajeError = ValidarNumerosSensores();
-        }
-
-        if (!string.IsNullOrEmpty(mensajeError))
-        {
-            Debug.LogError($"[MoCap Config] {mensajeError}");
-            if (textoEstado != null)
-            {
-                textoEstado.text = $"ERROR: {mensajeError}";
-                textoEstado.color = VistaCapturaMoCap.Alerta;
-            }
+            if (!RequiereCorreccion(asignacion.estado)) continue;
+            controladorPaneles?.Vista?.EnfocarAsignacion(asignacion.fila);
             return;
         }
 
@@ -567,29 +584,17 @@ public class GestorConfiguracionInicial : MonoBehaviour
             }
         }
 
-        GuardarEjesDeLasFilas();
-
         GestorUI_MoCap gestorUI = FindAnyObjectByType<GestorUI_MoCap>();
         if (gestorUI != null)
         {
             gestorUI.GenerarPaneles();
         }
 
-        PlayerPrefs.SetString("MoCap_COM", puertoSeleccionado);//adss
+        PlayerPrefs.SetString(ClavePuerto, puertoSeleccionado);
         PlayerPrefs.Save();
-
-        if (sistemaConexion != null)
-        {
-            sistemaConexion.portName = puertoSeleccionado;
-        }
+        sistemaConexion?.AsegurarPuerto(puertoSeleccionado);
 
         Debug.Log("<color=green>[MoCap Config]</color> Configuracion guardada exitosamente.");
-
-        if (textoEstado != null)
-        {
-            textoEstado.text = $"Conectando a {puertoSeleccionado}...";
-            textoEstado.color = VistaCapturaMoCap.Accion;
-        }
 
         if (controladorPaneles != null)
         {
@@ -597,15 +602,17 @@ public class GestorConfiguracionInicial : MonoBehaviour
             controladorPaneles.ActivarSensores();
         }
 
-        ReiniciarConexionYActualizarAvatar();
+        ActualizarConfiguracionDelAvatar();
     }
 
     public void GuardarEjesYVolver()
     {
+        if (!editandoEjes || controladorPaneles?.panelDeCambioEjes?.activeInHierarchy != true) return;
+
         GuardarEjesDeLasFilas();
         PlayerPrefs.Save();
         controladorPaneles?.CerrarPanelCambioEjes();
-        ReiniciarConexionYActualizarAvatar();
+        ActualizarConfiguracionDelAvatar();
     }
 
     private void GuardarEjesDeLasFilas()
@@ -613,23 +620,19 @@ public class GestorConfiguracionInicial : MonoBehaviour
         foreach (var fila in filasEjesInstanciadas)
         {
             if (fila == null) continue;
-            SensorSlot slot = fila.ObtenerDatosActualizados();
-            fila.ActualizarEtiquetaSensor();
-            if (slot != null && !string.IsNullOrEmpty(slot.Nombre))
-                GuardarEjes(slot);
+            SensorSlot borrador = fila.ObtenerDatosActualizados();
+            SensorSlot slot = configuracionSensores.ObtenerSensorPorNombre(borrador.Nombre);
+            if (slot == null) continue;
+            slot.mapX = borrador.mapX;
+            slot.mapY = borrador.mapY;
+            slot.mapZ = borrador.mapZ;
+            GuardarEjes(slot);
         }
     }
 
-    private void ReiniciarConexionYActualizarAvatar()
+    private void ActualizarConfiguracionDelAvatar()
     {
-        if (sistemaConexion != null)
-        {
-            if (sistemaConexion.enabled)
-            {
-                sistemaConexion.enabled = false;
-            }
-            sistemaConexion.enabled = true;
-        }
+        sistemaConexion?.ReiniciarRecepcion();
 
         ControladorHuesosMoCap controladorHuesos = FindAnyObjectByType<ControladorHuesosMoCap>();
         if (controladorHuesos != null)
@@ -638,22 +641,4 @@ public class GestorConfiguracionInicial : MonoBehaviour
         }
     }
 
-    private string ValidarNumerosSensores()
-    {
-        if (configuracionSensores == null) return null;
-        var asignados = new HashSet<int>();
-        var macsPerfil = new HashSet<string>();
-        foreach (var fila in filasMacInstanciadas)
-        {
-            if (fila == null) continue;
-            if (!fila.TryLeerMacConfigurada(out string mac, out string error)) return error;
-            if (PerfilAplicado != null && (!PerfilEjercicio.EsMacValida(mac?.ToUpperInvariant()) ||
-                !macsPerfil.Add(mac.ToUpperInvariant())))
-                return "El perfil requiere seis MAC válidas y distintas.";
-            int numero = configuracionSensores.ObtenerNumeroSensor(mac);
-            if (numero > 0 && !asignados.Add(numero))
-                return $"El sensor #{numero} está asignado a más de una parte del cuerpo.";
-        }
-        return null;
-    }
 }

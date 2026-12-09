@@ -1,4 +1,5 @@
 using System.IO;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -32,6 +33,8 @@ public class Controlador_paneles : MonoBehaviour
     private Button botonComparar;
     private bool saliendo;
     private string archivoNoDisponible;
+    private ControladorHuesosMoCap avatar;
+    private bool calibracionSolicitada;
 
     private bool VideoOcupado => GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado;
     private bool CapturaOcupada => (grabador != null && grabador.estaGrabando) || VideoOcupado;
@@ -43,6 +46,8 @@ public class Controlador_paneles : MonoBehaviour
         if (panelCapturaDatos != null) panelCapturaDatos.SetActive(false);
         if (panelDeCambioEjes != null) panelDeCambioEjes.SetActive(false);
         if (Vista == null) return;
+        avatar = FindAnyObjectByType<ControladorHuesosMoCap>();
+        if (avatar != null) avatar.SolicitarCalibracionDesdeUI = SolicitarCalibracion;
         Vista.Construir(this, configuracion, grabador, botonReiniciar);
         botonComparar = Vista.Comparar;
         botonComparar.onClick.AddListener(CompararSesionGuardada);
@@ -51,7 +56,14 @@ public class Controlador_paneles : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (calibracionSolicitada)
+        {
+            calibracionSolicitada = false;
+            if (PuedeCalibrar())
+                Vista.MostrarResultadoMontaje(avatar != null ? avatar.CalibrarMontaje() : null);
+        }
         if (botonReiniciar != null) botonReiniciar.interactable = !CapturaOcupada;
+        if (Vista != null && panelBienvenida.activeInHierarchy) Vista.MostrarPreparacion();
         if (botonComparar == null || !panelCapturaDatos.activeInHierarchy) return;
 
         string ruta = grabador.RutaSesionGuardada;
@@ -76,6 +88,22 @@ public class Controlador_paneles : MonoBehaviour
             botonComparar.Select();
     }
 
+    private bool PuedeCalibrar()
+    {
+        if (!isActiveAndEnabled || !panelCapturaDatos.activeInHierarchy || CapturaOcupada || saliendo)
+            return false;
+        var foco = EventSystem.current?.currentSelectedGameObject;
+        return foco == null || (foco.GetComponentInParent<TMP_InputField>() == null &&
+            foco.GetComponentInParent<InputField>() == null);
+    }
+
+    internal void SolicitarCalibracion()
+    {
+        if (PuedeCalibrar()) calibracionSolicitada = true;
+    }
+
+    private void OnDisable() => calibracionSolicitada = false;
+
     private void CompararSesionGuardada()
     {
         if (saliendo || CapturaOcupada || !botonComparar.isActiveAndEnabled || !botonComparar.IsInteractable()) return;
@@ -88,15 +116,16 @@ public class Controlador_paneles : MonoBehaviour
         }
 
         saliendo = true;
+        calibracionSolicitada = false;
         botonComparar.interactable = false;
         navegacion.AbrirComparacion(ruta, configuracion.PerfilAplicado);
     }
 
     public void ActivarSensores()
     {
+        CerrarPanelCambioEjes();
         if (panelBienvenida != null) panelBienvenida.SetActive(false);
         if (panelCapturaDatos != null) panelCapturaDatos.SetActive(true);
-        if (panelDeCambioEjes != null) panelDeCambioEjes.SetActive(false);
 
         GestorUI_MoCap gestorUI = FindAnyObjectByType<GestorUI_MoCap>();
         if (gestorUI != null)
@@ -140,6 +169,9 @@ public class Controlador_paneles : MonoBehaviour
         {
             panelDeCambioEjes = GameObject.Find("PanelDeCambioEjes");
         }
+        if (panelDeCambioEjes == null || panelDeCambioEjes.activeSelf) return;
+
+        calibracionSolicitada = false;
 
         // Guardar cuál panel estaba activo de fondo antes de abrir los ejes
         if (panelCapturaDatos != null && panelCapturaDatos.activeSelf)
@@ -153,17 +185,9 @@ public class Controlador_paneles : MonoBehaviour
             panelBienvenida.SetActive(false);
         }
 
-        if (panelDeCambioEjes != null)
-        {
-            panelDeCambioEjes.SetActive(true);
-
-            GestorConfiguracionInicial gestorConfig = FindAnyObjectByType<GestorConfiguracionInicial>();
-            if (gestorConfig != null)
-            {
-                gestorConfig.GenerarVistaConfiguracion(regenerarMac: false);
-            }
-            Vista?.FocoEjes.Select();
-        }
+        panelDeCambioEjes.SetActive(true);
+        configuracion?.AbrirBorradorEjes();
+        Vista?.FocoEjes.Select();
     }
 
     /// <summary>
@@ -172,6 +196,7 @@ public class Controlador_paneles : MonoBehaviour
     public void CerrarPanelCambioEjes()
     {
         if (panelDeCambioEjes == null || !panelDeCambioEjes.activeSelf) return;
+        configuracion?.DescartarBorradorEjes();
         panelDeCambioEjes.SetActive(false);
 
         // Restaurar el panel que estaba activo antes
@@ -187,11 +212,6 @@ public class Controlador_paneles : MonoBehaviour
             if (panelCapturaDatos != null) panelCapturaDatos.SetActive(true);
         }
 
-        GestorUI_MoCap gestorUI = FindAnyObjectByType<GestorUI_MoCap>();
-        if (gestorUI != null)
-        {
-            gestorUI.GenerarPaneles();
-        }
     }
 
     /// <summary>
@@ -200,6 +220,8 @@ public class Controlador_paneles : MonoBehaviour
     public void RegresarAConfiguracion()
     {
         if (CapturaOcupada || saliendo) return;
+        saliendo = true;
+        calibracionSolicitada = false;
 
         // 1. Cerrar la conexión serie de forma segura antes de salir
         if (sistemaConexion != null)

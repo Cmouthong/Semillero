@@ -1,68 +1,77 @@
-# Arquitectura — SINCO
+# Guía técnica de SINCO
 
-## Capas
+Para usar la aplicación, empieza por la [guía de usuario](../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md). Esta guía describe las fuentes que se abren en Unity, sus dependencias y cómo comprobarlas.
 
+## Versiones y almacenamiento
+
+| Entrega | Qué contiene |
+|---|---|
+| **SINCO**, proyecto actual | `Tesis Unity/` contiene escenas, scripts, perfiles y auxiliares editables. **SINCO** es la marca visible. El nombre de la carpeta del repositorio y el de GitHub (`origin`) siguen siendo `Semillero`; el renombre efectivo está pendiente en H-020. |
+| **Tesis MoCap 5.1.2** | Aplicación de una entrega anterior, instalada por separado en el equipo de operación. Su código en ejecución está compilado en `Tesis_Data/Managed/Assembly-CSharp.dll`. Editar las fuentes de SINCO no la actualiza. Su copia de archivo se conserva fuera de Git; véase [el manifiesto](../backups/MANIFEST.md). |
+| Nuevo distribuible de Windows | Su generación y validación están en pausa. El funcionamiento en el Editor no da por validado un nuevo ejecutable. |
+
+El cambio de marca conservó la identidad de Unity `DefaultCompany` / `Tesis`. Las preferencias siguen en `HKCU\Software\DefaultCompany\Tesis`, incluidas las asignaciones y mapas manuales; las preferencias del Editor pueden usar esa misma identidad. `Registros_MoCap/`, `Videos/` y `codigos python/` se resuelven junto a `Assets` en el Editor y junto a `Tesis_Data` en Windows. Usa una identidad de prueba independiente en pruebas automatizadas (el [banco del proyecto](verification.md#unity) ya lo hace).
+
+## Arranque desde una copia limpia
+
+1. En **Windows**, instala **PowerShell 5.1 o superior**, Unity Hub y el Editor indicado en [`ProjectVersion.txt`](../Tesis%20Unity/ProjectSettings/ProjectVersion.txt): **6000.5.8f1**. Activa la licencia de Unity, también necesaria para el banco batch. Obtén una copia del repositorio. No necesitas trasladar `Library`, `Temp`, `Logs`, `UserSettings`, builds ni grabaciones.
+2. Restituye `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` **y su `.meta`** (GUID `2faa610713d3b3c439473daa55e8c60a`). El modelo de [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) se obtiene del paquete autorizado o una copia de traslado que lo incluya; no está en Git. Conserva el GUID para que resuelvan las referencias al avatar. Consulta el [inventario de recuperación](unity-roadmap.md#qué-entra-en-git).
+3. Prepara [el analizador](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador) para Comparación y, si necesitas MP4, [el codificador de vídeo](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-codificador-de-vídeo). Para la ruta Python asegúrate de que el Editor herede el `PATH` del entorno que contiene las dependencias. La demostración de Comparación no requiere receptor, flasher, nodos ni codificador.
+4. Añade `Tesis Unity/` en Unity Hub y ábrelo con ese Editor. Permite que Unity descargue y resuelva los paquetes de [`Packages/manifest.json`](../Tesis%20Unity/Packages/manifest.json), incluidos URP, Input System y uGUI, y complete la importación. Comprueba en la consola que no haya errores de compilación ni referencias faltantes en las escenas habilitadas o el prefab del avatar. No uses un asset sustituto con otro GUID para dar por buena la importación.
+5. Desde la **raíz del repositorio**, ejecuta:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1 -RequireUnity
+   ```
+
+   Si el Editor no está en la ruta predeterminada de Unity Hub, añade `-UnityEditorPath` con la ruta completa a `Unity.exe`. El preflight comprueba estructura, versión y referencias; no compila ni ejecuta el Editor.
+6. Abre `Assets/Scenes/MenuPrincipal.unity` y pulsa **Play**. [`EditorBuildSettings.asset`](../Tesis%20Unity/ProjectSettings/EditorBuildSettings.asset) habilita `MenuPrincipal` como primera escena, `EscenaComparacion` y `EscenaCapturaMoCap`. Recorre la [demostración de usuario](../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#demostración-sin-sensores) o ejecuta las [pruebas aisladas](verification.md#unity) desde la raíz. Si falta un recurso o falla la importación, registra el bloqueo; un preflight correcto no sustituye esa comprobación.
+
+## Arquitectura y flujo de datos
+
+```text
+ESP-01S + ICM-20948 → ESP-NOW → ESP32 DevKit V1 → USB serial → Captura Unity
+                                                               ↓
+                                            Avatar → CSV y vídeo del avatar
+                                                       ↓
+                                  Referencia CSV + sesión evaluada → FastDTW
+                                                       ↓
+                                          Reporte y barras en Unity, PNG
 ```
-[ESP-01S + ICM-20948]  --ESP-NOW-->  [ESP32 DevKit V1]  --USB 1 Mbps-->  [SINCO]
-        firmware b                    firmware a                        aplicación Unity
-                                                                              |
-                                                                        PlayerPrefs
-                                                                              |
-                                                                     [presets de ejes]
+
+- **Nodos corporales.** [`sketch_oct23b`](../sketch_oct23b/sketch_oct23b.ino) lee el ICM-20948 por I²C (`GPIO0` SDA, `GPIO2` SCL), compensa el sesgo del giroscopio al arrancar y transmite a unos 60 Hz por nodo. Usa ESP-NOW en canal 1 y paquetes de 22 bytes: secuencia de 16 bits, nueve componentes vectoriales y temperatura, estas últimas como enteros de 16 bits con signo. `receiverAddress` debe coincidir con la MAC del receptor. El ESP-01S se alimenta a 3,3 V.
+- **Receptor.** [`sketch_oct23a`](../sketch_oct23a/sketch_oct23a.ino) recibe, verifica el tamaño del paquete, encola y envía una línea ASCII `{MAC,timestamp,ax,ay,az,gx,gy,gz,mx,my,mz,t}` por USB serial a **1.000.000 baudios, 8N1, sin control de flujo**, terminada en `\n`. La MAC identifica al nodo emisor y el tiempo está en ms desde el primer paquete recibido, según el reloj del receptor. Las unidades son g para aceleración, °/s para giro, µT para campo magnético y °C para temperatura. La velocidad de subida de firmware es independiente de este enlace. El receptor requiere el core Arduino ESP32 3.x y el nodo el core ESP8266 (3.1.2 en la receta del proyecto); para conexión y flasheo, véase [la referencia de hardware](../AGENTS.md#8-cómo-flashear-y-probar).
+- **Inicio y Captura.** `ConfigurarEscenaEjercicio` resuelve el catálogo y la selección. Captura aplica el perfil a una copia de `SensorConfig`, compartida por `Conexion`, el avatar Humanoid, los paneles y el grabador. `Conexion` valida la MAC y convierte la telemetría en orientación con Madgwick 6-DoF. El magnetómetro llega como telemetría pero el filtro usa acelerómetro y giroscopio. Los cambios de MAC y ejes se guardan por perfil; el modo manual mantiene sus propias claves. El [gestor de presets PowerShell](presets.md) escribe los mapas manuales en PlayerPrefs; no configura los perfiles de Unity.
+- **Comparación.** `ComparadorSesionesMoCap` recibe el CSV recién capturado o los dos archivos elegidos. Lanza el analizador, consume su reporte y el JSON de stdout (`__JSON_DATA__:`) y presenta las barras con `GraficoSimilitudMoCap` (uGUI y TextMesh Pro). El analizador compara ángulos del avatar en grados, no las tramas del puerto. La [referencia de sesiones](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) centraliza cabeceras, compatibilidad, cálculo, límites y recetas de auxiliares.
+
+### Diagnóstico del enlace serie
+
+En Windows, comprueba el controlador Silicon Labs CP210x si no aparece el receptor. Desde la raíz, con la aplicación fuera de Captura y Arduino sin usar ese puerto, puedes identificar un nodo encendido a la vez (sustituye `COM3` por el puerto real):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\macs_esp01.ps1 -Modo Receptor -PuertoReceptor COM3 -Segundos 30
 ```
 
-### 1. Nodos ESP-01S
+El script muestra MAC y número de inventario si existe; sobrescribe `macs_detectadas.csv` en la raíz cuando registra resultados. Para el flasher y la auditoría, consulta [los modos de lectura](../AGENTS.md#84-script-para-obtener-macs-sin-arduino).
 
-- Leen el ICM-20948 por I2C (SDA GPIO0, SCL GPIO2).
-- Empaquetan 22 bytes: `seq`, 9 valores `int16`, temperatura.
-- Transmiten a 60 Hz por ESP-NOW al receptor.
-- Calibran el sesgo del giroscopio al arrancar.
+En SINCO, `GestorConfiguracionInicial` restaura `MoCap_COM` y solo lo escribe al guardar. `Conexion` abre exclusivamente el COM solicitado; un hilo por intento lee y libera el puerto. El reintento invalida las lecturas anteriores y conserva el estado de orientación y el montaje; guardar asignaciones o mapas mantiene la reinicialización de orientación de ese flujo. `VistaCapturaMoCap` presenta por separado el estado del puerto, la recepción de tramas válidas y la señal reciente de las MAC asignadas. La consola identifica el puerto abierto con `[SISTEMA CONEXION]` y registra los errores del enlace con `[SERIAL]`.
 
-### 2. Receptor ESP32
+## Calibración
 
-- Recibe paquetes de todos los nodos y los encola.
-- Convierte a texto: `{MAC,timestamp,ax,ay,az,gx,gy,gz,mx,my,mz,t}`.
-- Serial USB a 1.000.000 baudios.
-- No filtra por MAC; la app identifica cada nodo.
+Los mapas `x`, `-x`, `y`, `-y`, `z`, `-z` definen la permutación y los signos iniciales del slot. Repite el montaje físico al reutilizarlos. **C** en Captura solicita una referencia persistente de montaje mediante la pose y las lecturas del momento. Se recupera por **slot + hueso + MAC**; no se guarda para sensores fuera de línea o para tramas antiguas que ya traen un cuaternión. En slots calibrados, la rama de montaje utiliza una conversión fija de ejes, independiente de esos mapas.
 
-### 3. Aplicación Unity
+La gravedad da una referencia de inclinación, pero no fija el rumbo en 6-DoF. El offset corrige la relación sensor–hueso cuando se conserva el marco de arranque; una T-pose quieta no corrige un rumbo inicial desconocido ni evita la deriva de yaw. Consulta [el filtro de reposo, la fórmula y la receta de arranque](unity-roadmap.md#h-005--calibración-de-montaje-persistente-por-slot). La prueba física del sensor **#4** y la recuperación del neutro tras reiniciar permanecen [en pausa](traslado-unity.md#retomar-h-005).
 
-- Lee el serial, valida MAC y parsea CSV.
-- Aplica Madgwick local 6-DoF.
-- Mueve el avatar Humanoid.
-- Guarda MACs y mapas de ejes en PlayerPrefs.
-- En las fuentes actuales, el menú ofrece perfiles de ejercicio. `ConfigurarEscenaEjercicio` lee catálogo y preferencias de Unity y entrega el perfil a Captura o Comparación. Captura aplica los slots a una copia de `SensorConfig`, compartida por conexión, avatar, grabador y paneles. La referencia de montaje H-005 se recupera para el mismo slot, hueso y MAC.
-- Comparación alinea series de ángulos con DTW mediante el auxiliar Python y destaca las articulaciones configuradas en el perfil cuando hay datos en ambos CSV.
-- Las fuentes de trabajo están en `Tesis Unity\Assets\Scripts\`. Ver [el estado de recuperación](unity-roadmap.md).
+## Añadir un perfil
 
-### 4. Presets de ejes
+1. Duplica un asset de `Assets/Resources/PerfilesEjercicio/` o usa **Create → MoCap → Perfil de ejercicio** en esa carpeta. Conserva un nombre de archivo único y estable: identifica la selección y los ajustes. Puedes cambiar el **Nombre** visible y la **Familia**.
+2. Selecciona seis slots distintos de `ConfiguracionSensores`, con sus nombres exactos, huesos y MAC sin duplicados (por inventario o explícitas). Ajusta los mapas al montaje. Los mapas iniciales `x, z, -y` de los perfiles entregados no constituyen una calibración.
+3. Define vista, distancia y altura de la cámara; habilita **Admite Sin Carga Externa** si es útil ensayar el mismo gesto sin peso añadido. Asigna un CSV de referencia sin datos personales y marca **Referencia Sintética** si es un ejemplo. Identifica las articulaciones a destacar por sus encabezados exactos.
+4. Comprueba el menú y prueba la comparación. El menú omite un perfil si falla la resolución de slots o el CSV no tiene filas de datos; consulta `[MoCap Perfil]` en la consola. La comprobación de columnas y ángulos finitos ocurre al comparar. Solo se destacan articulaciones presentes en ambos CSV.
 
-- `presets/presets_ejes.json` define 13 slots y ejercicios de 6 slots.
-- `capturar_preset_ejes.ps1` lee los mapas actuales de PlayerPrefs y los guarda.
-- `aplicar_preset_ejes.ps1` escribe los mapas del ejercicio en PlayerPrefs.
-- Es la vía sin recompilar para "predeterminar" ejes por parte del cuerpo.
+## Referencias de trabajo
 
-### 5. Arnés
-
-- `init.ps1` valida el entorno.
-- `feature_list.json` controla el alcance.
-- `progress/` conserva el estado.
-- `.agents/` define roles.
-- `tests/` demuestra que los scripts funcionan.
-
-## Decisiones
-
-- **El enlace serial del receptor a la PC usa 1 Mbps.** La opción `Upload Speed` del IDE (por ejemplo, 921600) solo se aplica al cargar firmware.
-- **El paquete actual es de 22 bytes.** El código viejo de 20 bytes no es compatible.
-- **La app instalada es un build de Unity.** Los cambios en `Assets/Scripts` se incorporan al generar e instalar un nuevo build.
-- **La identidad de almacenamiento sigue siendo `DefaultCompany` / `Tesis`.** SINCO es la marca visible en las escenas actuales. La versión instalada 5.1.2 y su copia archivada conservan el nombre Tesis MoCap y comparten `Player.log`. Se conservan las claves de PlayerPrefs y los destinos del gestor de presets. En el Editor, `Registros_MoCap` sigue junto a `Assets`; en el ejecutable, junto a `Tesis_Data`. El cambio de marca no requiere migración.
-- **Los presets se atan al slot corporal**, no al sensor físico, porque los sensores son intercambiables.
-- **Los mapas iniciales y el montaje calibrado cumplen funciones distintas.** El ejecutable archivado 5.1.2 trae auto-calibración T-pose; las fuentes actuales también pueden guardar una referencia explícita de montaje por slot, hueso y MAC (ver [el estado de recuperación](unity-roadmap.md)).
-
-## Riesgos conocidos
-
-- Conflicto de puerto COM entre Arduino y Tesis.
-- MAC mal digitada o no registrada en la app.
-- Sensores montados con orientaciones distintas.
-- App compilada sin proyecto fuente disponible.
-- Nodos ESP-01S con flash de 1 MB y alimentación de 3.3 V.
+- [Verificación y evidencia](verification.md): comprobaciones estáticas, banco aislado, suite DTW y criterios de cierre.
+- [Traslado en Windows](traslado-unity.md): recursos de la copia USB y protocolo pendiente del sensor #4.
+- [Manuales y archivos históricos](manuales/README.md): contexto de las entregas anteriores y enlaces a las guías vigentes.
+- [Convenciones](conventions.md) y [arnés](harness.md): flujo de contribución.

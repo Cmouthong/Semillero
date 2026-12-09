@@ -41,8 +41,10 @@ public static partial class VerificarPerfilEjercicio
     private static int desdeFrame;
     private static double limite;
     private static readonly bool OverlayCaptura = Environment.GetCommandLineArgs().Contains("-mocapCapturaOverlay");
+    private static readonly bool OverlayComparacion = Environment.GetCommandLineArgs().Contains("-mocapComparacionOverlay");
     private static readonly string TamanoOverlay = Environment.GetCommandLineArgs()
-        .SkipWhile(arg => arg != (OverlayCaptura ? "-mocapCapturaOverlay" : "-mocapInicioOverlay")).Skip(1).FirstOrDefault();
+        .SkipWhile(arg => arg != (OverlayComparacion ? "-mocapComparacionOverlay" :
+            OverlayCaptura ? "-mocapCapturaOverlay" : "-mocapInicioOverlay")).Skip(1).FirstOrDefault();
     private static Vector2Int resolucionOverlay;
     private static bool overlayComprobado;
 
@@ -71,6 +73,7 @@ public static partial class VerificarPerfilEjercicio
         if (!Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir"))
         {
             PlayerPrefs.DeleteAll();
+            PlayerPrefs.SetString("MoCap_COM", OverlayCaptura ? PuertoSerieSimulado.Ausente : PuertoSerieSimulado.Alternativo);
             PlayerPrefs.SetString("MoCap_MAC_Cadera", MacManual);
             PlayerPrefs.SetString("MoCap_MapX_Cadera", "-z");
             PlayerPrefs.SetString("MoCap_MapX_Pecho", "-x");
@@ -235,7 +238,7 @@ public static partial class VerificarPerfilEjercicio
         var vista = EditorWindow.GetWindow(tipoVista, false, null, true);
         tipoVista.GetMethod("SizeSelectionCallback", instancia).Invoke(vista, new object[] { indice, null });
         vista.Repaint();
-        Siguiente(Menu, OverlayCaptura ? ProbarOverlayCaptura : Inicio);
+        Siguiente(Menu, OverlayComparacion ? AbrirComparacionH024 : OverlayCaptura ? ProbarOverlayCaptura : Inicio);
     }
 
     private static bool VerificarOverlayReal(Canvas canvas, string etiqueta)
@@ -519,6 +522,9 @@ public static partial class VerificarPerfilEjercicio
     {
         Exigir(File.Exists(ruta) && ruta.Contains("Proyecto MoCap"), "No se escribió la sesión en la ruta con espacios.");
         var video = Buscar<GrabadorVideoMoCap>();
+        var calibrar = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
+        var resultadoMontaje = TextoInicio("Resultado de montaje");
+        string antes = resultadoMontaje.text;
         // Ejercita la espera real del grabador con un proceso sin vídeo ni acceso a sensores.
         var inicio = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /c more > nul")
         {
@@ -537,6 +543,8 @@ public static partial class VerificarPerfilEjercicio
             {
                 Exigir(video.Ocupado && !CompararCaptura().gameObject.activeInHierarchy &&
                     TextoGuardado().Contains("Finalizando vídeo"), "Comparación se ofrece antes del cierre del vídeo.");
+                Exigir(!calibrar.interactable, "Calibrar montaje siguió habilitado durante el cierre del vídeo.");
+                calibrar.onClick.Invoke();
                 CompararCaptura().onClick.Invoke();
                 Buscar<Controlador_paneles>().RegresarAConfiguracion();
             }
@@ -555,6 +563,7 @@ public static partial class VerificarPerfilEjercicio
                 return;
             }
             var boton = CompararCaptura();
+            Exigir(resultadoMontaje.text == antes, "La calibración solicitada mientras finalizaba vídeo se ejecutó.");
             Exigir(boton.isActiveAndEnabled && boton.IsInteractable() &&
                 TextoGuardado().Contains("Sesión guardada") && TextoGuardado().Contains(Path.GetFileName(ruta)),
                 "El CSV guardado no habilitó la acción después del vídeo.");
@@ -604,7 +613,7 @@ public static partial class VerificarPerfilEjercicio
             ElegirCsv("Elegir sesión evaluada", ruta);
             comparador.inputArchivoBase.text = "   ";
             ElegirCsv("Elegir referencia", null);
-            Pulsar("EjecutarComparacion");
+            Pulsar("ActivarAccionComparacion");
             Siguiente(Comparacion, VerificarSinReferencia);
         }
 
@@ -617,14 +626,14 @@ public static partial class VerificarPerfilEjercicio
                 !Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                 "Borrar la referencia no detuvo el análisis, dejó su aviso sintético o cambió la ruta evaluada.");
             comparador.inputArchivoComparar.text = "";
-            Pulsar("EjecutarComparacion");
+            Pulsar("ActivarAccionComparacion");
             Exigir(comparador.textResultados.text.Contains("Selecciona los CSV de referencia y evaluado"),
                 "Si faltan ambos archivos, deben identificarse ambos campos.");
             comparador.inputArchivoComparar.text = ruta;
             comparador.inputArchivoBase.text = nombreReferencia;
             Exigir(comparador.textResultados.text.Contains("CSV sintético"), "No volvió el aviso al elegir el CSV del perfil.");
             SometerComparacion("Iniciar comparación");
-            Siguiente(Comparacion, VerificarResultadoDirecto);
+            EsperarAnalisis(VerificarResultadoDirecto);
         }
 
         void VerificarResultadoDirecto()
@@ -656,8 +665,8 @@ public static partial class VerificarPerfilEjercicio
             Exigir(comparador.inputArchivoBase.text == otraReferencia && comparador.inputArchivoComparar.text == otroEvaluado &&
                 !comparador.textResultados.text.Contains("CSV sintético"),
                 "El selector perdió una ruta absoluta o confundió la referencia real con el ejemplo de igual nombre.");
-            Pulsar("EjecutarComparacion");
-            Siguiente(Comparacion, VerificarSustitutos);
+            Pulsar("ActivarAccionComparacion");
+            EsperarAnalisis(VerificarSustitutos);
         }
 
         void VerificarSustitutos()
@@ -673,8 +682,8 @@ public static partial class VerificarPerfilEjercicio
                 $"No se usaron las rutas sustitutas de igual nombre: {comparador.textResultados.text}");
             SometerComparacion("Cambiar archivos");
             comparador.inputArchivoComparar.text = Path.GetFileName(ruta);
-            Pulsar("EjecutarComparacion");
-            Siguiente(Comparacion, VerificarNombreSinCarpeta);
+            Pulsar("ActivarAccionComparacion");
+            EsperarAnalisis(VerificarNombreSinCarpeta);
         }
 
         void VerificarNombreSinCarpeta()
@@ -800,6 +809,15 @@ public static partial class VerificarPerfilEjercicio
         });
         foreach (var control in selectores)
             VerificarPuntero(control);
+        if (resultados)
+        {
+            var ayuda = TextoInicio("Ayuda de similitud");
+            VerificarTextoVisible(ayuda);
+            Exigir(ayuda.text.Contains("ángulos más parecidos") && ayuda.text.Contains("No mide fuerza") &&
+                ayuda.textBounds.size.x <= ayuda.rectTransform.rect.width &&
+                !RectEnPantalla(ayuda.rectTransform).Overlaps(RectEnPantalla(aviso.GetComponent<RectTransform>())),
+                "La ayuda de resultados no cabe, omite el alcance o tapa el aviso sintético.");
+        }
         if (!resultados)
         {
             comparador.inputArchivoBase.Select();
@@ -993,10 +1011,10 @@ public static partial class VerificarPerfilEjercicio
         return Rect.MinMaxRect(inferior.x, inferior.y, superior.x, superior.y);
     }
 
-    private static void InyectarTrama(Conexion conexion, string mac)
+    private static void InyectarTrama(Conexion conexion, string mac, int giro = 0)
     {
         typeof(Conexion).GetMethod("ProcessData", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(conexion, new object[] { $"{{{mac},500,0,0,1,0,0,0,20,10,30,25}}" });
+            .Invoke(conexion, new object[] { $"{{{mac},500,0,0,1,{giro},0,0,20,10,30,25}}" });
     }
 
     private static void VerificarEdicionBanca()
@@ -1134,19 +1152,14 @@ public static partial class VerificarPerfilEjercicio
         Exigir(comparador.inputArchivoBase.text == referencia.name + ".csv", "Comparación no precargó la referencia.");
         File.WriteAllBytes(Path.Combine(Registros(), ArchivoEvaluado), referencia.bytes);
         comparador.inputArchivoComparar.text = ArchivoEvaluado;
-        Pulsar("EjecutarComparacion");
-        Siguiente(Comparacion, VerificarResultado);
+        Pulsar("ActivarAccionComparacion");
+        EsperarAnalisis(VerificarResultado);
 
         void VerificarResultado()
         {
             var grafico = Buscar<GraficoSimilitudMoCap>();
             var codo = grafico.transform.Find("Codo Izq");
             var hombro = grafico.transform.Find("Hombro Izq");
-            if (!codo.gameObject.activeSelf && comparador.textResultados.text.StartsWith("Iniciando", StringComparison.Ordinal))
-            {
-                paso = VerificarResultado;
-                return;
-            }
             Exigir(codo.gameObject.activeSelf && hombro.gameObject.activeSelf &&
                 codo.Find("Pista/Barra").GetComponent<Image>().color != hombro.Find("Pista/Barra").GetComponent<Image>().color,
                 $"No se dibujaron las articulaciones y el resaltado: {comparador.textResultados.text}");
@@ -1166,11 +1179,11 @@ public static partial class VerificarPerfilEjercicio
                     string aviso = sinReferencia.textResultados.text;
                     Exigir(aviso.Contains(PerfilSinCsv) && aviso.Contains("CSV de referencia") && aviso.Contains("manualmente"),
                         "Comparación no explicó la referencia faltante.");
-                    Pulsar("EjecutarComparacion");
+                    Pulsar("ActivarAccionComparacion");
                     Exigir(sinReferencia.textResultados.text.Contains("Selecciona los CSV de referencia y evaluado"),
                         "Los campos vacíos no deberían permitir iniciar con los nombres genéricos.");
                     sinReferencia.inputArchivoComparar.text = ArchivoEvaluado;
-                    Pulsar("EjecutarComparacion");
+                    Pulsar("ActivarAccionComparacion");
                     Exigir(sinReferencia.textResultados.text.Contains("Selecciona un CSV de referencia") &&
                         sinReferencia.inputArchivoComparar.text == ArchivoEvaluado,
                         "Una referencia faltante debe identificarse sin cambiar el evaluado.");
@@ -1286,6 +1299,16 @@ public static partial class VerificarPerfilEjercicio
         paso = siguiente;
         desdeFrame = Time.frameCount + 6;
         limite = EditorApplication.timeSinceStartup + 75;
+    }
+
+    private static void EsperarAnalisis(Action siguiente)
+    {
+        Siguiente(Comparacion, Comprobar);
+        void Comprobar()
+        {
+            if (GameObject.Find("Cancelar análisis") != null) paso = Comprobar;
+            else siguiente();
+        }
     }
 
     private static void Avanzar()

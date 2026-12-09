@@ -76,10 +76,11 @@ public class GraficoSimilitudMoCap : MonoBehaviour
     {
         RectTransform panel = (RectTransform)transform;
         CrearImagen(panel, "Fondo", Fondo, 0f, 0f, 1f, 1f);
-        var titulo = CrearCabecera(panel, "Similitud angular", 22f, Texto, 12f, 25f);
+        var titulo = CrearCabecera(panel, "Similitud angular", 22f, Texto, 7f, 23f);
         if (fuenteEncabezados != null) titulo.font = fuenteEncabezados;
         else titulo.fontStyle = FontStyles.Bold;
-        CrearCabecera(panel, "Por articulación · DTW", 13f, Secundario, 39f, 18f);
+        CrearCabecera(panel, "Más alto: ángulos más parecidos (DTW).\nNo mide fuerza ni calidad técnica.",
+            12f, Secundario, 30f, 29f).name = "Ayuda de similitud";
         estado = CrearCabecera(panel, "Sin datos de similitud", 14f, Secundario, 67f, 20f);
         leyenda = CrearTexto(panel, "Cian: destacada en el perfil", TextAlignmentOptions.MidlineLeft, 12f, Destacado,
             0f, 0f, 1f, 0f);

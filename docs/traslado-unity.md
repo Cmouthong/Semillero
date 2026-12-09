@@ -7,11 +7,7 @@
 - El receptor ESP32 con su cable USB de datos, el sensor #4 cargado y el soporte con la guía de 30°. Lleva los otros cinco nodos si vas a probar el sistema completo.
 - `Banco-H005/`: scripts del verificador físico y evidencia de la sesión. `Opcional/` incluye el controlador del receptor CP210x y puede contener un analizador de una entrega anterior.
 
-En el otro equipo, copia la carpeta de la USB a un disco local con una ruta corta, por ejemplo `C:\MoCap`. Instala **Unity Hub y Unity Editor 6000.5.8f1** y activa la licencia de la cuenta de destino. Unity necesita acceso a sus paquetes en la primera importación; puede tardar mientras reconstruye `Library`. No hace falta copiar `Library`, `Temp`, `Logs`, `UserSettings` ni la instalación de Unity.
-
-Añade `Tesis Unity/` en Unity Hub y deja terminar la importación de paquetes. Desde la raíz del repositorio, ejecuta `powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1 -RequireUnity` y abre `Assets/Scenes/MenuPrincipal.unity`. Si Windows no reconoce el receptor, instala el controlador Silicon Labs CP210x. Consulta el COM asignado; el proyecto permite indicarlo en Captura, pero el verificador físico actual exige **COM3**. Cierra el Monitor Serie de Arduino y cualquier otra aplicación que utilice ese puerto.
-
-Para usar **Comparación**, instala las dependencias de Python o genera `Tesis Unity/codigos python/analizador_mocap_dtw.exe` con `compilar_analizador.py`. Consulta [Registro y análisis de sesiones](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-auxiliar-autónomo) para los comandos. Si ya generaste ese auxiliar desde la versión que vas a trasladar, puedes llevarlo junto al proyecto. `Opcional/comparar_sesiones.exe` corresponde a la entrega anterior. El ejecutable instalado de Tesis MoCap 5.1.2 es un producto aparte y se distribuye mediante su instalador autorizado.
+En el otro equipo, copia la carpeta de la USB a un disco local con una ruta corta y sigue el [arranque desde una copia limpia](architecture.md#arranque-desde-una-copia-limpia). Si ya generaste `analizador_mocap_dtw.exe` desde la versión que vas a trasladar, puedes llevarlo junto al proyecto en `Tesis Unity/codigos python/`. `Opcional/comparar_sesiones.exe` y **Tesis MoCap 5.1.2** corresponden a entregas anteriores. Consulta el [diagnóstico serie](architecture.md#diagnóstico-del-enlace-serie) para configurar el COM de destino; el verificador físico del #4 exige **COM3**.
 
 ## Retomar H-005
 

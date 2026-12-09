@@ -2,6 +2,8 @@
 
 ## Obligatoria al iniciar y al cerrar
 
+Ejecuta los comandos de PowerShell de esta guía desde la raíz del repositorio.
+
 ```powershell
 .\init.ps1
 ```
@@ -33,7 +35,7 @@ El resultado de CI cubre el arnés, los presets en un registro temporal y las pr
 | Escenas, scripts o perfiles de Unity | `.\init.ps1 -RequireUnity`, banco de perfiles en una copia aislada y resultado del recorrido afectado en el Editor. |
 | Comparación DTW o compatibilidad de CSV | `python .\tests\verificar_analizador.py`. Si se entrega un auxiliar actualizado, repetir con `--ejecutable`. |
 | Firmware, enlace serial o montaje físico | Compilación para la placa afectada y mediciones del banco aplicable: puerto, nodos, muestras, descartes o ángulos, según los criterios de la tarea. |
-| Distribuible de Windows | Build en copia limpia y [prueba del ejecutable](#distribuible-de-windows). |
+| Distribuible de Windows (en pausa) | Al retomarlo, build en copia limpia y [prueba del ejecutable](#distribuible-de-windows). |
 
 En el informe de revisión, asocia cada criterio de aceptación a un comando u observación y su resultado. Indica qué quedó sin verificar y por qué. Cuando la prueba use telemetría sintética, deja explícito qué parte del recorrido se ejercitó. Para citar CI como evidencia, enlaza una ejecución del mismo commit.
 
@@ -89,25 +91,34 @@ Para tareas del proyecto Unity, al iniciar y al cerrar:
 
 Verifica los archivos de proyecto, la versión exacta del editor de `ProjectVersion.txt`, la lista de escenas habilitadas y las referencias externas por GUID de escenas y prefabs. Usa `-UnityEditorPath` con la ruta completa a `Unity.exe` si el editor correcto no está bajo la ruta predeterminada de Unity Hub. Las dependencias deben estar presentes localmente para resolver sus GUID; en una copia recién clonada, Unity todavía tiene que descargar los paquetes del manifiesto.
 
-Para verificar cambios en el Editor:
+Para verificar cambios en el Editor, sigue el [arranque desde una copia limpia](architecture.md#arranque-desde-una-copia-limpia). La comprobación estática no inicia el Editor ni acredita una compilación; si falta un recurso externo o la licencia, registra el bloqueo.
 
-1. Usa un clon o copia de trabajo nueva, sin `Library`, `UserSettings` ni builds. Instala la versión declarada por el proyecto con Unity Hub, activa la licencia del editor y recupera los assets faltantes con sus `.meta` según [el inventario](unity-roadmap.md).
-2. Abre `Tesis Unity/` con la versión declarada por el proyecto. Deja que el editor resuelva paquetes e importe assets. Comprueba que no haya errores de compilación ni componentes o prefabs faltantes. Ejecuta `.\init.ps1 -RequireUnity` tras la importación.
+Para probar el catálogo sin sensores, instala las [dependencias del analizador](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador) en el `python.exe` accesible en `PATH` y ejecuta:
 
-El chequeo estático no inicia el editor ni acredita una compilación. Mientras falten los originales, registra la comprobación como bloqueada.
+```powershell
+.\tests\run_perfil_ejercicio.ps1
+```
 
-Para probar el catálogo sin sensores, ejecuta `.\tests\run_perfil_ejercicio.ps1` con las dependencias de [Registro y análisis de sesiones](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) accesibles para `python.exe`. El banco crea una copia de Unity con PlayerPrefs independientes y bloquea solo en la copia la apertura serial y el vídeo. Verifica navegación, ampliación por asset, persistencia, montaje de prueba, captura CSV, comparación y copia de auxiliares sin generar un build. También comprueba que el catálogo rechace una referencia nula o con solo cabecera.
+El banco crea una copia de Unity con PlayerPrefs independientes. Solo en la copia sustituye la enumeración y la E/S del puerto por un simulador y desactiva la codificación de vídeo. Verifica navegación, ampliación por asset, persistencia, montaje de prueba, captura CSV, comparación y copia de auxiliares sin generar un build. También comprueba que el catálogo rechace una referencia nula o con solo cabecera. Conserva los logs `importar.log`, `perfiles.log` y `reinicio.log` de la carpeta temporal que anuncia el comando. `-UnityEditorPath` admite un Editor instalado en otra ruta y `-PythonPath` permite aportar un directorio adicional de módulos Python (no la ruta a `python.exe`).
 
 Para repetir la comprobación de foco, listas y navegación de Inicio a 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayInicio`. El banco comprueba las dimensiones efectivas del Game View en un escritorio Windows aislado y envía eventos de Unity; la prueba base ya cubre 640 × 480. Al terminar las pruebas y cerrar los procesos de la copia, se puede eliminar su `Library` conservando logs y capturas.
 
-Para repetir el recorrido de Preparación y Captura con telemetría sintética en el Game View efectivo de 640 × 480, 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayCaptura`. Comprueba puertos y MAC como campos editables, ejes, foco, atajos con teclado sintético, encuadre del avatar y entrega del CSV a Comparación. El banco simula la espera de vídeo y comprueba un fotograma de cámara; no codifica un MP4.
+Para repetir el recorrido de Preparación y Captura con telemetría sintética en el Game View efectivo de 640 × 480, 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayCaptura`. Comprueba fallos de apertura y lectura simulados, reintento, cierre demorado entre escenas, validación de tramas y estados por fila; usa el hilo y el parser de la aplicación. También cubre ejes, foco, atajos, encuadre y entrega del CSV a Comparación. Cada tamaño exige `[H-023] PASS Connection` y `[H-022] PASS Overlay`. El banco simula la espera de vídeo y comprueba un fotograma de cámara; no codifica un MP4.
+
+`-VerificarOverlayCaptura` exige también `[H-025] PASS Captura` en cada tamaño. Comprueba que **Calibrar montaje (C)** guarda una referencia con señal sintética quieta, explica falta de señal o de reposo, y no queda pendiente al salir. Desde ambos orígenes de **Ajustar ejes**, comprueba la edición individual y global, el descarte, el guardado y el regreso al foco de origen. Conserva los PNG del resultado de montaje junto a los de Captura. Para comprobar además el cálculo y la recuperación de la referencia en procesos distintos, ejecuta `.\tests\unity_h005.ps1 -Directorio <ruta-nueva-fuera-del-repositorio>` sin `-CsvReposo` para usar únicamente datos sintéticos.
+
+Para repetir Comparación en esos tres tamaños efectivos, añade `-VerificarOverlayComparacion`. Requiere PyInstaller, además de las dependencias de DTW, accesible desde `python.exe` (puede estar en `PYTHONPATH`). El banco compila un auxiliar `--onefile` de prueba dentro de la carpeta aislada. Comprueba frames y foco durante una espera lenta, drenaje de stdout y stderr, terminación de los PID del padre y su trabajador al cancelar, al cambiar programáticamente la selección y al salir, y borrado de su extracción. También comprueba errores por fila, fallo del auxiliar, respaldo Python y un reintento con DTW real; cada tamaño exige `[H-024] PASS Overlay`. Conserva `comparacion-*.log` y las capturas de la espera, cancelación y resultados. El banco no genera un ejecutable de SINCO.
+
+En el resultado del análisis, el mismo recorrido verifica que la ayuda de similitud angular sea legible y no cubra el aviso de referencia sintética.
 
 Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
 
 ### Distribuible de Windows
 
+En pausa. Estos pasos quedan para cuando se retome:
+
 1. En la copia limpia, abre el perfil de build de Windows y comprueba que el menú sea la escena inicial y estén habilitadas las escenas de captura y comparación. Genera el ejecutable en `Tesis Unity/Builds/`.
-2. Abre el ejecutable y prueba **menú → captura → menú → comparación**. En comparación, selecciona dos CSV de prueba y pulsa **Iniciar**: comprueba que aparezcan el reporte y las barras para las articulaciones presentes en ambos archivos. Registra versión del editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
+2. Abre el ejecutable y prueba **menú → captura → menú → comparación**. En comparación, selecciona dos CSV de prueba y pulsa **Iniciar comparación**: comprueba que aparezcan el reporte y las barras para las articulaciones presentes en ambos archivos. Registra versión del Editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
 
 ## Criterio de done
 

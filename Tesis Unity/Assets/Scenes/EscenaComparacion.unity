@@ -469,7 +469,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.22745098, g: 0.37647059, b: 0.47058824, a: 1}
     m_PressedColor: {r: 0.15294118, g: 0.27843137, b: 0.36470588, a: 1}
     m_SelectedColor: {r: 0.25490196, g: 0.41960784, b: 0.51372549, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.062745098, g: 0.11372549, b: 0.16862745, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -602,7 +602,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.22745098, g: 0.37647059, b: 0.47058824, a: 1}
     m_PressedColor: {r: 0.15294118, g: 0.27843137, b: 0.36470588, a: 1}
     m_SelectedColor: {r: 0.25490196, g: 0.41960784, b: 0.51372549, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.062745098, g: 0.11372549, b: 0.16862745, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -1111,7 +1111,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.098039216, g: 0.17647059, b: 0.25098039, a: 1}
     m_PressedColor: {r: 0.098039216, g: 0.17647059, b: 0.25098039, a: 1}
     m_SelectedColor: {r: 0.16078431, g: 0.29803922, b: 0.38039216, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.062745098, g: 0.11372549, b: 0.16862745, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -1755,7 +1755,7 @@ MonoBehaviour:
   m_ScrollWheelAction: {fileID: 6240969308177333660, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
   m_TrackedDevicePositionAction: {fileID: 6564999863303420839, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
   m_TrackedDeviceOrientationAction: {fileID: 7970375526676320489, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
-  m_DeselectOnBackgroundClick: 1
+  m_DeselectOnBackgroundClick: 0
   m_PointerBehavior: 0
   m_CursorLockBehavior: 0
   m_ScrollDeltaPerTick: 6
@@ -1824,6 +1824,13 @@ MonoBehaviour:
   panelEstado: {fileID: 1261}
   iniciar: {fileID: 1232}
   cambiarArchivos: {fileID: 1322}
+  volver: {fileID: 1132}
+  gestorMenu: {fileID: 1366928666}
+  elegirBase: {fileID: 587598521}
+  elegirEvaluado: {fileID: 393872612}
+  etiquetaBase: {fileID: 1212}
+  etiquetaEvaluado: {fileID: 1222}
+  estadoAccion: {fileID: 1242}
   fuenteTexto: {fileID: 11400000, guid: 3c49e43d11b43474da9961333c387c05, type: 2}
   panelReporte: {fileID: 1407412876}
   inputArchivoBase: {fileID: 1878275323}
@@ -2126,7 +2133,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.098039216, g: 0.17647059, b: 0.25098039, a: 1}
     m_PressedColor: {r: 0.098039216, g: 0.17647059, b: 0.25098039, a: 1}
     m_SelectedColor: {r: 0.16078431, g: 0.29803922, b: 0.38039216, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.062745098, g: 0.11372549, b: 0.16862745, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -2773,8 +2780,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1366928666}
-        m_TargetAssemblyTypeName: GestorMenuPrincipal, Assembly-CSharp
+      - m_Target: {fileID: 1366928667}
+        m_TargetAssemblyTypeName: ComparadorSesionesMoCap, Assembly-CSharp
         m_MethodName: IrAlMenuPrincipal
         m_Mode: 1
         m_Arguments:
@@ -3596,7 +3603,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.63137255, g: 0.92156863, b: 0.97647059, a: 1}
     m_PressedColor: {r: 0.29411765, g: 0.73333333, b: 0.85490196, a: 1}
     m_SelectedColor: {r: 0.77254902, g: 0.95294118, b: 0.98823529, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.6627451, g: 0.72941176, b: 0.78431373, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -3617,7 +3624,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1366928667}
         m_TargetAssemblyTypeName: ComparadorSesionesMoCap, Assembly-CSharp
-        m_MethodName: EjecutarComparacion
+        m_MethodName: ActivarAccionComparacion
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

@@ -1,6 +1,8 @@
 # Roadmap Unity
 
-## Estado de la entrega
+El arranque y la arquitectura vigentes están en la [guía técnica de SINCO](architecture.md). Esta página conserva el inventario de recuperación, el procedimiento detallado de montaje y las notas de planificación anteriores.
+
+## Historial de recuperación
 
 `Tesis Unity/` es la fuente de trabajo. Se conservaron los siete scripts C# entregados en `Assets/Scripts` y se añadieron doce desde `Scripts_Unity`, con sus GUID originales. `ControladorHuesosMoCap`, `Conexion` y `MadgwickAHRS` ya están recuperados y el proyecto compila en Unity 6000.5.8f1.
 
@@ -38,7 +40,9 @@ Madgwick 6-DoF observa la gravedad y puede integrar giros relativos, pero **una 
 
 El banco programático de [H-005](../progress/impl_H-005.md) verifica dos ejes y persistencia entre procesos de Editor. La validación con el sensor físico se coordina aparte.
 
-## H-006 — Selector de perfil de ejercicio
+## H-006 — Selector de perfil de ejercicio (diseño histórico)
+
+Para la configuración vigente, consulta [Añadir un perfil](architecture.md#añadir-un-perfil).
 
 Objetivo: elegir "Press banca plano", "Sentadilla", etc. y que la app cargue:
 

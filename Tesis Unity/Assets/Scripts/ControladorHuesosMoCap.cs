@@ -252,17 +252,18 @@ public class ControladorHuesosMoCap : MonoBehaviour
     private float tiempoPrimerDato = 0f;
     private bool pendingCalibrarTPose = false;
     private bool pendingCargarConfig = false;
+    internal System.Action SolicitarCalibracionDesdeUI { private get; set; }
 
     void Update()
     {
-        // Captura inmediata de tecla C (Calibrar T-Pose) y R (Recargar configuración)
+        bool calibrar = false;
 #if ENABLE_INPUT_SYSTEM
         try
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null)
             {
-                if (kb.cKey.wasPressedThisFrame) pendingCalibrarTPose = true;
+                calibrar = kb.cKey.wasPressedThisFrame;
                 if (kb.rKey.wasPressedThisFrame) pendingCargarConfig = true;
             }
         }
@@ -270,10 +271,13 @@ public class ControladorHuesosMoCap : MonoBehaviour
 #endif
         try
         {
-            if (Input.GetKeyDown(KeyCode.C)) pendingCalibrarTPose = true;
+            calibrar |= Input.GetKeyDown(KeyCode.C);
             if (Input.GetKeyDown(KeyCode.R)) pendingCargarConfig = true;
         }
         catch { }
+        if (!calibrar) return;
+        if (SolicitarCalibracionDesdeUI != null) SolicitarCalibracionDesdeUI();
+        else pendingCalibrarTPose = true;
     }
 
     void LateUpdate()
@@ -472,19 +476,25 @@ public class ControladorHuesosMoCap : MonoBehaviour
         return new Quaternion(0f, q.y / mag, 0f, q.w / mag);
     }
 
-    public void CalibrarTPose()
+    internal enum EstadoMontaje { Guardado, SinSenal, SinReposo, Temporal, SinOrientacion }
+
+    public void CalibrarTPose() => CalibrarMontaje();
+
+    internal List<(string segmento, EstadoMontaje estado)> CalibrarMontaje()
     {
         if (sistemaConexion != null && sesionOrientacion != sistemaConexion.SesionOrientacion)
             CargarConfiguracionDesdeSO();
 
         bool guardar = false;
         bool recalibrarLegacy = false;
+        var resultado = new List<(string segmento, EstadoMontaje estado)>();
         foreach (var entry in vinculos)
         {
             var vinculo = entry.Value;
             string etiqueta = $"{vinculo.nombre} ({vinculo.mac})";
             if (!ObtenerMuestraActual(vinculo, out IMUData datos))
             {
+                resultado.Add((vinculo.nombre, EstadoMontaje.SinSenal));
                 Debug.Log($"[MOCAP T-pose] {etiqueta}: sin muestra reciente; referencia conservada.");
                 continue;
             }
@@ -493,16 +503,25 @@ public class ControladorHuesosMoCap : MonoBehaviour
             {
                 bool temporal = CalibrarReferenciaLegacy(entry.Key, datos);
                 recalibrarLegacy |= temporal;
+                resultado.Add((vinculo.nombre, temporal ? EstadoMontaje.Temporal : EstadoMontaje.SinOrientacion));
                 Debug.Log($"[MOCAP T-pose] {etiqueta}: {(temporal ? "calibración temporal legacy" : "cuaternión inválido")}; referencia persistente conservada.");
                 continue;
             }
 
-            if (!sistemaConexion.HayQuietudParaMontaje(vinculo.mac) || !datos.orientacionFija.HasValue ||
+            if (!sistemaConexion.HayQuietudParaMontaje(vinculo.mac))
+            {
+                resultado.Add((vinculo.nombre, EstadoMontaje.SinReposo));
+                Debug.Log($"[MOCAP T-pose] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
+                continue;
+            }
+
+            if (!datos.orientacionFija.HasValue ||
                 !NormalizarRotacion(datos.orientacionFija.Value, out Quaternion sensor) ||
                 !rotacionesInicialesTPose.TryGetValue(entry.Key, out Quaternion rotOriginal) ||
                 !NormalizarRotacion(Quaternion.Inverse(rotacionAvatarInicial) * rotOriginal, out Quaternion hueso))
             {
-                Debug.Log($"[MOCAP T-pose] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
+                resultado.Add((vinculo.nombre, EstadoMontaje.SinOrientacion));
+                Debug.Log($"[MOCAP T-pose] {etiqueta}: orientación del sensor o del avatar no válida; referencia conservada.");
                 continue;
             }
 
@@ -511,10 +530,12 @@ public class ControladorHuesosMoCap : MonoBehaviour
             vinculo.offset = Quaternion.Inverse(sensor) * hueso;
             LimpiarEstadoHueso(entry.Key);
             guardar = true;
+            resultado.Add((vinculo.nombre, EstadoMontaje.Guardado));
             Debug.Log($"[MOCAP T-pose] {etiqueta}: referencia de montaje guardada.");
         }
         if (guardar) PlayerPrefs.Save();
         if (recalibrarLegacy) sistemaConexion.CalibrarOffsetsGiroscopio();
+        return resultado;
     }
 
     private bool CalibrarReferenciaLegacy(HumanBodyBones bone, IMUData datos)

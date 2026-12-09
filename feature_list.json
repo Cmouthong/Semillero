@@ -236,9 +236,9 @@
       "title": "Completar y unificar la documentación técnica y de uso",
       "area": "docs",
       "priority": 3,
-      "status": "pending",
-      "notes": "Retomar después de H-017 y H-020 para documentar la estructura, el nombre y las rutas definitivas.",
-      "refs": ["docs/architecture.md", "docs/app_flow.md", "docs/verification.md", "Tesis Unity/Documentacion", "docs/manuales"],
+      "status": "done",
+      "notes": "Revisión aprobada: guías de usuario y técnica consolidadas, demo sin sensores verificada en el banco aislado, y comandos y enlaces vigentes comprobados. Las rutas relativas permiten completar H-019 mientras el renombre físico y remoto sigue en H-020.",
+      "refs": ["docs/architecture.md", "docs/app_flow.md", "docs/verification.md", "Tesis Unity/Documentacion", "docs/manuales/README.md", "progress/impl_H-018.md", "progress/review_H-018.md"],
       "acceptance": [
         "La guía de usuario explica perfiles, preparación de sensores, captura, comparación y lectura de resultados, con un recorrido de demostración sin sensores y pasos para recuperar fallos habituales",
         "La guía técnica explica arquitectura, requisitos y recursos externos, calibración, formato CSV, límites del análisis DTW y cómo ejecutar y verificar el proyecto desde una copia limpia",
@@ -302,6 +302,51 @@
         "El avatar ocupa el área principal; el estado de sensores acompaña a los controles y Grabar y Detener usan la misma posición. La señal y el guardado se comunican con texto además de color",
         "Comparar esta sesión aparece junto a la confirmación de un guardado válido y abre el CSV correcto; se conserva el comportamiento ante ausencia de señal, pérdida durante la captura y fallo de guardado",
         "El banco de Unity con telemetría sintética comprueba el recorrido y la separación de controles a 640 × 480, 1536 × 864 y 3840 × 1080"
+      ]
+    },
+    {
+      "id": "H-023",
+      "title": "Hacer visible el estado del receptor y permitir recuperar la conexión",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Primera entrega de heurísticas de Nielsen. La revisión independiente aprobó la recuperación del COM, validación de tramas y asignaciones, y el banco en tres resoluciones. Queda pendiente la validación con el receptor físico.",
+      "refs": ["docs/app_flow.md", "docs/architecture.md", "docs/verification.md", "progress/impl_H-023.md", "progress/review_H-023.md"],
+      "acceptance": [
+        "Preparación conserva el último puerto guardado y las asignaciones al corregir o reintentar. La lista de puertos es informativa o permite elegir explícitamente; si falla el puerto elegido, SINCO identifica ese puerto y permite recuperarse sin abrir ni guardar otro en silencio.",
+        "Preparación y Captura distinguen puerto no disponible o no abierto, puerto abierto esperando tramas válidas, y disponibilidad de sensores asignados. La señal parcial identifica los segmentos faltantes sin usar solo color; el problema invita a una acción concreta.",
+        "El reintento normal no pierde cambios de preparación ni altera la calibración guardada o el perfil. Se conserva el bloqueo sin señal al grabar, el guardado ante pérdida total y la entrega del CSV correcto a Comparación.",
+        "Se verifica el fallo de apertura, el reintento y la transición de señal con datos sintéticos, y se comprueba foco y disposición con el banco aislado de Unity. Se documentan límites de validación física."
+      ]
+    },
+    {
+      "id": "H-024",
+      "title": "Mantener Comparación operativa durante el análisis y permitir cancelarlo",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Segunda entrega de heurísticas de Nielsen, aprobada en revisión independiente. El análisis mantiene la interfaz operativa, permite cancelar, conserva los CSV ante fallos y descarta resultados pendientes al salir. Verificado en el Editor aislado.",
+      "refs": ["docs/app_flow.md", "docs/architecture.md", "docs/verification.md", "progress/impl_H-024.md", "progress/review_H-024.md"],
+      "acceptance": [
+        "Al iniciar una comparación válida, la vista muestra Analizando y una acción de cancelación alcanzable por teclado. Un auxiliar lento no bloquea el hilo principal de Unity ni se lanza más de un análisis a la vez.",
+        "Cancelar o salir invalida el resultado pendiente y limpia el proceso de esa ejecución, incluida la ruta del auxiliar autónomo. Cancelar en Comparación conserva ambos CSV y su procedencia, restaura foco y permite reintentar sin que resultados tardíos reemplacen la vista.",
+        "La UI indica qué fila corregir si el CSV falta o es inaccesible y propone cómo continuar si falla el auxiliar o los datos. Conserva las selecciones y evita exponer excepciones crudas como mensaje principal. Se mantienen los resultados, las gráficas y el aviso de referencia sintética en el recorrido correcto.",
+        "El banco aislado comprueba respuesta, foco, cancelación, fallo y reintento con un auxiliar de prueba, y verifica la comparación real con datos sintéticos. La vista mantiene los controles alcanzables a 640 × 480, 1536 × 864 y 3840 × 1080."
+      ]
+    },
+    {
+      "id": "H-025",
+      "title": "Mostrar la calibración, ofrecer ayuda en contexto y permitir descartar ajustes de ejes",
+      "area": "unity",
+      "priority": 3,
+      "status": "done",
+      "notes": "Tercera entrega de heurísticas de Nielsen, aprobada en revisión independiente. Calibración visible, descarte de ejes y ayuda contextual verificados en Unity aislado.",
+      "refs": ["docs/app_flow.md", "docs/verification.md", "Tesis Unity/Documentacion/Perfiles de ejercicio.md", "progress/impl_H-025.md", "progress/review_H-025.md"],
+      "acceptance": [
+        "Captura ofrece Calibrar montaje con ayuda breve sobre T-pose, quietud y señal. Botón y atajo C comparten la calibración existente, dan retroalimentación visible sobre lo guardado o por qué no se guardó y no se disparan por accidente al editar, grabar o finalizar vídeo.",
+        "Ajustar ejes permite guardar o cancelar desde Preparación y Captura. Cancelar descarta cambios individuales y globales sin modificar las preferencias, la configuración activa ni el borrador ajeno a los ejes; vuelve al panel de origen y restaura el foco. Guardar conserva el comportamiento y la persistencia por perfil o modo manual.",
+        "La ayuda aparece junto a la tarea: cómo identificar el puerto o un sensor en Preparación, cómo calibrar en Captura y qué significa el porcentaje angular en Resultados, sin desplazar el avatar, la grabación ni el aviso de referencia sintética.",
+        "El banco aislado comprueba éxito y rechazo de calibración sintética, guardado y descarte de ejes en los dos paneles de origen, navegación por teclado y disposición a 640 × 480, 1536 × 864 y 3840 × 1080. Se conservan las regresiones de H-023 y H-024."
       ]
     }
   ]
