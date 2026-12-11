@@ -222,3 +222,7 @@
 
 - En `799f731` se corrigió la resolución de `tar.exe` del arnés y [CI pasó](https://github.com/Cmouthong/Semillero/actions/runs/48849506142). El candidato local 0.1.0-beta.1 incluye el Player y DTW autónomo; el banco comprobó instalación por usuario, actualización y conservación de datos al desinstalar. El Player de ensayo recorrió captura simulada y comparación. El instalador y su checksum quedaron fuera del repositorio, en `C:\MoCap\Entregas\SINCO-0.1.0-beta.1`. Evidencia: `progress/impl_H-031.md` y `progress/review_H-031.md`.
 - Se publicó [v0.1.0-beta.1](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.1) como versión preliminar, con el instalador y su checksum. Se verificó el SHA-256 que devuelve GitHub. El tag apunta a `2b7cae2`, con [CI aprobado](https://github.com/Cmouthong/Semillero/actions/runs/48860935133).
+
+## Licencia MIT y versión preliminar 0.1.0-beta.2
+
+- El código y la documentación propios de SINCO se publicaron bajo MIT. [v0.1.0-beta.2](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.2) instala una copia del texto MIT; se verificaron el analizador, la actualización desde beta.1, la desinstalación y la conservación por huella de dos CSV y cuatro PNG. El SHA-256 remoto coincide con `SHA256SUMS.txt`. El tag apunta a `9bf17f4`, con [CI aprobado](https://github.com/Cmouthong/Semillero/actions/runs/48862953577).

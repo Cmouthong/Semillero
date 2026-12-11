@@ -1,6 +1,7 @@
 # Sesión actual
 
-- **H-031 cerrada:** [SINCO 0.1.0-beta.1](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.1) está publicada como versión preliminar para Windows x64, con instalador por usuario y SHA-256. Pasaron las pruebas locales de instalación, actualización, desinstalación y Player de ensayo. [Revisión](review_H-031.md).
+- **Beta de Windows:** [SINCO 0.1.0-beta.2](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.2) incluye la licencia MIT del código propio. Pasaron la actualización desde beta.1, la comprobación del texto instalado y la conservación de CSV y gráficas. [CI del tag](https://github.com/Cmouthong/Semillero/actions/runs/48862953577).
+- **H-031 cerrada:** la [revisión del primer instalador](review_H-031.md) aprobó la instalación por usuario, la desinstalación y el Player de ensayo.
 - **CI corregida:** `799f731` selecciona un solo `tar.exe` cuando Windows y Git aportan dos en `PATH`; [pasaron ambos jobs](https://github.com/Cmouthong/Semillero/actions/runs/48849506142).
 - **H-030 cerrada:** `preparar_desarrollo.ps1` restaura el avatar original de una fuente autorizada según el inventario. Un clon importó y abrió las tres escenas en Unity. [Revisión](review_H-030.md).
 - **H-029 cerrada:** Captura acumula muestras numéricas; el CSV se formatea y escribe en segundo plano. El banco Unity verificó el reintento, la retirada y restitución del CSV y el traspaso a Comparación. [Revisión](review_H-029.md).
