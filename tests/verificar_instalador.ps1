@@ -51,8 +51,14 @@ try {
     }
     foreach ($archivo in @('SINCO.exe', 'UnityPlayer.dll', 'SINCO_Data\globalgamemanagers',
             'codigos python\analizador_mocap_dtw.exe', 'AVISOS.txt',
-            'Licencias\Unity\Player-Windows-Mono-6000.5.8f1.pdf')) {
+            'Licencias\SINCO-MIT.txt', 'Licencias\Unity\Player-Windows-Mono-6000.5.8f1.pdf')) {
         if (-not (Test-Path -LiteralPath (Join-Path $destino $archivo))) { throw "Falta $archivo." }
+    }
+    $licenciaFuente = Join-Path (Split-Path -Parent $PSScriptRoot) 'LICENSE'
+    $licenciaInstalada = Join-Path $destino 'Licencias\SINCO-MIT.txt'
+    if ((Get-Content -LiteralPath $licenciaInstalada -Raw).Trim() -cne
+        (Get-Content -LiteralPath $licenciaFuente -Raw).Trim()) {
+        throw 'La licencia MIT instalada no coincide con LICENSE.'
     }
     foreach ($exe in @('SINCO.exe', 'codigos python\analizador_mocap_dtw.exe')) {
         $lector = New-Object IO.BinaryReader([IO.File]::OpenRead((Join-Path $destino $exe)))

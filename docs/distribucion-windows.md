@@ -1,6 +1,6 @@
 # Distribución beta de Windows
 
-SINCO **0.1.0-beta.1** se instala por usuario en Windows 10 21H2 o posterior / Windows 11 x64. El instalador incluye el Player de Unity y el analizador DTW: Unity, Python e Inno Setup solo se necesitan en el equipo de compilación. El receptor físico puede requerir el controlador Silicon Labs CP210x.
+SINCO **0.1.0-beta.2** se instala por usuario en Windows 10 21H2 o posterior / Windows 11 x64. El instalador incluye el Player de Unity y el analizador DTW: Unity, Python e Inno Setup solo se necesitan en el equipo de compilación. El receptor físico puede requerir el controlador Silicon Labs CP210x.
 
 ## Operación y datos
 
@@ -8,6 +8,7 @@ SINCO **0.1.0-beta.1** se instala por usuario en Windows 10 21H2 o posterior / W
 - Captura guarda en `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Tesis\Registros_MoCap` y Comparación guarda sus PNG en `Graficos` dentro de esa carpeta. La instalación, las actualizaciones y la desinstalación no administran esos archivos ni las preferencias de Unity.
 - El selector de Comparación admite CSV de la instalación anterior, discos USB y otras carpetas accesibles. El instalador no mueve las sesiones anteriores. El Editor y los builds habituales conservan sus rutas junto a `Assets` o al ejecutable; los auxiliares de desarrollo también permanecen allí.
 - La beta no incluye exportación MP4 ni guarda fotogramas intermedios. El codificador opcional conserva su [flujo de desarrollo](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-codificador-de-v%C3%ADdeo). Los vídeos anteriores permanecen en su ubicación original.
+- El texto de la [licencia MIT de SINCO](../LICENSE) se instala en `Licencias/SINCO-MIT.txt`. Los componentes de terceros mantienen los términos indicados en `AVISOS.txt`.
 
 ## Compilar
 
@@ -18,7 +19,7 @@ SINCO **0.1.0-beta.1** se instala por usuario en Windows 10 21H2 o posterior / W
    ```powershell
    .\init.ps1 -RequireUnity
    .\scripts\compilar_beta_windows.ps1 -IsccPath "C:\Ruta\InnoPortable\ISCC.exe" `
-     -Salida "C:\Entregas\SINCO-beta-1"
+      -Salida "C:\Entregas\SINCO-beta-2"
    ```
 
 El script toma los archivos de proyecto rastreados en la copia actual y restaura el avatar en una segunda copia sin `Library` ni grabaciones. Construye las tres escenas habilitadas, empaqueta y prueba el analizador en un entorno virtual con versiones fijadas, incorpora los avisos y compila el instalador. La salida debe ser nueva y estar fuera del repositorio. Conserva el instalador, `SHA256SUMS.txt`, el inventario de huellas de las fuentes y los logs. La receta reproduce los pasos y las versiones; no promete instaladores idénticos byte por byte.

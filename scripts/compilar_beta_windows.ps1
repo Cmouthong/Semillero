@@ -99,7 +99,8 @@ try {
     $ajustes = Get-Content -LiteralPath (Join-Path $proyecto 'ProjectSettings\ProjectSettings.asset') -Raw
     $version = [regex]::Match($ajustes, '(?m)^  bundleVersion: (\d+\.\d+\.\d+)\r?$').Groups[1].Value
     if (-not $version) { throw 'Se esperaba bundleVersion numerico en ProjectSettings.' }
-    $beta = "$version-beta.1"
+    $revisionBeta = 2
+    $beta = "$version-beta.$revisionBeta"
 
     Invoke-Herramienta $unity @('-batchmode', '-nographics', '-quit', '-buildTarget', 'Win64', `
         '-projectPath', $proyecto, '-logFile', (Join-Path $salidaFinal 'unity-player.log'), `
@@ -127,6 +128,7 @@ try {
     Copy-Item -LiteralPath "$receta\AVISOS.txt", "$receta\LEEME.txt" -Destination $player
     $licencias = Join-Path $player 'Licencias'
     $null = New-Item -ItemType Directory -Path "$licencias\Analizador", "$licencias\Tipografia", "$licencias\Unity"
+    Copy-Item -LiteralPath "$repo\LICENSE" -Destination "$licencias\SINCO-MIT.txt"
     Copy-Item -LiteralPath "$basePython\LICENSE.txt" -Destination "$licencias\Analizador\CPython-LICENSE.txt"
     $site = "$trabajo\venv\Lib\site-packages"
     foreach ($dist in (Get-ChildItem -LiteralPath $site -Directory -Filter '*.dist-info')) {
@@ -162,7 +164,7 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $iscc.DirectoryName 'license.txt') -Destination "$licencias\InnoSetup-LICENSE.txt"
 
-    Invoke-Herramienta $iscc.FullName @("/DPlayer=$player", "/DVersionBeta=$beta", "/DVersionWindows=$version.1", `
+    Invoke-Herramienta $iscc.FullName @("/DPlayer=$player", "/DVersionBeta=$beta", "/DVersionWindows=$version.$revisionBeta", `
         "/O$salidaFinal", "$receta\SINCO.iss") 'inno'
     $nombreExe = "SINCO-$beta-windows-x64.exe"
     $hash = (Get-FileHash -LiteralPath (Join-Path $salidaFinal $nombreExe) -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -55,3 +55,7 @@ El porcentaje expresa el parecido entre ángulos del avatar después de alinearl
 - [Traslado a otro equipo](docs/traslado-unity.md) · [Presets de ejes manuales](docs/presets.md) · [Manuales y material histórico](docs/manuales/README.md)
 
 Proyecto del semillero GIMATICA, Programa de Ingeniería de Sistemas, Universidad de Cartagena.
+
+## Licencia
+
+El código original de SINCO y su documentación propia se distribuyen bajo la [licencia MIT](LICENSE). Los componentes de terceros, incluidos Unity Player, el avatar, las tipografías y las dependencias del analizador, conservan sus propias licencias. Consulta los [avisos de terceros](scripts/distribucion/AVISOS.txt) y la [licencia del firmware histórico](references/firmware-legacy/LICENSE).

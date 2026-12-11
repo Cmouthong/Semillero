@@ -1,4 +1,8 @@
-SINCO · Avisos de terceros
+SINCO · Licencias y avisos
+
+El código original de SINCO y su documentación propia se distribuyen bajo
+la licencia MIT (Licencias/SINCO-MIT.txt). Los componentes siguientes
+conservan sus propias licencias.
 
 Unity Player 6000.5.8f1 (Windows x64, Mono) se incluye como parte de SINCO.
 Licencias y avisos del motor y de los paquetes: Licencias/Unity/.
