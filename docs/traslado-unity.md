@@ -3,7 +3,7 @@
 ## Qué llevar
 
 - Copia del repositorio con su carpeta `.git`. El repositorio todavía se llama `Semillero`; en Unity Hub se abre `Tesis Unity/` desde su raíz.
-- El modelo `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` **y su `.meta`** (GUID `2faa610713d3b3c439473daa55e8c60a`). La copia USB los incluye en su ruta de Unity. Si clonas desde GitHub, restáuralos desde la USB o desde el paquete autorizado [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271).
+- El modelo `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` **y su `.meta`** (GUID `2faa610713d3b3c439473daa55e8c60a`). La copia USB los incluye en su ruta de Unity. Si clonas desde GitHub, ejecuta [`preparar_desarrollo.ps1`](architecture.md#restaurar-el-avatar-original) con la raíz de la copia USB o el `.unitypackage` autorizado como origen.
 - El receptor ESP32 con su cable USB de datos y los nodos cargados que vayas a usar.
 - `Opcional/` incluye el controlador del receptor CP210x y puede contener un analizador de una entrega anterior.
 

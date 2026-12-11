@@ -405,6 +405,21 @@
         "Captura informa el guardado, ofrece reintentar si falla y solo habilita Comparar cuando el archivo de esa toma está disponible.",
         "El banco de Unity verifica el CSV, un fallo recuperable y el traspaso a Comparación; la validación registra el alcance de la mejora de rendimiento."
       ]
+    },
+    {
+      "id": "H-030",
+      "title": "Preparar un clon de Unity con un inventario de recursos externos",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Un clon restauró el avatar autorizado e importó las tres escenas; se eliminaron las copias temporales.",
+      "refs": ["progress/impl_H-030.md", "progress/review_H-030.md"],
+      "acceptance": [
+        "El inventario indica la fuente autorizada, destino y GUID del avatar actual, y distingue las dependencias opcionales y las que Unity resuelve.",
+        "Un script de PowerShell 5.1 prepara el avatar desde una copia autorizada o el archivo unitypackage, conserva su .meta y puede repetirse sin sobrescribir archivos locales existentes.",
+        "El script indica cómo conseguir el recurso si falta, rechaza una entrada incompatible y documenta el siguiente paso en Unity Hub sin redistribuir el avatar.",
+        "Una copia aislada valida instalación, reejecución, manejo de conflictos y arranque en Unity con el avatar; se retira la copia temporal tras guardar la evidencia."
+      ]
     }
   ]
 }

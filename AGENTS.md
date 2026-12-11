@@ -6,7 +6,23 @@
 > - **Estado:** firmware del receptor y de los nodos funcionando; la app `Tesis MoCap` ya recibe datos. Quedan pendientes la calibración de ejes por slot, la auditoría del sexto módulo y la integración con 6 nodos.
 > - **Objetivo inmediato:** mantener el sistema funcionando, calibrar ejes por slot y dejar lista la integración con 6 nodos. La app ya recibe datos; el siguiente trabajo es presets/montaje y auditoría de módulos.
 > - **Control de versiones:** SINCO es la marca de las fuentes actuales en `Tesis Unity\`. La carpeta del workspace y el repositorio de GitHub configurado como `origin` todavía se llaman `Semillero`. El ejecutable Tesis MoCap 5.1.2, los respaldos binarios y la entrega original están archivados fuera del repositorio en `C:\Semillero-local\`.
-> - **Estado de Unity:** fuentes y escenas recuperadas parcialmente. `.\init.ps1 -RequireUnity` detalla los faltantes; ver `docs/unity-roadmap.md` antes de abrir el proyecto.
+> - **Estado de Unity:** un clon con el avatar original restaurado ya se importó y abrió las tres escenas principales en Unity 6000.5.8f1. Para preparar otro clon, sigue la sección siguiente.
+
+---
+
+## Preparar un clon para trabajar en Unity
+
+En un clon nuevo, o antes de una tarea que requiera abrir, compilar o probar `Tesis Unity/`, comprueba el avatar desde la raíz con `.\preparar_desarrollo.ps1 -DryRun`. Si ya está preparado, continúa sin preguntar. Si falta el par original o la comprobación indica que es incompatible, **pregunta antes de restaurar**: «¿Quieres que restaure el proyecto Unity para que puedas trabajar con el avatar original? Si ya tienes el `.unitypackage` o una copia autorizada del FBX con su `.meta`, indícame dónde está». Si el usuario prefiere omitirlo, continúa con lo que pueda hacerse sin importar el proyecto y aclara qué pruebas de Unity quedan pendientes. Las tareas de firmware, documentación o Python que no necesiten el Editor pueden continuar sin este paso.
+
+Si acepta, con Unity cerrado ejecuta el script con la ruta autorizada:
+
+```powershell
+.\preparar_desarrollo.ps1 -OrigenAvatar "C:\Ruta\Human Basic Motions FREE.unitypackage"
+```
+
+También se admite el FBX junto a su `.meta` original, o la carpeta que los contiene. Si el usuario no tiene una copia, comparte el enlace oficial a [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) y la [guía de descarga y restauración](docs/architecture.md#restaurar-el-avatar-original). El [inventario](docs/recursos-desarrollo.json) registra el destino, el GUID y la huella del FBX comprobado. El script conserva el avatar y su `.meta`, y no sobrescribe archivos locales en conflicto. El avatar se mantiene fuera de Git. Se verificó el par de la versión 2.4.2; si el paquete actual de Asset Store no pasa la validación, usa una copia autorizada del par comprobado.
+
+Después de restaurar, abre `Tesis Unity/` con Unity Hub y el Editor de `ProjectSettings/ProjectVersion.txt` (**6000.5.8f1**). Deja que Unity resuelva los paquetes y, tras la importación, ejecuta `.\init.ps1 -RequireUnity`. Python o el auxiliar se preparan para Comparación, y el codificador solo si se necesita MP4; consulta el inventario. Un preflight correcto no sustituye abrir y probar las escenas.
 
 ---
 
@@ -17,6 +33,7 @@ Este workspace usa un arnés adaptado de `ejemplo-harness-subagentes-main`:
 | Archivo | Rol |
 |---|---|
 | `init.ps1` | Verificación obligatoria al iniciar y antes de cerrar |
+| `preparar_desarrollo.ps1` y `docs/recursos-desarrollo.json` | Restauración autorizada del avatar original e inventario de dependencias |
 | `feature_list.json` | Backlog; máximo una feature `in_progress` |
 | `CHECKPOINTS.md` | Criterios de estado final correcto |
 | `progress/current.md` | Sesión viva |

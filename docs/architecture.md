@@ -15,7 +15,7 @@ El cambio de marca conservó la identidad de Unity `DefaultCompany` / `Tesis`. L
 ## Arranque desde una copia limpia
 
 1. En **Windows**, instala **PowerShell 5.1 o superior**, Unity Hub y el Editor indicado en [`ProjectVersion.txt`](../Tesis%20Unity/ProjectSettings/ProjectVersion.txt): **6000.5.8f1**. Activa la licencia de Unity, también necesaria para el banco batch. Obtén una copia del repositorio. No necesitas trasladar `Library`, `Temp`, `Logs`, `UserSettings`, builds ni grabaciones.
-2. Restituye `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx` **y su `.meta`** (GUID `2faa610713d3b3c439473daa55e8c60a`). El modelo de [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) se obtiene del paquete autorizado o una copia de traslado que lo incluya; no está en Git. Conserva el GUID para que resuelvan las referencias al avatar. Consulta el [inventario de recuperación](unity-roadmap.md#qué-entra-en-git).
+2. Con Unity cerrado, ejecuta [`preparar_desarrollo.ps1`](../preparar_desarrollo.ps1) para [restaurar el avatar original](#restaurar-el-avatar-original). Es el único recurso de terceros que debes colocar manualmente para abrir las escenas del proyecto.
 3. Prepara [el analizador](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador) para Comparación y, si necesitas MP4, [el codificador de vídeo](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-codificador-de-vídeo). Para la ruta Python asegúrate de que el Editor herede el `PATH` del entorno que contiene las dependencias. La demostración de Comparación no requiere receptor, flasher, nodos ni codificador.
 4. Añade `Tesis Unity/` en Unity Hub y ábrelo con ese Editor. Permite que Unity descargue y resuelva los paquetes de [`Packages/manifest.json`](../Tesis%20Unity/Packages/manifest.json), incluidos URP, Input System y uGUI, y complete la importación. Comprueba en la consola que no haya errores de compilación ni referencias faltantes en las escenas habilitadas o el prefab del avatar. No uses un asset sustituto con otro GUID para dar por buena la importación.
 5. Desde la **raíz del repositorio**, ejecuta:
@@ -26,6 +26,38 @@ El cambio de marca conservó la identidad de Unity `DefaultCompany` / `Tesis`. L
 
    Si el Editor no está en la ruta predeterminada de Unity Hub, añade `-UnityEditorPath` con la ruta completa a `Unity.exe`. El preflight comprueba estructura, versión y referencias; no compila ni ejecuta el Editor.
 6. Abre `Assets/Scenes/MenuPrincipal.unity` y pulsa **Play**. [`EditorBuildSettings.asset`](../Tesis%20Unity/ProjectSettings/EditorBuildSettings.asset) habilita `MenuPrincipal` como primera escena, `EscenaComparacion` y `EscenaCapturaMoCap`. Recorre la [demostración de usuario](../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#demostración-sin-sensores) o ejecuta las [pruebas aisladas](verification.md#unity) desde la raíz. Si falta un recurso o falla la importación, registra el bloqueo; un preflight correcto no sustituye esa comprobación.
+
+### Restaurar el avatar original
+
+El [inventario de desarrollo](recursos-desarrollo.json) registra el modelo, su fuente y los recursos que se resuelven según el uso:
+
+| Recurso | Cómo se obtiene |
+|---|---|
+| Avatar `HumanM_Model.fbx` y `.meta` | [Human Basic Motions FREE — Kevin Iglesias](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271) o una copia autorizada del proyecto/traslado. Destino: `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/`. GUID: `2faa610713d3b3c439473daa55e8c60a`. |
+| Paquetes de Unity | El Editor los resuelve según `Tesis Unity/Packages/manifest.json` y `packages-lock.json` durante la apertura. |
+| Python o auxiliar autónomo | Solo para [comparar CSV](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador). |
+| Codificador MP4 | Solo para [exportar vídeo](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-codificador-de-vídeo). |
+| Driver Silicon Labs CP210x | Para [captura física](#diagnóstico-del-enlace-serie) si Windows no reconoce el receptor. |
+
+La auditoría de GUID en escenas, prefabs, assets, controladores y materiales rastreados encontró una referencia a esas carpetas externas: `Assets/Prefabs/HumanM_Model.prefab` usa el FBX. EasyChart y RayznGames tampoco aparecen en scripts ni en el manifiesto.
+
+Si no tienes una copia autorizada, añade el paquete a tu cuenta desde su ficha oficial. En el Editor, abre **Window → Package Manager → My Assets**, selecciona el paquete y pulsa **Download**. Puedes hacerlo en un proyecto auxiliar: para preparar SINCO solo hace falta el `.unitypackage` descargado. En Windows, revisa la caché de Asset Store (por defecto `%APPDATA%\Unity\Asset Store-5.x`, o la ruta configurada en **Preferences → Package Manager**).
+
+Se verificó un `.unitypackage` reconstruido con el par autorizado de la versión 2.4.2. Si la descarga actual de Asset Store no pasa la validación, usa una copia autorizada del par comprobado.
+
+Con el Editor del clon cerrado, ejecuta desde la raíz una de estas variantes:
+
+```powershell
+.\preparar_desarrollo.ps1 -OrigenAvatar "C:\Ruta\Human Basic Motions FREE.unitypackage"
+.\preparar_desarrollo.ps1 -OrigenAvatar "C:\Ruta\Copia autorizada\HumanM_Model.fbx"
+.\preparar_desarrollo.ps1 -OrigenAvatar "C:\Ruta\Copia autorizada"
+```
+
+Para el FBX, deja `HumanM_Model.fbx.meta` a su lado. La carpeta puede contener el par directamente o ser la raíz del proyecto Unity o del repositorio de traslado, con la ruta del inventario intacta. El modo `.unitypackage` usa `tar.exe` de Windows para leer `pathname`, `asset.meta` y `asset` del GUID indicado; no instala el paquete completo. El script no descarga ni distribuye archivos.
+
+La validación compara el SHA‑256 del FBX con el del modelo comprobado (versión `2.4.2`), y comprueba GUID, generación de `fileID` y configuración Humanoid en el `.meta`, que copia byte a byte. También admite fuentes autorizadas de otras versiones si conservan esos mismos bytes del FBX y los ajustes requeridos. Un modelo con bytes distintos requiere verificar en Unity su rig y los `fileID` que usa el prefab antes de incorporar su huella al inventario.
+
+Usa `-DryRun` para comprobar el origen y el destino sin instalar. Si el par de destino ya es válido, el script lo conserva. Si falta uno de los dos archivos, el otro debe coincidir byte a byte con el origen para completar el par. Un conflicto se informa sin modificar el archivo local. Si no indicas origen y falta el avatar, el script muestra cómo conseguirlo. Tras el `[OK]`, añade **`Tesis Unity/`** en Unity Hub, espera la importación con el Editor de `ProjectVersion.txt` y comprueba las escenas. El script solo verifica los archivos; Unity confirma el enlace con el prefab.
 
 ## Arquitectura y flujo de datos
 

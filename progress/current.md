@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-030 cerrada:** `preparar_desarrollo.ps1` restaura el avatar original de una fuente autorizada según el inventario. Un clon importó y abrió las tres escenas en Unity. [Revisión](review_H-030.md).
 - **H-029 cerrada:** Captura acumula muestras numéricas; el CSV se formatea y escribe en segundo plano. El banco Unity verificó el reintento, la retirada y restitución del CSV y el traspaso a Comparación. [Revisión](review_H-029.md).
 - **H-028 cerrada:** Resultados muestra similitud angular, cobertura y duraciones al abrir el informe. Pasaron la suite desde Python, la presentación en tres resoluciones y una prueba focal del auxiliar Windows. [Revisión](review_H-028.md).
 - **H-027 cerrada:** la toma fija sensores y ángulos respaldados al iniciar. Una pérdida o pausa guarda el tramo previo con un diagnóstico. La telemetría sin ángulos conserva el CSV sin ofrecer Comparar. Pasaron Captura con señal simulada a tres resoluciones y DTW legado. [Revisión](review_H-027.md).

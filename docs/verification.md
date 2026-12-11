@@ -16,7 +16,7 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 - Archivos base del arnés.
 - `feature_list.json` bien formado, IDs únicos, al menos un criterio de aceptación no vacío por feature y máximo una feature `in_progress`.
 - `presets/presets_ejes.json` con 13 slots y ejercicios de 6 slots.
-- `tests/run_all.ps1` ejecuta las pruebas de presets y de verificación estática de Unity.
+- `tests/run_all.ps1` ejecuta las pruebas de presets, de verificación estática de Unity y de preparación del avatar.
 - Presencia de `Tesis.exe`, `arduino-cli`, COM3 y COM6 (solo advertencias).
 
 ## CI y evidencia por área
@@ -101,6 +101,8 @@ Para tareas del proyecto Unity, al iniciar y al cerrar:
 Verifica los archivos de proyecto, la versión exacta del editor de `ProjectVersion.txt`, la lista de escenas habilitadas y las referencias externas por GUID de escenas y prefabs. Usa `-UnityEditorPath` con la ruta completa a `Unity.exe` si el editor correcto no está bajo la ruta predeterminada de Unity Hub. Las dependencias deben estar presentes localmente para resolver sus GUID; en una copia recién clonada, Unity todavía tiene que descargar los paquetes del manifiesto.
 
 Para verificar cambios en el Editor, sigue el [arranque desde una copia limpia](architecture.md#arranque-desde-una-copia-limpia). La comprobación estática no inicia el Editor ni acredita una compilación; si falta un recurso externo o la licencia, registra el bloqueo.
+
+Para probar la preparación del avatar sin Unity ni descargar el modelo real, ejecuta `.\tests\test_preparar_desarrollo.ps1` con `tar.exe` de Windows. Prueba el recurso faltante, hash y metadatos incompatibles, colisiones, completado de pares, repetición y lectura selectiva del `.unitypackage` en una copia temporal.
 
 Para probar el catálogo sin sensores, instala las [dependencias del analizador](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador) en el `python.exe` accesible en `PATH` y ejecuta:
 

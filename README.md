@@ -7,7 +7,13 @@ Incluye cinco perfiles: **Press banca plano**, **Press banca inclinado**, **Pres
 ## Preparar una copia limpia en Windows
 
 1. Desde la raíz del repositorio, ubica el proyecto en `Tesis Unity/`. Necesitas **PowerShell 5.1 o superior**, Unity Hub y **Unity 6000.5.8f1** con licencia activa, según [`ProjectVersion.txt`](Tesis%20Unity/ProjectSettings/ProjectVersion.txt).
-2. Restaura `HumanM_Model.fbx` **y su `.meta` original** en `Tesis Unity/Assets/Kevin Iglesias/Human Animations/Models/`. Ambos están fuera de Git. La [guía técnica de instalación](docs/architecture.md#arranque-desde-una-copia-limpia) explica cómo conseguir el modelo autorizado y conservar el GUID del avatar.
+2. Con Unity cerrado, restaura el avatar original de [Human Basic Motions FREE](https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271). Indica el `.unitypackage` local o una carpeta con `HumanM_Model.fbx` y su `.meta` original:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\preparar_desarrollo.ps1 -OrigenAvatar "C:\Ruta\Human Basic Motions FREE.unitypackage"
+   ```
+
+   La [guía técnica](docs/architecture.md#restaurar-el-avatar-original) explica cómo conseguir el recurso y qué rutas admite el script. Si el par ya está en el clon, ejecuta el comando sin `-OrigenAvatar` para comprobarlo.
 3. Para comparar CSV, [prepara el analizador](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-analizador): usa `python.exe` con sus dependencias en el `PATH` que hereda Unity, o genera el [auxiliar autónomo](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-auxiliar-autónomo). El [codificador de MP4](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md#preparar-el-codificador-de-vídeo) solo hace falta si quieres exportar vídeo.
 4. Añade `Tesis Unity/` desde Unity Hub y deja que el Editor resuelva los paquetes e importe el proyecto. Comprueba la estructura y las referencias con este comando desde la raíz del repositorio. El preflight es estático; revisa también la consola de Unity después de la importación.
 

@@ -1,0 +1,22 @@
+{
+  "avatar": {
+    "nombre": "HumanM_Model.fbx",
+    "paquete": "Human Basic Motions FREE",
+    "fuenteAutorizada": "https://assetstore.unity.com/packages/3d/animations/human-basic-motions-free-154271",
+    "proyecto": "Tesis Unity",
+    "rutaAsset": "Assets/Kevin Iglesias/Human Animations/Models/HumanM_Model.fbx",
+    "guid": "2faa610713d3b3c439473daa55e8c60a",
+    "versionComprobada": "2.4.2",
+    "sha256Fbx": "23C21D030341AA335B4DFBCAB1FAC9A81AC5F21A513BFB2B49AB97084C4BE4B5"
+  },
+  "gestionadosPorUnity": {
+    "versionEditor": "Tesis Unity/ProjectSettings/ProjectVersion.txt",
+    "paquetes": "Tesis Unity/Packages/manifest.json",
+    "versionesResueltas": "Tesis Unity/Packages/packages-lock.json"
+  },
+  "segunUso": {
+    "comparacionCSV": "Python con las dependencias del analizador o analizador_mocap_dtw.exe generado desde la fuente del repositorio",
+    "exportacionMP4": "codificador ffmpeg para la exportación de vídeo",
+    "capturaFisica": "receptor CP210x, nodos y controlador Silicon Labs CP210x si Windows no reconoce el receptor"
+  }
+}

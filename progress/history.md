@@ -213,3 +213,7 @@
 ## 2026-12-11 — Guardado y rendimiento de la captura CSV (H-029)
 
 - La captura conserva las muestras en bloques numéricos y el guardado escribe y publica el CSV completo en segundo plano. Unity verificó un fallo de escritura, el reintento con los mismos datos, la detección de un CSV retirado y restaurado, y el traspaso a Comparación. El banco de escritorio de Captura pasó a tres resoluciones. Evidencia: `progress/impl_H-029.md` y `progress/review_H-029.md`.
+
+## 2026-12-11 — Preparar un clon para desarrollo (H-030)
+
+- El inventario documenta los recursos externos y `preparar_desarrollo.ps1` restaura el avatar original y su `.meta` desde una copia autorizada. Un clon importó el avatar y abrió las tres escenas en Unity; se retiraron las copias temporales. Evidencia: `progress/impl_H-030.md` y `progress/review_H-030.md`.
