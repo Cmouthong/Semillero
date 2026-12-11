@@ -66,7 +66,7 @@ function Exportar-EntradaTar([string]$Tar, [string]$Paquete, [string]$Entrada, [
 }
 
 function Importar-PaqueteLocal([string]$Paquete, [string]$FbxTemporal) {
-    $comando = Get-Command tar.exe -CommandType Application -ErrorAction SilentlyContinue
+    $comando = Get-Command tar.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $comando) { throw 'Para leer .unitypackage usa tar.exe de Windows o indica una carpeta con el FBX y su .meta.' }
     $tar = $comando.Source
     $entradas = @(& $tar -tf $Paquete)

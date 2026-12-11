@@ -97,7 +97,7 @@ ModelImporter:
     $pathname = Join-Path $entrada 'pathname'
     Set-Content -LiteralPath (Join-Path $archivosTar 'otro-asset.txt') -Value 'fuera del inventario'
     $paquete = Join-Path $prueba 'paquete con espacios.unitypackage'
-    $tar = (Get-Command tar.exe -CommandType Application).Source
+    $tar = (Get-Command tar.exe -CommandType Application | Select-Object -First 1).Source
     Set-Content -LiteralPath $pathname -Value $avatar.rutaAsset -Encoding ASCII -NoNewline
     & $tar -czf $paquete -C $archivosTar $avatar.guid "$($avatar.guid)/asset"
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el archivo con entradas duplicadas.' }
