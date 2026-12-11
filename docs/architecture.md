@@ -60,7 +60,7 @@ En SINCO, `GestorConfiguracionInicial` restaura `MoCap_COM` y solo lo escribe al
 
 Los mapas `x`, `-x`, `y`, `-y`, `z`, `-z` definen la permutación y los signos iniciales del slot. Repite el montaje físico al reutilizarlos. **C** en Captura solicita una referencia persistente de montaje mediante la pose y las lecturas del momento. Se recupera por **slot + hueso + MAC**; no se guarda para sensores fuera de línea o para tramas antiguas que ya traen un cuaternión. En slots calibrados, la rama de montaje utiliza una conversión fija de ejes, independiente de esos mapas.
 
-La gravedad da una referencia de inclinación, pero no fija el rumbo en 6-DoF. El offset corrige la relación sensor–hueso cuando se conserva el marco de arranque; una T-pose quieta no corrige un rumbo inicial desconocido ni evita la deriva de yaw. Consulta [el filtro de reposo, la fórmula y la receta de arranque](unity-roadmap.md#h-005--calibración-de-montaje-persistente-por-slot). La prueba física del sensor **#4** y la recuperación del neutro tras reiniciar permanecen [en pausa](traslado-unity.md#retomar-h-005).
+La gravedad da una referencia de inclinación, pero no fija el rumbo en 6-DoF. El offset corrige la relación sensor–hueso cuando se conserva el marco de arranque; una T-pose quieta no corrige un rumbo inicial desconocido ni evita la deriva de yaw. Consulta [el filtro de reposo, la fórmula y la receta de arranque](unity-roadmap.md#h-005--calibración-de-montaje-persistente-por-slot). El montaje del **#4** se comprobó visualmente en una persona; el ensayo instrumentado a 30° se retiró del alcance de H-005. Véase [el registro de calibración](../progress/current.md#h-005-cerrada-evidencia-de-calibración).
 
 ## Añadir un perfil
 

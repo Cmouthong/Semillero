@@ -57,13 +57,11 @@
       "title": "Unity: persistir la calibración de montaje por slot",
       "area": "unity",
       "priority": 3,
-      "status": "blocked",
-      "blocked_by": "Validación física del sensor #4 aplazada por el usuario hasta que indique retomarla. No bloquea H-006.",
-      "notes": "Detección de reposo validada con tramas reales. El control alineado recuperó la referencia exacta sin C, pero el neutro mundial varió 18,92°. El segundo remontaje conservó el neutro tras recalibrar (0,69° a 44,14°); el siguiente ajuste midió 56,05° frente al alineado. Falta comprobar el montaje a 30°, girar y reiniciar. Evidencia: progress/current.md.",
+      "status": "done",
+      "notes": "Cierre con alcance ajustado a petición del usuario: se retiró el ensayo físico instrumentado de 30°. La persistencia y la independencia de los mapas pasaron el banco sintético revisado. El sensor #4 calibró Cadera sobre una persona y el usuario confirmó visualmente el neutro y ambos movimientos después de reiniciar sin recalibrar. Evidencia: progress/review_H-005.md y progress/current.md.",
       "acceptance": [
         "En T-pose se guarda la referencia del sensor y del hueso por slot y se recupera tras reiniciar",
-        "En runtime se aplica q_offset sin depender de mapX/mapY/mapZ",
-        "Prueba con sensor rotado 30 grados en un banco de pruebas"
+        "En runtime se aplica q_offset sin depender de mapX/mapY/mapZ"
       ]
     },
     {
@@ -250,9 +248,9 @@
       "title": "Reescribir el README como punto de entrada de SINCO",
       "area": "docs",
       "priority": 3,
-      "status": "pending",
-      "notes": "Retomar después de H-018 para enlazar las guías consolidadas.",
-      "refs": ["README.md", "docs/verification.md"],
+      "status": "done",
+      "notes": "Revisión independiente aprobada. README con arranque desde copia limpia, demo sin sensores, ruta con hardware y enlaces a las guías vigentes. Se comprobaron comandos, enlaces y la demostración en el Editor aislado.",
+      "refs": ["README.md", "docs/verification.md", "progress/impl_H-019.md", "progress/review_H-019.md"],
       "acceptance": [
         "El README explica qué es SINCO, para quién es y qué permite hacer hoy con fuerza y calistenia",
         "Incluye requisitos y arranque desde la raíz del repositorio sin rutas personales, con un recorrido rápido de demostración y una ruta para operar con hardware",

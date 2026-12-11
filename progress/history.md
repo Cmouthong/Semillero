@@ -189,3 +189,11 @@
 ## 2026-12-09 — Cierre de H-025
 
 - Captura ofrece **Calibrar montaje (C)** con ayuda y resultado visible. Ajustar ejes permite descartar el borrador completo y devolver el foco a su origen sin modificar los mapas activos ni las preferencias. Preparación explica cómo identificar el puerto y los sensores; Resultados explica el parecido angular. Pasaron el preflight, el montaje sintético y el banco a tres resoluciones, incluidas las regresiones H-023 y H-024. Evidencia: `progress/review_H-025.md`.
+
+## 2026-12-09 — Cierre de H-019
+
+- El README de SINCO documenta el arranque desde una copia limpia, la demo sin sensores y el recorrido con hardware. Se verificaron los comandos y 25 enlaces relativos; la comparación del ejemplo de banca consigo mismo dio 100 % y el banco de Unity pasó en una copia aislada. Evidencia: `progress/review_H-019.md`.
+
+## 2026-12-10 — Cierre de H-005 con alcance ajustado
+
+- Se retiró a petición del usuario el ensayo instrumentado de montaje a 30° y medición del neutro. El montaje del #4 en una persona guardó su referencia de Cadera; el usuario confirmó visualmente la respuesta a las inclinaciones y el retorno al neutro tras reiniciar sin recalibrar. Los criterios de persistencia e independencia de mapas tienen evidencia sintética; las mediciones físicas incompletas se conservan como evidencia histórica. El ajuste de lectura usado en COM5 solo se probó en una copia aislada. Evidencia: `progress/current.md` y `progress/review_H-005.md`.
