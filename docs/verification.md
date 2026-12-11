@@ -44,7 +44,7 @@ La importación del proyecto real, el auxiliar empaquetado y las pruebas física
 | Escenas, scripts o perfiles de Unity | `.\init.ps1 -RequireUnity`, banco de perfiles en una copia aislada y resultado del recorrido afectado en el Editor. |
 | Comparación DTW o compatibilidad de CSV | `python .\tests\verificar_analizador.py`. Si se entrega un auxiliar actualizado, repetir con `--ejecutable`. |
 | Firmware, enlace serial o montaje físico | Compilación para la placa afectada y mediciones del banco aplicable: puerto, nodos, muestras, descartes o ángulos, según los criterios de la tarea. |
-| Distribuible de Windows (en pausa) | Al retomarlo, build en copia limpia y [prueba del ejecutable](#distribuible-de-windows). |
+| Distribuible de Windows | Build en copia limpia y [prueba del ejecutable e instalador](#distribuible-de-windows). |
 
 En el informe de revisión, asocia cada criterio de aceptación a un comando u observación y su resultado. Indica qué quedó sin verificar y por qué. Cuando la prueba use telemetría sintética, deja explícito qué parte del recorrido se ejercitó. Para citar CI como evidencia, enlaza una ejecución del mismo commit.
 
@@ -128,10 +128,11 @@ Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `p
 
 ### Distribuible de Windows
 
-En pausa. Estos pasos quedan para cuando se retome:
+Genera el instalador siguiendo la [receta de distribución](distribucion-windows.md). Compara su SHA-256 y ensaya instalación por usuario, actualización y desinstalación en una cuenta de pruebas con datos preexistentes. Comprueba que no se eliminen CSV, gráficas ni ajustes.
 
-1. En la copia limpia, abre el perfil de build de Windows y comprueba que el menú sea la escena inicial y estén habilitadas las escenas de captura y comparación. Genera el ejecutable en `Tesis Unity/Builds/`.
-2. Abre el ejecutable y prueba **menú → captura → menú → comparación**. En comparación, selecciona dos CSV de prueba y pulsa **Iniciar comparación**: comprueba que aparezcan el reporte y las barras para las articulaciones presentes en ambos archivos. Registra versión del Editor, resultado y errores en `progress/`. Verifica la captura con sensores por separado, según la sección de hardware.
+Abre el Player y verifica Inicio → Captura → Comparación → Inicio. Selecciona un CSV anterior desde fuera de la instalación, compara una sesión y comprueba reporte, barras y salida PNG en la carpeta de usuario. Para el banco sintético, copia `tests/VerificarPlayerBeta.cs` y `tests/PuertoSerieSimulado.cs` a `Assets/Scripts` solo en la copia de ensayo (`companyName: MoCapHarness`, `productName: SINCO_H031_<id>`). Sustituye la enumeración y apertura serial como en `tests/run_perfil_ejercicio.ps1`, con `-sincoPruebaBeta` como condición de prueba. Compila el build beta y ejecútalo con `-sincoPruebaBeta '<ruta absoluta a CSV anterior de press banca>'`, `-logFile` explícito y el analizador de entrega en `codigos python`. Este ensayo usa el hilo y parser del Player, el grabador y el DTW. La validación con sensores y el diálogo nativo se comprueban aparte.
+
+`tests/verificar_instalador.ps1` instala en una ruta de ensayo, verifica el contenido y la entrada de desinstalación por usuario, reinstala (o actualiza desde `-InstaladorAnterior`) y desinstala. `-DatosPrueba` debe apuntar a la carpeta de sesiones sintéticas que conservará. Registra los logs en `-Evidencia`; el script se detiene si ya hay una instalación con el mismo identificador.
 
 ## Criterio de done
 

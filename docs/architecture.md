@@ -8,9 +8,9 @@ Para usar la aplicación, empieza por la [guía de usuario](../Tesis%20Unity/Doc
 |---|---|
 | **SINCO**, proyecto actual | `Tesis Unity/` contiene escenas, scripts, perfiles y auxiliares editables. **SINCO** es la marca visible. El nombre de la carpeta del repositorio y el de GitHub (`origin`) siguen siendo `Semillero`; el renombre efectivo está pendiente en H-020. |
 | **Tesis MoCap 5.1.2** | Aplicación de una entrega anterior, instalada por separado en el equipo de operación. Su código en ejecución está compilado en `Tesis_Data/Managed/Assembly-CSharp.dll`. Editar las fuentes de SINCO no la actualiza. Su copia de archivo se conserva fuera de Git; véase [el manifiesto](../backups/MANIFEST.md). |
-| Nuevo distribuible de Windows | Su generación y validación están en pausa. El funcionamiento en el Editor no da por validado un nuevo ejecutable. |
+| Beta de Windows x64 | El [distribuible de SINCO](distribucion-windows.md) incluye el Player y el analizador autónomo. |
 
-El cambio de marca conservó la identidad de Unity `DefaultCompany` / `Tesis`. Las preferencias siguen en `HKCU\Software\DefaultCompany\Tesis`, incluidas las asignaciones y mapas manuales; las preferencias del Editor pueden usar esa misma identidad. `Registros_MoCap/`, `Videos/` y `codigos python/` se resuelven junto a `Assets` en el Editor y junto a `Tesis_Data` en Windows. Usa una identidad de prueba independiente en pruebas automatizadas (el [banco del proyecto](verification.md#unity) ya lo hace).
+El cambio de marca conservó la identidad de Unity `DefaultCompany` / `Tesis`. Las preferencias siguen en `HKCU\Software\DefaultCompany\Tesis`, incluidas las asignaciones y mapas manuales; las preferencias del Editor pueden usar esa misma identidad. `codigos python/` se resuelve junto a `Assets` en el Editor y junto al ejecutable en Windows. La beta escribe las sesiones y gráficas en los datos de usuario de Unity; el Editor y los builds habituales conservan sus carpetas `Registros_MoCap/` y `Videos/` junto al proyecto o ejecutable. Usa una identidad de prueba independiente en pruebas automatizadas (el [banco del proyecto](verification.md#unity) ya lo hace).
 
 ## Arranque desde una copia limpia
 
@@ -90,7 +90,7 @@ En SINCO, `GestorConfiguracionInicial` restaura `MoCap_COM` y solo lo escribe al
 
 ### Guardado de la toma
 
-`GrabadorDatosCSV` registra una fila numérica en cada `LateUpdate` válido posterior a la pose del avatar. Al detenerse conserva solo el tramo válido; una tarea de fondo formatea sus filas y escribe un temporal en `Registros_MoCap/`. Cuando termina, publica el CSV completo con `File.Move`, sin sobrescribir sesiones. El ID usa la fecha y hora de inicio; si el nombre ya está ocupado por un CSV o MP4, añade un sufijo. Los fotogramas de vídeo se dejan de capturar al detener la toma y se codifican con el mismo ID una vez publicado el CSV.
+`GrabadorDatosCSV` registra una fila numérica en cada `LateUpdate` válido posterior a la pose del avatar. Al detenerse conserva solo el tramo válido; una tarea de fondo formatea sus filas y escribe un temporal en `Registros_MoCap/`. Cuando termina, publica el CSV completo con `File.Move`, sin sobrescribir sesiones. El ID usa la fecha y hora de inicio; si el nombre ya está ocupado por un CSV o MP4, añade un sufijo. En el flujo de desarrollo con vídeo, los fotogramas se dejan de capturar al detener la toma y se codifican con el mismo ID una vez publicado el CSV.
 
 Si el guardado falla, **Reintentar CSV** vuelve a usar los datos de esa toma. **Descartar CSV** libera los datos y permite volver a grabar o reiniciar; si se capturaron fotogramas, se codifican con un ID de vídeo independiente. **Comparar esta sesión** se ofrece cuando el CSV con ángulos está disponible y el vídeo ha finalizado. Si retiras el CSV de su carpeta, Captura oculta el botón hasta que el archivo vuelva a su ruta. Si intentas cerrar SINCO mientras escribe, puedes volver a cerrarlo cuando termine el intento.
 

@@ -1,13 +1,52 @@
+using System;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Callbacks;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 public static class MoCapBuildPostProcessor
 {
+    private static bool distribucion;
+
+    public static void CompilarDistribucion()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        int opcion = Array.IndexOf(args, "-sincoPlayer");
+        if (opcion < 0 || opcion + 1 >= args.Length)
+            throw new ArgumentException("Falta -sincoPlayer <ruta a SINCO.exe>.");
+
+        var escenas = EditorBuildSettings.scenes.Where(escena => escena.enabled).Select(escena => escena.path).ToArray();
+        if (!escenas.SequenceEqual(new[]
+            {
+                "Assets/Scenes/MenuPrincipal.unity", "Assets/Scenes/EscenaComparacion.unity",
+                "Assets/Scenes/EscenaCapturaMoCap.unity"
+            }))
+            throw new InvalidOperationException("Comprueba las tres escenas habilitadas y su orden.");
+
+        distribucion = true;
+        try
+        {
+            var informe = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = escenas,
+                locationPathName = args[opcion + 1],
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.StrictMode,
+                extraScriptingDefines = new[] { "SINCO_DISTRIBUCION" }
+            });
+            if (informe.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"Falló el build de SINCO: {informe.summary.result}.");
+        }
+        finally { distribucion = false; }
+    }
+
     [PostProcessBuild(1)]
     public static void OnPostprocessBuild(BuildTarget target, string pathToBuiltProject)
     {
+        // El empaquetador beta incorpora únicamente el analizador verificado y sus avisos.
+        if (distribucion) return;
         if (target != BuildTarget.StandaloneWindows && target != BuildTarget.StandaloneWindows64) return;
 
         string buildDirectory = Path.GetDirectoryName(pathToBuiltProject);

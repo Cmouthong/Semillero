@@ -250,11 +250,12 @@ public class GrabadorDatosCSV : MonoBehaviour
             return;
         }
 
-        // Garantizar que GrabadorVideoMoCap exista en la escena de forma 100% automática
+#if !SINCO_DISTRIBUCION
         if (GrabadorVideoMoCap.Instancia == null)
         {
             gameObject.AddComponent<GrabadorVideoMoCap>();
         }
+#endif
         
         ConfigurarColumnas(huesosConSenal);
         estaGrabando = true;
@@ -390,17 +391,16 @@ public class GrabadorDatosCSV : MonoBehaviour
     private void IniciarGuardado()
     {
         TomaCsv pendiente = toma;
-        string dataPath = Application.dataPath;
+        string registros = RutasMoCap.Registros;
+        string videos = RutasMoCap.Videos;
         string id = timestampSesionActual;
         EstadoGrabacion = "Guardando CSV…";
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = EstadoGrabacion;
-        guardado = Task.Run(() => PublicarCsv(pendiente, dataPath, id));
+        guardado = Task.Run(() => PublicarCsv(pendiente, registros, videos, id));
     }
 
-    private static string PublicarCsv(TomaCsv pendiente, string dataPath, string id)
+    private static string PublicarCsv(TomaCsv pendiente, string registros, string videos, string id)
     {
-        string registros = Path.GetFullPath(Path.Combine(dataPath, "../Registros_MoCap"));
-        string videos = Path.GetFullPath(Path.Combine(dataPath, "../Videos"));
         Directory.CreateDirectory(registros);
         string temporal = Path.Combine(registros, $".sesion-{Guid.NewGuid():N}.tmp");
         var archivo = new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -659,4 +659,25 @@ public class GrabadorDatosCSV : MonoBehaviour
         
         return Vector3.Angle(vectorTorso, vectorArm);
     }
+}
+
+internal static class RutasMoCap
+{
+    private static string CarpetaApp => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+    public static string Auxiliares => Path.Combine(CarpetaApp, "codigos python");
+
+    private static string Datos
+    {
+        get
+        {
+#if SINCO_DISTRIBUCION && !UNITY_EDITOR
+            return Application.persistentDataPath;
+#else
+            return CarpetaApp;
+#endif
+        }
+    }
+
+    public static string Registros => Path.Combine(Datos, "Registros_MoCap");
+    public static string Videos => Path.Combine(Datos, "Videos");
 }

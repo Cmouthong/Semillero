@@ -1,5 +1,7 @@
 # Sesión actual
 
+- **H-031 cerrada:** candidato local para Windows x64, instalador por usuario y SHA-256 en `C:\MoCap\Entregas\SINCO-0.1.0-beta.1`. Pruebas de instalación, actualización, desinstalación y Player de ensayo aprobadas. No publicado. [Revisión](review_H-031.md).
+- **CI corregida:** `799f731` selecciona un solo `tar.exe` cuando Windows y Git aportan dos en `PATH`; [pasaron ambos jobs](https://github.com/Cmouthong/Semillero/actions/runs/48849506142).
 - **H-030 cerrada:** `preparar_desarrollo.ps1` restaura el avatar original de una fuente autorizada según el inventario. Un clon importó y abrió las tres escenas en Unity. [Revisión](review_H-030.md).
 - **H-029 cerrada:** Captura acumula muestras numéricas; el CSV se formatea y escribe en segundo plano. El banco Unity verificó el reintento, la retirada y restitución del CSV y el traspaso a Comparación. [Revisión](review_H-029.md).
 - **H-028 cerrada:** Resultados muestra similitud angular, cobertura y duraciones al abrir el informe. Pasaron la suite desde Python, la presentación en tres resoluciones y una prueba focal del auxiliar Windows. [Revisión](review_H-028.md).
@@ -18,7 +20,7 @@
 
 ## Pendientes
 
-- **Build de Windows:** en pausa por decisión del usuario.
+- **Publicación de Windows:** probar el instalador en Windows limpio con una cuenta estándar y comprobar el recorrido real con el receptor y nodos; el candidato no está firmado.
 - **Manuales DOCX:** conservan el alcance histórico de artes marciales y menciones a ciclismo. No hay Word ni LibreOffice en el equipo para verificar paginación e índices; editar el XML sin esa verificación puede desalinear los índices.
 
 ## H-005 cerrada: evidencia de calibración

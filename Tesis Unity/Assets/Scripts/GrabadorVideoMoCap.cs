@@ -71,8 +71,8 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
     private void GarantizarCarpetaDestino()
     {
-        string carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
-        carpetaVideos = Path.GetFullPath(Path.Combine(Application.dataPath, "../Videos"));
+        string carpetaDestino = RutasMoCap.Registros;
+        carpetaVideos = RutasMoCap.Videos;
         Directory.CreateDirectory(carpetaVideos);
         carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}_{System.Guid.NewGuid():N}");
         Directory.CreateDirectory(carpetaFramesTemp);
@@ -83,6 +83,10 @@ public class GrabadorVideoMoCap : MonoBehaviour
     /// </summary>
     public void IniciarGrabacionVideo(string timestamp = null)
     {
+#if SINCO_DISTRIBUCION && !UNITY_EDITOR
+        // El instalador beta no incluye un codificador MP4.
+        return;
+#else
         if (Ocupado || capturaPendiente) return;
 
         if (camaraGrabacion == null)
@@ -117,6 +121,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
 
         corutinaCaptura = StartCoroutine(RutinaCapturaFrames());
         Debug.Log($"<color=red>● [VIDEO]</color> Grabación de video del modelo 3D INICIADA. Destino: {carpetaFramesTemp}");
+#endif
     }
 
     /// <summary>
@@ -168,17 +173,19 @@ public class GrabadorVideoMoCap : MonoBehaviour
     {
         try
         {
-            string rutaCodigosPython = Path.GetFullPath(Path.Combine(Application.dataPath, "../codigos python"));
+            string rutaCodigosPython = RutasMoCap.Auxiliares;
             string rutaExe = Path.Combine(rutaCodigosPython, "compilar_video.exe");
             string rutaScriptPy = Path.Combine(rutaCodigosPython, "compilar_video.py");
             string rutaMp4Salida = Path.Combine(carpetaVideos, $"MoCap_Video_{timestampActual}.mp4");
+            // El auxiliar no controla colisiones; el movimiento final nunca reemplaza un MP4.
+            string rutaTemporal = Path.Combine(carpetaVideos, $".video-{System.Guid.NewGuid():N}.mp4");
 
             // 1. Intentar ejecutar el compilador standalone .exe (Cero dependencias)
             if (File.Exists(rutaExe))
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo();
                 psi.FileName = rutaExe;
-                psi.Arguments = $"\"{carpetaFramesTemp}\" \"{rutaMp4Salida}\"";
+                psi.Arguments = $"\"{carpetaFramesTemp}\" \"{rutaTemporal}\"";
                 psi.CreateNoWindow = true;
                 psi.UseShellExecute = false;
                 psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
@@ -187,7 +194,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
                 if (proc != null)
                 {
                     Debug.Log($"<color=cyan>[VIDEO ENCODER]</color> Iniciando compilador EXE independiente en segundo plano: <b>compilar_video.exe</b>");
-                    StartCoroutine(EsperarProcesoYRestaurarBoton(proc));
+                    StartCoroutine(EsperarProcesoYRestaurarBoton(proc, rutaTemporal, rutaMp4Salida));
                     return; // Terminar con éxito
                 }
             }
@@ -204,7 +211,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
                     {
                         System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo();
                         psi.FileName = pyCmd;
-                        psi.Arguments = $"\"{rutaScriptPy}\" \"{carpetaFramesTemp}\" \"{rutaMp4Salida}\"";
+                        psi.Arguments = $"\"{rutaScriptPy}\" \"{carpetaFramesTemp}\" \"{rutaTemporal}\"";
                         psi.CreateNoWindow = true;
                         psi.UseShellExecute = false;
                         psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
@@ -214,7 +221,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
                         {
                             iniciado = true;
                             Debug.Log($"<color=cyan>[VIDEO ENCODER]</color> Fallback: Ejecutando script con '{pyCmd}' para: <b>MoCap_Video_{timestampActual}.mp4</b>");
-                            StartCoroutine(EsperarProcesoYRestaurarBoton(proc));
+                            StartCoroutine(EsperarProcesoYRestaurarBoton(proc, rutaTemporal, rutaMp4Salida));
                             break;
                         }
                     }
@@ -240,7 +247,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
         }
     }
 
-    private IEnumerator EsperarProcesoYRestaurarBoton(System.Diagnostics.Process proc)
+    private IEnumerator EsperarProcesoYRestaurarBoton(System.Diagnostics.Process proc, string temporal, string destino)
     {
         codificando = true;
         // 1. Cambiar el texto del botón en GrabadorDatosCSV a "Creando video..."
@@ -297,7 +304,18 @@ public class GrabadorVideoMoCap : MonoBehaviour
             }
         }
 
-        Debug.Log("<color=green>[VIDEO ENCODER]</color> El proceso de compilación de video ha finalizado.");
+        try
+        {
+            if (proc.ExitCode != 0 || !File.Exists(temporal) || new FileInfo(temporal).Length == 0)
+                throw new IOException("El codificador no devolvió un MP4.");
+            File.Move(temporal, destino);
+            Debug.Log($"[VIDEO ENCODER] MP4 guardado: {destino}");
+        }
+        catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException ||
+            e is System.InvalidOperationException)
+        {
+            Debug.LogWarning($"[VIDEO ENCODER] {e.Message} Revisa {carpetaFramesTemp} o {temporal}.");
+        }
 
         // 5. Restaurar el texto del botón de grabación
         if (grabadorCSV != null && grabadorCSV.textoBotonGrabacion != null)

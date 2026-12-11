@@ -5,6 +5,20 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from textwrap import dedent
+
+
+# Windows 10+ aporta UCRT y los API sets. No copies DLL del sistema anfitrión.
+RECETA = dedent("""\
+    from pathlib import Path
+    a = Analysis([str(Path(SPECPATH).parent / "comparar_sesiones.py")])
+    a.binaries = [(nombre, origen, tipo) for nombre, origen, tipo in a.binaries
+                  if nombre.lower() != "ucrtbase.dll"
+                  and not nombre.lower().startswith(("api-ms-win-", "ext-ms-win-"))]
+    pyz = PYZ(a.pure)
+    exe = EXE(pyz, a.scripts, a.binaries, a.datas,
+              name="analizador_mocap_dtw", console=True, upx=False)
+    """)
 
 
 def compilar_analizador():
@@ -19,12 +33,13 @@ def compilar_analizador():
     nombre = "analizador_mocap_dtw"
     with TemporaryDirectory(prefix="mocap_dtw_", dir=origen) as temporal:
         trabajo = Path(temporal)
+        spec = trabajo / (nombre + ".spec")
+        spec.write_text(RECETA, encoding="utf-8")
         subprocess.run([
-            sys.executable, "-m", "PyInstaller", "--onefile", "--name", nombre,
+            sys.executable, "-m", "PyInstaller",
             "--distpath", str(trabajo / "dist"),
             "--workpath", str(trabajo / "build"),
-            "--specpath", temporal,
-            str(origen / "comparar_sesiones.py"),
+            str(spec),
         ], check=True)
         ejecutable = origen / (nombre + ".exe")
         (trabajo / "dist" / ejecutable.name).replace(ejecutable)

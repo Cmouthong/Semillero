@@ -8,6 +8,7 @@ using UnityEngine;
 
 public class UnityMcpBridge : MonoBehaviour
 {
+#if !SINCO_DISTRIBUCION || UNITY_EDITOR
     [Header("Configuración del Servidor")]
     [SerializeField] private int port = 8080;
     
@@ -393,4 +394,5 @@ public class UnityMcpBridge : MonoBehaviour
     {
         StopServer();
     }
+#endif
 }

@@ -45,7 +45,7 @@ El porcentaje expresa el parecido entre ángulos del avatar después de alinearl
 ## Estado del proyecto
 
 - **Operativo en el Editor:** selección de perfiles, preparación del puerto, configuración y calibración, captura de CSV y comparación. El flujo sin sensores se ha verificado en una copia aislada y existe [evidencia previa de captura con seis nodos](progress/review_H-007.md).
-- **En pausa:** la generación y validación de un [nuevo distribuible de Windows](docs/verification.md#distribuible-de-windows).
+- **Beta de Windows x64:** [receta de compilación e instalación](docs/distribucion-windows.md), con analizador DTW autónomo y sesiones en la carpeta de usuario.
 - **Nombres y versiones:** **SINCO** es la marca del proyecto actual en `Tesis Unity/`. **Tesis MoCap 5.1.2** es la aplicación instalada de una entrega anterior. La carpeta del workspace y el repositorio de GitHub (`origin`) siguen llamándose **Semillero**.
 
 ## Documentación y contribución

@@ -193,7 +193,14 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
     siguiente_num = max(indices_existentes) + 1 if indices_existentes else 1
     nombre_sesion = f"Sesion_{hoy}_{siguiente_num}"
     carpeta_sesion = os.path.join(graficos_base_dir, nombre_sesion)
-    os.makedirs(carpeta_sesion, exist_ok=True)
+    while True:
+        try:
+            os.mkdir(carpeta_sesion)
+            break
+        except FileExistsError:
+            siguiente_num += 1
+            nombre_sesion = f"Sesion_{hoy}_{siguiente_num}"
+            carpeta_sesion = os.path.join(graficos_base_dir, nombre_sesion)
 
     print(f"\n* Guardando gráficos comparativos en carpeta de sesión: Graficos/{nombre_sesion}")
 
@@ -293,7 +300,7 @@ if __name__ == "__main__":
         csv_ref_name = sys.argv[1]
         csv_eval_name = sys.argv[2]
 
-    registros_dir = os.path.abspath(os.path.join(base_dir, "../Registros_MoCap"))
+    registros_dir = os.path.abspath(os.environ.get("SINCO_REGISTROS") or os.path.join(base_dir, "../Registros_MoCap"))
     img_out = os.path.join(registros_dir, "comparacion_biomecanica.png")
 
     sys.exit(0 if comparar_sesiones_dtw(csv_ref_name, csv_eval_name, img_out) else 1)

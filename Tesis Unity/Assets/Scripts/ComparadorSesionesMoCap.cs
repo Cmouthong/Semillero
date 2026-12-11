@@ -86,10 +86,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     void Awake()
     {
-        // Calcular rutas relativas de forma 100% dinámica para que funcione en cualquier disco y computadora
-        // Application.dataPath apunta a la carpeta Assets en el editor y a la carpeta Data en el .exe compilado
-        rutaRegistrosMoCap = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
-        rutaCodigosPython = Path.GetFullPath(Path.Combine(Application.dataPath, "../codigos python"));
+        rutaRegistrosMoCap = RutasMoCap.Registros;
+        rutaCodigosPython = RutasMoCap.Auxiliares;
         rutaPythonScript = Path.Combine(rutaCodigosPython, NombreScript);
 
         // Una carpeta inaccesible no debe impedir abrir Comparación o elegir rutas absolutas.
@@ -785,13 +783,13 @@ internal sealed class TrabajoComparacion
             string argumentos = $"\"{resultado.RutaReferencia}\" \"{resultado.RutaEvaluado}\"";
             bool tieneExe = File.Exists(exe);
             bool tienePython = File.Exists(py);
-            if (tieneExe && EjecutarAuxiliar(exe, $"\"{exe}\" {argumentos}", temporal, resultado))
+            if (tieneExe && EjecutarAuxiliar(exe, $"\"{exe}\" {argumentos}", temporal, registros, resultado))
                 return resultado;
             if (tienePython && !Cancelado)
             {
                 string python = BuscarPythonEnPath();
                 if (python == null) Debug.LogWarning("[COMPARADOR] No se encontró python.exe en PATH.");
-                else if (EjecutarAuxiliar(python, $"\"{python}\" \"{py}\" {argumentos}", temporal, resultado))
+                else if (EjecutarAuxiliar(python, $"\"{python}\" \"{py}\" {argumentos}", temporal, registros, resultado))
                     return resultado;
             }
 
@@ -799,8 +797,12 @@ internal sealed class TrabajoComparacion
             {
                 if (!tieneExe) Debug.LogWarning($"[COMPARADOR] Ausente o inaccesible: {exe}");
                 if (!tienePython) Debug.LogWarning($"[COMPARADOR] Ausente o inaccesible: {py}");
+#if SINCO_DISTRIBUCION && !UNITY_EDITOR
+                resultado.Error = "No se pudo completar el análisis. Comprueba la instalación de SINCO y vuelve a intentar.";
+#else
                 resultado.Error = "No se pudo completar el análisis. Comprueba el analizador en «codigos python» " +
                     "o que Python y sus dependencias estén disponibles. Luego vuelve a intentar.";
+#endif
             }
         }
         catch (Exception e)
@@ -861,12 +863,12 @@ internal sealed class TrabajoComparacion
         }
     }
 
-    private bool EjecutarAuxiliar(string exe, string comando, string temporal, ResultadoComparacion resultado)
+    private bool EjecutarAuxiliar(string exe, string comando, string temporal, string registros, ResultadoComparacion resultado)
     {
         try
         {
             if (Cancelado) return true;
-            uint codigo = ProcesoAnalisisWindows.Ejecutar(exe, comando, temporal, () => Cancelado,
+            uint codigo = ProcesoAnalisisWindows.Ejecutar(exe, comando, temporal, registros, () => Cancelado,
                 out string salida, out string errores);
             if (Cancelado) return true;
             if (codigo == 0 && salida.Contains("__JSON_DATA__:"))
@@ -905,7 +907,7 @@ internal static class ProcesoAnalisisWindows
     private const uint EntornoUnicode = 0x00000400;
     private const uint SinVentana = 0x08000000;
 
-    public static uint Ejecutar(string exe, string comando, string temporal, Func<bool> cancelado,
+    public static uint Ejecutar(string exe, string comando, string temporal, string registros, Func<bool> cancelado,
         out string salida, out string errores)
     {
         salida = errores = "";
@@ -930,7 +932,7 @@ internal static class ProcesoAnalisisWindows
             throw new Win32Exception();
         if (cancelado()) return 0;
 
-        using var proceso = Lanzar(exe, comando, temporal, job, lecturaEntrada, escrituraSalida, escrituraErrores);
+        using var proceso = Lanzar(exe, comando, temporal, registros, job, lecturaEntrada, escrituraSalida, escrituraErrores);
         escrituraSalida.Dispose();
         escrituraErrores.Dispose();
         escrituraEntrada.Dispose();
@@ -977,7 +979,7 @@ internal static class ProcesoAnalisisWindows
         if (!CreatePipe(out lectura, out escritura, ref seguridad, 0)) throw new Win32Exception();
     }
 
-    private static SafeFileHandle Lanzar(string exe, string comando, string temporal, SafeFileHandle job,
+    private static SafeFileHandle Lanzar(string exe, string comando, string temporal, string registros, SafeFileHandle job,
         SafeFileHandle entrada, SafeFileHandle salida, SafeFileHandle errores)
     {
         IntPtr lista = IntPtr.Zero, jobPtr = IntPtr.Zero, pipes = IntPtr.Zero, entorno = IntPtr.Zero;
@@ -1009,6 +1011,8 @@ internal static class ProcesoAnalisisWindows
                 variables[(string)par.Key] = (string)par.Value;
             variables["TEMP"] = variables["TMP"] = temporal;
             variables["PYTHONIOENCODING"] = "utf-8";
+            variables["MPLCONFIGDIR"] = temporal;
+            variables["SINCO_REGISTROS"] = registros;
             var bloque = new StringBuilder();
             foreach (var par in variables) bloque.Append(par.Key).Append('=').Append(par.Value).Append('\0');
             entorno = Marshal.StringToHGlobalUni(bloque.ToString());

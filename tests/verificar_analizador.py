@@ -1,5 +1,6 @@
 """Verifica el analizador DTW con archivos sintéticos en una carpeta aislada."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import json
 import os
@@ -10,15 +11,18 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-def ejecutar(comando, *argumentos, codigo=0):
+def ejecutar(comando, *argumentos, codigo=0, registros=None):
     entorno = dict(os.environ, PYTHONIOENCODING="utf-8")
+    entorno.pop("SINCO_REGISTROS", None)
+    if registros is not None:
+        entorno["SINCO_REGISTROS"] = str(registros)
     resultado = subprocess.run([*comando, *map(str, argumentos)], capture_output=True, encoding="utf-8", env=entorno)
     assert resultado.returncode == codigo, resultado.stdout + resultado.stderr
     return resultado.stdout
 
 
-def verificar(comando, articulaciones, *argumentos, mensajes=()):
-    reporte = ejecutar(comando, *argumentos)
+def verificar(comando, articulaciones, *argumentos, mensajes=(), registros=None):
+    reporte = ejecutar(comando, *argumentos, registros=registros)
     for mensaje in mensajes:
         assert mensaje in reporte, reporte
     prefijo = "__JSON_DATA__:"
@@ -74,6 +78,17 @@ def main(ejecutable):
         empuje = ["Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"]
         datos = verificar(comando, empuje)
         assert 0 < datos["similitud"] < 100, datos
+        datos_usuario = raiz / "Datos de sesión"
+        antigua = registros / "Ejemplo_sintetico_referencia.csv"
+        original = antigua.read_bytes()
+        anteriores = set((registros / "Graficos").iterdir())
+        with ThreadPoolExecutor(max_workers=2) as paralelo:
+            trabajos = [paralelo.submit(verificar, comando, empuje, antigua, antigua, registros=datos_usuario)
+                        for _ in range(2)]
+            destinos = {Path(trabajo.result()["carpeta_graficos"]) for trabajo in trabajos}
+        assert len(destinos) == 2 and all(ruta.parent == datos_usuario / "Graficos" for ruta in destinos), destinos
+        assert set((registros / "Graficos").iterdir()) == anteriores
+        assert antigua.read_bytes() == original
         for referencia in recursos.glob("*.csv"):
             columnas = referencia.read_text(encoding="utf-8").splitlines()[0].split(",")[1:]
             datos = verificar(comando, columnas, referencia, referencia)

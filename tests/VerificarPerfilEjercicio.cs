@@ -672,9 +672,13 @@ public static partial class VerificarPerfilEjercicio
             RedirectStandardInput = true
         };
         var proceso = System.Diagnostics.Process.Start(inicio);
+        string temporalVideo = Path.Combine(Registros(), "h031-temporal.mp4");
+        string destinoVideo = Path.Combine(Registros(), "h031-existente.mp4");
+        File.WriteAllText(temporalVideo, "toma nueva");
+        File.WriteAllText(destinoVideo, "toma anterior");
         var espera = (IEnumerator)typeof(GrabadorVideoMoCap)
             .GetMethod("EsperarProcesoYRestaurarBoton", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(video, new object[] { proceso });
+            .Invoke(video, new object[] { proceso, temporalVideo, destinoVideo });
         video.StartCoroutine(espera);
         Siguiente(Captura, () =>
         {
@@ -702,6 +706,8 @@ public static partial class VerificarPerfilEjercicio
                 return;
             }
             var boton = CompararCaptura();
+            Exigir(File.ReadAllText(destinoVideo) == "toma anterior" &&
+                File.ReadAllText(temporalVideo) == "toma nueva", "La publicación de vídeo sobrescribió o perdió una toma.");
             Exigir(resultadoMontaje.text == antes, "La calibración solicitada mientras finalizaba vídeo se ejecutó.");
             Exigir(boton.isActiveAndEnabled && boton.IsInteractable() &&
                 TextoGuardado().Contains("Sesión guardada") && TextoGuardado().Contains(Path.GetFileName(ruta)),

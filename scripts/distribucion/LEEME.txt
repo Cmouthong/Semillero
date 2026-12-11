@@ -1,0 +1,14 @@
+SINCO · Beta para Windows x64
+
+El instalador es por usuario. Captura genera CSV y Comparación incluye el
+analizador de similitud angular DTW. No se requiere instalar Unity ni Python.
+El receptor físico puede necesitar el controlador Silicon Labs CP210x.
+
+Datos: %USERPROFILE%\AppData\LocalLow\DefaultCompany\Tesis\Registros_MoCap
+Las gráficas PNG de Comparación están en Graficos, dentro de esa carpeta.
+Las actualizaciones y la desinstalación conservan los datos y ajustes.
+Para comparar CSV antiguos, usa el selector de archivos y navega a su carpeta
+original; el instalador no mueve las grabaciones previas.
+
+La beta no graba ni exporta MP4. Conserva los vídeos anteriores donde estén.
+Consulta AVISOS.txt y Licencias para información de terceros.
