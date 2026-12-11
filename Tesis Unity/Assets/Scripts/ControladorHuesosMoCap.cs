@@ -241,6 +241,21 @@ public class ControladorHuesosMoCap : MonoBehaviour
             sistemaConexion.SensoresActivos.TryGetValue(vinculo.mac, out datos) && datos != null;
     }
 
+    internal bool PuedeAplicarOrientacion(HumanBodyBones hueso, string mac, IMUData datos)
+    {
+        return isActiveAndEnabled && vinculos.TryGetValue(hueso, out VinculoSensor vinculo) && vinculo.mac == mac &&
+            TryRotacionParaPose(vinculo, datos, out _, out _);
+    }
+
+    private static bool TryRotacionParaPose(VinculoSensor vinculo, IMUData datos, out Quaternion rotacion, out bool conMontaje)
+    {
+        rotacion = default;
+        conMontaje = vinculo.offset.HasValue && datos.muestraCruda;
+        return conMontaje
+            ? datos.orientacionFija.HasValue && NormalizarRotacion(datos.orientacionFija.Value, out rotacion)
+            : NormalizarRotacion(new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw), out rotacion);
+    }
+
     private bool HaySensoresActivos()
     {
         foreach (var vinculo in vinculos.Values)
@@ -324,20 +339,13 @@ public class ControladorHuesosMoCap : MonoBehaviour
             bool datosValidos = false;
             if (vinculos.TryGetValue(bone, out VinculoSensor vinculo))
             {
-                if (ObtenerMuestraActual(vinculo, out IMUData datos))
+                if (ObtenerMuestraActual(vinculo, out IMUData datos) &&
+                    TryRotacionParaPose(vinculo, datos, out Quaternion rotacion, out bool conMontaje))
                 {
-                    Quaternion rotacion = default;
-                    bool conMontaje = vinculo.offset.HasValue && datos.muestraCruda;
-                    bool orientacionValida = conMontaje
-                        ? datos.orientacionFija.HasValue && NormalizarRotacion(datos.orientacionFija.Value, out rotacion)
-                        : NormalizarRotacion(new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw), out rotacion);
-                    if (orientacionValida)
-                    {
-                        if (vinculo.usandoMontaje != conMontaje) LimpiarEstadoHueso(bone);
-                        vinculo.usandoMontaje = conMontaje;
-                        ActualizarRotacionHueso(bone, datos, rotacion, vinculo);
-                        datosValidos = true;
-                    }
+                    if (vinculo.usandoMontaje != conMontaje) LimpiarEstadoHueso(bone);
+                    vinculo.usandoMontaje = conMontaje;
+                    ActualizarRotacionHueso(bone, datos, rotacion, vinculo);
+                    datosValidos = true;
                 }
             }
 
@@ -629,9 +637,10 @@ public class ControladorHuesosMoCap : MonoBehaviour
         return false;
     }
 
-    HumanBodyBones MapearNombreAHueso(string nombre)
+    internal static HumanBodyBones MapearNombreAHueso(string nombre)
     {
-        nombre = nombre.ToLower().Trim();
+        if (string.IsNullOrWhiteSpace(nombre)) return HumanBodyBones.LastBone;
+        nombre = nombre.ToLowerInvariant().Trim();
         
         if (nombre.Contains("cintura") || nombre.Contains("cadera") || nombre.Contains("pelvis")) return HumanBodyBones.Hips;
         if (nombre.Contains("espalda") || nombre.Contains("columna") || nombre.Contains("lumbares")) return HumanBodyBones.Spine;

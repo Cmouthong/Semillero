@@ -6,7 +6,7 @@ using System.Collections.Generic;
 /// <summary>
 /// Componente de captura y grabación de video MP4 del modelo 3D.
 /// Se ejecuta de forma síncrona con el botón "Iniciar Grabación" para generar un archivo de video
-/// apareado con el archivo CSV de datos biomecánicos en la carpeta Registros_MoCap.
+/// apareado con el CSV de datos biomecánicos por su identificador de sesión.
 /// </summary>
 public class GrabadorVideoMoCap : MonoBehaviour
 {
@@ -29,6 +29,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
     public bool estaGrabandoVideo = false;
     public bool Ocupado => estaGrabandoVideo || codificando;
     private bool codificando;
+    private bool capturaPendiente;
 
     private RenderTexture renderTextureCaptura;
     private Texture2D texturaFrameTemp;
@@ -73,7 +74,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
         string carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
         carpetaVideos = Path.GetFullPath(Path.Combine(Application.dataPath, "../Videos"));
         Directory.CreateDirectory(carpetaVideos);
-        carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}");
+        carpetaFramesTemp = Path.Combine(carpetaDestino, $"TempFrames_{timestampActual}_{System.Guid.NewGuid():N}");
         Directory.CreateDirectory(carpetaFramesTemp);
     }
 
@@ -82,7 +83,7 @@ public class GrabadorVideoMoCap : MonoBehaviour
     /// </summary>
     public void IniciarGrabacionVideo(string timestamp = null)
     {
-        if (Ocupado) return;
+        if (Ocupado || capturaPendiente) return;
 
         if (camaraGrabacion == null)
         {
@@ -123,9 +124,16 @@ public class GrabadorVideoMoCap : MonoBehaviour
     /// </summary>
     public void DetenerGrabacionVideo()
     {
+        DetenerCapturaVideo();
+        FinalizarVideo(timestampActual);
+    }
+
+    internal void DetenerCapturaVideo()
+    {
         if (!estaGrabandoVideo) return;
 
         estaGrabandoVideo = false;
+        capturaPendiente = true;
 
         if (corutinaCaptura != null)
         {
@@ -145,8 +153,14 @@ public class GrabadorVideoMoCap : MonoBehaviour
         }
 
         Debug.Log($"<color=green>[OK] [VIDEO]</color> ¡Captura de cuadros COMPLETADA! Total de cuadros capturados: <b>{contadorFrames}</b>.");
+    }
 
-        // Ejecutar compilador automático de frames a MP4
+    // La captura ya está detenida; el CSV decide el nombre compartido al publicarse.
+    internal void FinalizarVideo(string idSesion)
+    {
+        if (!capturaPendiente) return;
+        capturaPendiente = false;
+        timestampActual = idSesion;
         CompilarFramesAMp4();
     }
 

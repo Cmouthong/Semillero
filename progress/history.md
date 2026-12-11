@@ -197,3 +197,19 @@
 ## 2026-12-10 — Cierre de H-005 con alcance ajustado
 
 - Se retiró a petición del usuario el ensayo instrumentado de montaje a 30° y medición del neutro. El montaje del #4 en una persona guardó su referencia de Cadera; el usuario confirmó visualmente la respuesta a las inclinaciones y el retorno al neutro tras reiniciar sin recalibrar. Los criterios de persistencia e independencia de mapas tienen evidencia sintética; las mediciones físicas incompletas se conservan como evidencia histórica. El ajuste de lectura usado en COM5 solo se probó en una copia aislada. Evidencia: `progress/current.md` y `progress/review_H-005.md`.
+
+## 2026-12-10 — Lectura serie en Windows (H-026)
+
+- Se incorporó al código de SINCO la lectura acotada de bytes ASCII que resolvió el fallo del CP210x. El banco de Captura pasó en tres resoluciones. En otra copia de Unity, el sensor #4 transmitió por COM5, se guardó un CSV con 119 muestras y se recuperó la señal tras reabrir el puerto. Evidencia: `progress/impl_H-026.md` y `progress/review_H-026.md`.
+
+## 2026-12-10 — Calidad de captura (H-027)
+
+- Cada toma fija los sensores con señal reciente y solo exporta ángulos respaldados por sus segmentos. Una pérdida de señal u orientación, o una pausa de muestreo, deja el tramo anterior con un diagnóstico visible. Las tomas de solo telemetría conservan su CSV sin ofrecer Comparar. Pasaron perfiles, reinicio, Captura a tres resoluciones y la regresión DTW con archivos legados. La pérdida parcial y la pausa se ensayaron con telemetría simulada. Evidencia: `progress/impl_H-027.md` y `progress/review_H-027.md`.
+
+## 2026-12-10 — Interpretación de la similitud angular (H-028)
+
+- Resultados y el PNG consolidado informan cobertura y duración junto al porcentaje DTW. El reporte identifica series ausentes y distingue el promedio de cadera de las series por lado. El banco de Unity comprobó un 100 % angular con 1 de 4 series y duraciones de 2 y 20 s; pasó en tres resoluciones. Se conservan la fórmula y el contrato JSON. Evidencia: `progress/impl_H-028.md` y `progress/review_H-028.md`.
+
+## 2026-12-11 — Guardado y rendimiento de la captura CSV (H-029)
+
+- La captura conserva las muestras en bloques numéricos y el guardado escribe y publica el CSV completo en segundo plano. Unity verificó un fallo de escritura, el reintento con los mismos datos, la detección de un CSV retirado y restaurado, y el traspaso a Comparación. El banco de escritorio de Captura pasó a tres resoluciones. Evidencia: `progress/impl_H-029.md` y `progress/review_H-029.md`.

@@ -17,8 +17,10 @@ def ejecutar(comando, *argumentos, codigo=0):
     return resultado.stdout
 
 
-def verificar(comando, articulaciones, *argumentos):
+def verificar(comando, articulaciones, *argumentos, mensajes=()):
     reporte = ejecutar(comando, *argumentos)
+    for mensaje in mensajes:
+        assert mensaje in reporte, reporte
     prefijo = "__JSON_DATA__:"
     datos = json.loads(next(linea[len(prefijo):] for linea in reporte.splitlines() if linea.startswith(prefijo)))
     assert set(datos) == {"similitud", "nombre_sesion", "carpeta_graficos", "importancias"}, datos
@@ -86,7 +88,9 @@ def main(ejecutable):
 
         una_fila = registros / "AnalisisPedaleo_una_fila.csv"
         una_fila.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,42\n", encoding="utf-8")
-        datos = verificar(comando, ["Rodilla_Izq(deg)"], una_fila, una_fila)
+        datos = verificar(comando, ["Rodilla_Izq(deg)"], una_fila, una_fila, mensajes=[
+            "Duración registrada: referencia no disponible; evaluada no disponible.",
+        ])
         assert datos["similitud"] == 100, datos
 
         dos_filas = registros / "AnalisisPedaleo_dos_filas.csv"
@@ -117,8 +121,49 @@ def main(ejecutable):
         cadera_promedio = registros / "Cadera_promedio.csv"
         cadera_promedio.write_text("Tiempo(s),Cadera(deg),Rodilla_Izq(deg)\n0,30,40\n1,40,70\n", encoding="utf-8")
         for referencia, evaluada in [(cadera_bilateral, cadera_promedio), (cadera_promedio, cadera_bilateral)]:
-            datos = verificar(comando, ["Cadera(deg)", "Rodilla_Izq(deg)"], referencia, evaluada)
+            datos = verificar(comando, ["Cadera(deg)", "Rodilla_Izq(deg)"], referencia, evaluada, mensajes=[
+                "Cobertura de la referencia: 2 de 2 series angulares.",
+                "Cadera: se compara el promedio bilateral una sola vez.",
+            ])
             assert datos["similitud"] == 100, datos
+
+        lado_izq = registros / "Cadera_izquierda_tiempo_invalido.csv"
+        lado_izq.write_text("Tiempo(s),Cadera_Izq(deg)\n1,10\nTrue,20\n", encoding="utf-8")
+        datos = verificar(comando, ["Cadera_Izq(deg)"], cadera_bilateral, lado_izq, mensajes=[
+            "Cobertura de la referencia: 1 de 3 series angulares.",
+            "Duración registrada: referencia 1.00 s; evaluada no disponible.",
+            "Sin comparar de la referencia: Cadera Der, Rodilla Izq.",
+            "Las gráficas usan el número de muestra",
+        ])
+        assert datos["similitud"] == 100, datos
+
+        cadera_mixta = registros / "Cadera_promedio_y_un_lado.csv"
+        cadera_mixta.write_text("Tiempo(s),Cadera(deg),Cadera_Izq(deg)\n0,30,10\n1,40,20\n", encoding="utf-8")
+        for evaluada, incluida, ausente in [(lado_izq, "Cadera_Izq(deg)", "Cadera"),
+                                            (cadera_promedio, "Cadera(deg)", "Cadera Izq")]:
+            datos = verificar(comando, [incluida], cadera_mixta, evaluada, mensajes=[
+                "Cobertura de la referencia: 1 de 2 series angulares.",
+                f"Sin comparar de la referencia: {ausente}.",
+            ])
+            assert datos["similitud"] == 100, datos
+
+        empuje_bilateral = registros / "Empuje_bilateral.csv"
+        empuje_bilateral.write_text("Tiempo(s),Codo_Izq(deg),Codo_Der(deg)\n5,10,10\n6,75,75\n7,10,10\n",
+                                   encoding="utf-8")
+        empuje_lento = registros / "Empuje_lento.csv"
+        empuje_lento.write_text("Tiempo(s),Codo_Izq(deg)\n30,10\n40,75\n50,10\n", encoding="utf-8")
+        datos = verificar(comando, ["Codo_Izq(deg)"], empuje_bilateral, empuje_lento, mensajes=[
+            "Cobertura de la referencia: 1 de 2 series angulares.",
+            "Duración registrada: referencia 2.00 s; evaluada 20.00 s.",
+            "Sin comparar de la referencia: Codo Der.",
+            "No mide el ritmo.",
+        ])
+        assert datos["similitud"] == 100, datos
+        empuje_lento.write_text("Tiempo(s),Codo_Izq(deg)\n30,10\n50,75\n40,10\n", encoding="utf-8")
+        datos = verificar(comando, ["Codo_Izq(deg)"], empuje_bilateral, empuje_lento, mensajes=[
+            "Duración registrada: referencia 2.00 s; evaluada no disponible.",
+        ])
+        assert datos["similitud"] == 100, datos
 
         cadera_booleana = registros / "Cadera_booleana.csv"
         cadera_booleana.write_text(
@@ -135,7 +180,9 @@ def main(ejecutable):
 
         otro_legado = raiz / legado.name
         otro_legado.write_text("Cadera(deg)\n20\n30\n", encoding="utf-8")
-        datos = verificar(comando, ["Cadera(deg)"], legado, otro_legado)
+        datos = verificar(comando, ["Cadera(deg)"], legado, otro_legado, mensajes=[
+            "Duración registrada: referencia 1.00 s; evaluada no disponible.",
+        ])
         assert datos["similitud"] < 100 and legado.read_text().endswith("1,40,49,1\n"), datos
         reporte = ejecutar(comando, raiz / "inexistente" / legado.name, legado, codigo=1)
         assert "no existe" in reporte and "__JSON_DATA__:" not in reporte, reporte

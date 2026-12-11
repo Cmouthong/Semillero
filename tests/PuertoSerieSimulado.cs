@@ -11,6 +11,7 @@ public static class PuertoSerieSimulado
     public const string Alternativo = "COM25";
     public static volatile bool Ocupado = true;
     public static volatile bool Desconectado;
+    public static volatile string FlujoContinuo;
     public static readonly ConcurrentQueue<string> Intentos = new ConcurrentQueue<string>();
     public static readonly ConcurrentQueue<string> Fragmentos = new ConcurrentQueue<string>();
     public static int Abiertos;
@@ -46,10 +47,32 @@ public static class PuertoSerieSimulado
                 throw new TimeoutException("El banco no liberó la apertura demorada.");
         }
 
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
         return () =>
         {
             if (Desconectado) throw new IOException("Enlace interrumpido en el banco.");
-            return Fragmentos.TryDequeue(out string fragmento) ? fragmento : "";
+            if (Fragmentos.TryDequeue(out string fragmento)) return fragmento;
+            string flujo = FlujoContinuo;
+            if (flujo == null || reloj.ElapsedMilliseconds < 30) return "";
+            reloj.Restart();
+            return flujo;
         };
+    }
+}
+
+public static class GuardadoCsvSimulado
+{
+    public static volatile bool FallarSiguiente;
+    public static volatile string Temporal;
+    public static readonly ManualResetEventSlim PermitirPublicacion = new ManualResetEventSlim();
+    public static string IdVideo;
+
+    public static void AntesDePublicar(string temporal)
+    {
+        if (!FallarSiguiente) return;
+        FallarSiguiente = false;
+        Temporal = temporal;
+        PermitirPublicacion.Wait(TimeSpan.FromSeconds(15));
+        throw new IOException("Fallo simulado después de escribir el temporal.");
     }
 }

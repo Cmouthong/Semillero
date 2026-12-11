@@ -54,7 +54,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\macs_esp01.ps1 -Modo Recep
 
 El script muestra MAC y número de inventario si existe; sobrescribe `macs_detectadas.csv` en la raíz cuando registra resultados. Para el flasher y la auditoría, consulta [los modos de lectura](../AGENTS.md#84-script-para-obtener-macs-sin-arduino).
 
-En SINCO, `GestorConfiguracionInicial` restaura `MoCap_COM` y solo lo escribe al guardar. `Conexion` abre exclusivamente el COM solicitado; un hilo por intento lee y libera el puerto. El reintento invalida las lecturas anteriores y conserva el estado de orientación y el montaje; guardar asignaciones o mapas mantiene la reinicialización de orientación de ese flujo. `VistaCapturaMoCap` presenta por separado el estado del puerto, la recepción de tramas válidas y la señal reciente de las MAC asignadas. La consola identifica el puerto abierto con `[SISTEMA CONEXION]` y registra los errores del enlace con `[SERIAL]`.
+En SINCO, `GestorConfiguracionInicial` restaura `MoCap_COM` y solo lo escribe al guardar. `Conexion` abre exclusivamente el COM solicitado; un hilo por intento lee bloques acotados de bytes ASCII, reconstruye las líneas separadas por `\n` y libera el puerto. Una lectura sin bytes o que vence por tiempo de espera no cierra el puerto. El reintento invalida las lecturas anteriores y conserva el estado de orientación y el montaje; guardar asignaciones o mapas mantiene la reinicialización de orientación de ese flujo. `VistaCapturaMoCap` presenta por separado el estado del puerto, la recepción de tramas válidas y la señal reciente de las MAC asignadas. La consola identifica el puerto abierto con `[SISTEMA CONEXION]` y registra los errores del enlace con `[SERIAL]`.
+
+### Guardado de la toma
+
+`GrabadorDatosCSV` registra una fila numérica en cada `LateUpdate` válido posterior a la pose del avatar. Al detenerse conserva solo el tramo válido; una tarea de fondo formatea sus filas y escribe un temporal en `Registros_MoCap/`. Cuando termina, publica el CSV completo con `File.Move`, sin sobrescribir sesiones. El ID usa la fecha y hora de inicio; si el nombre ya está ocupado por un CSV o MP4, añade un sufijo. Los fotogramas de vídeo se dejan de capturar al detener la toma y se codifican con el mismo ID una vez publicado el CSV.
+
+Si el guardado falla, **Reintentar CSV** vuelve a usar los datos de esa toma. **Descartar CSV** libera los datos y permite volver a grabar o reiniciar; si se capturaron fotogramas, se codifican con un ID de vídeo independiente. **Comparar esta sesión** se ofrece cuando el CSV con ángulos está disponible y el vídeo ha finalizado. Si retiras el CSV de su carpeta, Captura oculta el botón hasta que el archivo vuelva a su ruta. Si intentas cerrar SINCO mientras escribe, puedes volver a cerrarlo cuando termine el intento.
 
 ## Calibración
 

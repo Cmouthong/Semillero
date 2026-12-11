@@ -1,0 +1,18 @@
+# H-028 — Interpretación de la similitud
+
+- El informe empieza por la similitud angular, la cobertura (series analizadas frente a las reconocidas en la referencia) y la duración de cada CSV. A continuación aclara el alcance del porcentaje, identifica las series de referencia ausentes y explica cuándo la cadera cuenta como promedio bilateral. El resumen aparece también en el PNG consolidado. Unity reutiliza el informe desplazable y la ayuda de las barras menciona el ritmo.
+- `Tiempo(s)` se usa solo para contexto y gráficas. La duración requiere números finitos en orden no decreciente y un intervalo positivo; si falta un eje temporal utilizable, las dos curvas se grafican por muestra. La fórmula, los valores de las barras y las claves JSON de interoperabilidad no cambian.
+- El banco combina una referencia de banca de cuatro series con una sesión que conserva solo el codo izquierdo y multiplica sus tiempos por diez. Espera 100 % de parecido angular, cobertura 1 de 4 y duraciones 2,00 y 20,00 s, ambas visibles al abrir Resultados. Las pruebas del analizador añaden tiempo ausente o inválido, una muestra, cadera unilateral y promedio bilateral legado.
+
+## Verificación
+
+- `.\init.ps1 -RequireUnity` pasó antes y después de editar; el preflight es estático.
+- La primera ejecución de `tests/verificar_analizador.py` pasó con Python. El auxiliar Windows se reconstruye y verifica en una copia temporal; el banco de Comparación de Unity prueba la presentación en tres resoluciones.
+- Tras la revisión, se añadió el caso de una referencia con cadera promedio y un único lateral: cualquiera de los dos puede quedar fuera y la cobertura debe indicar `1 de 2`; el otro sigue apareciendo en el informe.
+- El primer banco de Unity (`H009-bb50c7e6/perfiles.log`) abrió el informe real con cobertura 1 de 4 y ambas duraciones, pero la aserción de recuento del banco aún buscaba la frase anterior. Se actualizó la aserción al formato de muestras del nuevo informe y se vuelve a ejecutar en la misma copia aislada.
+- **Unity aprobado:** `%LOCALAPPDATA%\Temp\opencode\H009-bb50c7e6\H028-233252551` registra perfiles, reinicio y H-024 a 640 × 480, 1536 × 864 y 3840 × 1080. El ensayo valida que la cobertura y ambas duraciones queden dentro del visor al abrir Resultados, que se liste lo que no entró y que solo aparezca la barra del codo izquierdo.
+- **Script final aprobado:** la suite `verificar_analizador.py` pasó tras incorporar ambas variantes de cadera mixta.
+- **Auxiliar Windows:** se compiló en `%LOCALAPPDATA%\Temp\opencode\H028-dtw-final-bd8d1c69`; la suite completa del binario agotó su tiempo máximo. La prueba focal terminó con código 0 y verificó 100 %, cobertura 1 de 3 con cadera mixta, duraciones de 2 y 20 s, JSON y dos PNG. La prueba del EXE precedió a la adición de una línea en blanco para separar el resumen del detalle en Unity.
+- La revisión de las imágenes de `H028-233252551` detectó que el botón flotante F11 tapaba parte de la duración a 640 × 480, aunque el texto entraba en el visor. Se trasladó el resumen a la parte superior del reporte, por delante de la procedencia de los CSV. La prueba exige ahora que ambas líneas estén en la mitad superior del visor y la nueva corrida genera capturas revisables.
+- La suite completa de Python volvió a pasar con la separación definitiva del resumen; el preflight y `git diff --check` también pasaron tras el ajuste visual.
+- **Unity final aprobado:** `%LOCALAPPDATA%\Temp\opencode\H009-bb50c7e6\H028-235258503` registra perfiles, reinicio y H-024 en los tres tamaños. La captura de 640 × 480 muestra sin obstrucciones el porcentaje, la cobertura y las dos duraciones arriba del visor. La procedencia y el detalle siguen en el informe desplazable.

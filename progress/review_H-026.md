@@ -1,0 +1,18 @@
+# Revisión independiente — H-026
+
+**Veredicto:** `aprobado`. **Recomendación:** `done`. Los tres criterios de H-026 quedan acreditados por la revisión de código y los resultados de ambos bancos.
+
+## Hallazgos
+
+- **Sin bloqueantes.** El log físico registra una excepción no bloqueante del indexador `UnityEditor.Search` al iniciar (líneas 9855–9864). Captura completó ambas aperturas, la grabación y la comprobación de señal; el log no contiene errores `[SERIAL]`.
+
+## Evidencia por criterio
+
+1. **Lectura ASCII acotada, timeout y errores:** en `Conexion.cs`, `AbrirPuertoSerie` conserva el puerto solicitado y 1.000.000 baudios. `Math.Min` y la guarda `<= 0` garantizan que `Read` solo reciba tamaños de 1 a 2.048; se reutiliza el búfer y se decodifican únicamente los bytes devueltos. ASCII permite decodificar cada bloque sin conservar estado del decodificador. Una lectura sin bytes o un `TimeoutException` de `Read` se traduce en cadena vacía; el hilo mantiene abierto el puerto y vuelve a iterar. Los demás errores, incluidos los de `BytesToRead`, llegan al manejo existente: se registra el error, se cierra el puerto, se libera su reserva y el reintento puede abrir una sesión nueva cuando termina el hilo anterior. El implementador reporta que la prueba focal con puerto doble pasó esos casos; la revisión comprobó el código y no ejecutó esa prueba.
+2. **Captura aislada:** `.\tests\run_perfil_ejercicio.ps1 -PythonPath <módulos> -VerificarOverlayCaptura` terminó con código 0. En `%LOCALAPPDATA%\Temp\opencode\H009-5a7d311f`, `importar.log` registra el cierre exitoso de la importación; `perfiles.log` y `reinicio.log` registran H-009. Los tres `captura-<tamaño>.log` (640 × 480, 1536 × 864 y 3840 × 1080) registran `[H-023] PASS Connection`, `[H-022] PASS Overlay` y `[H-025] PASS Captura`. H-023 comprueba estados de señal, incluido el paso de 5/6 a 6/6 al completar una trama fragmentada, fallos de puerto simulados y reintento. El banco sustituye la E/S serie física; conserva el hilo y el parser.
+3. **Unity con CP210x físico:** en `%LOCALAPPDATA%\Temp\opencode\H026-COM5\Editor.log`, las líneas 9866 y 9972 registran las dos aperturas en COM5 a 1.000.000 baudios, la 9933 registra el guardado del CSV y la 9984 registra `[H-026] PASS físico`. El verificador solo devuelve 0 con lectura reciente de `CC:50:E3:3B:C4:81` tanto antes de grabar como después de `ReintentarPuerto`, que invalida las lecturas previas. Verifiqué por separado el SHA-256 idéntico de `Conexion.cs` en la copia y el repositorio, y leí `P\Registros_MoCap\SesionMoCap_2026-12-10_22-47-11-527.csv`: 119 filas de datos con 49 campos por fila y tiempos estrictamente crecientes entre 0,192 y 2,155 s. La prueba usó PlayerPrefs aislados y vídeo desactivado; cubre enlace, grabación y reapertura con un nodo, sin evaluar la calidad angular.
+
+## Arnés y alcance
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1 -RequireUnity` terminó con código 0 en la revisión inicial y en la comprobación final reportada por el implementador: dos suites del arnés verdes y preflight estático correcto. La aceptación de ejecución se basa en los bancos anteriores, según la [evidencia por área](../docs/verification.md#ci-y-evidencia-por-área). La revisión final solo leyó archivos existentes; no abrió COM5 ni ejecutó Unity.
+- `git diff --check` sobre los archivos versionados del alcance no reportó problemas. H-026 es la única feature `in_progress`; las 26 tienen criterios de aceptación. `docs/architecture.md` recoge el cambio y `progress/current.md` identifica H-026. El diff revisado no introduce secretos, depuración ni temporales, y no toca firmware ni presets.

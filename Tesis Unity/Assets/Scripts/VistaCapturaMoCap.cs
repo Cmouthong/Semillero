@@ -42,6 +42,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private string[] listaPuertos;
     private float siguienteListaPuertos;
     private Button grabar;
+    private Button descartarCsv;
     private Button calibrar;
     private TMP_Text resultadoMontaje;
     private Button prepararEjes;
@@ -272,19 +273,26 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         });
         senal = Rotulo(sesion, "Estado de señal", "", 12, 168, 176, 21, 14, Texto);
         ayudaSenal = Rotulo(sesion, "Ayuda de señal", "", 12, 189, 176, 21, 12, Secundario);
-        Lista(listaCaptura, sesion, 12, 211, 176, 98, 4);
+        Lista(listaCaptura, sesion, 12, 211, 176, 82, 4);
         listaCaptura.viewport.offsetMin = new Vector2(4, 2);
 
         grabar = grabador.textoBotonGrabacion.GetComponentInParent<Button>(true);
-        Mover(grabar.transform, sesion, 12, 312, 176, 28);
+        Mover(grabar.transform, sesion, 12, 296, 176, 28);
         Boton(grabar, "Grabar", Accion, Tinta);
-        EstadoSesion = Rotulo(sesion, "Estado de guardado", "", 12, 343, 176, 51, 14, Secundario);
+        EstadoSesion = Rotulo(sesion, "Estado de guardado", "", 12, 327, 176, 67, 14, Secundario);
         EstadoSesion.alignment = TextAlignmentOptions.TopLeft;
         EstadoSesion.enableAutoSizing = true;
         EstadoSesion.fontSizeMin = 11;
         EstadoSesion.fontSizeMax = 14;
         Comparar = NuevoBoton(sesion, "Comparar esta sesión", 12, 395, 176, 23, Accion);
         Comparar.gameObject.SetActive(false);
+        descartarCsv = NuevoBoton(sesion, "Descartar CSV", 12, 395, 176, 23);
+        descartarCsv.onClick.AddListener(() =>
+        {
+            grabador.DescartarCsvPendiente();
+            grabar.Select();
+        });
+        descartarCsv.gameObject.SetActive(false);
         Mover(ejesCaptura.transform, sesion, 12, 420, 84, 28);
         Boton(ejesCaptura, "Ajustar ejes", Tinta, Texto);
         Mover(reiniciar.transform, sesion, 104, 420, 84, 28);
@@ -294,13 +302,22 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     internal void MostrarCaptura(bool ocupada, bool videoOcupado, string estado, bool guardada)
     {
         bool grabando = grabador.estaGrabando;
-        if (!videoOcupado || grabando)
-            grabador.textoBotonGrabacion.text = grabando ? "Detener" : "Grabar";
+        bool reintentar = grabador.PuedeReintentarGuardado;
+        grabador.textoBotonGrabacion.text = grabando ? "Detener" : grabador.Guardando ? "Guardando CSV…" :
+            reintentar ? "Reintentar CSV" : videoOcupado ? "Creando video..." : "Grabar";
+        grabar.interactable = grabando || !ocupada;
+        if (reintentar != descartarCsv.gameObject.activeSelf)
+        {
+            var foco = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+            if ((reintentar && foco == null) || (!reintentar && foco == descartarCsv.gameObject))
+                grabar.Select();
+            descartarCsv.gameObject.SetActive(reintentar);
+        }
         grabar.image.color = grabando ? Alerta : Accion;
         ejesCaptura.interactable = !ocupada;
         calibrar.interactable = !ocupada;
         EstadoSesion.text = estado;
-        EstadoSesion.color = grabando ? Alerta : guardada ? Texto : Secundario;
+        EstadoSesion.color = grabando || reintentar ? Alerta : guardada ? Texto : Secundario;
 
         var conexion = grabador.sistemaConexion;
         estadoPuertoCaptura.text = DescribirPuerto(conexion, false);

@@ -34,6 +34,7 @@ Reglas duras:
 - El líder no implementa; el implementador no se autoaprueba; el revisor no edita.
 - Los subagentes escriben en `progress/` y devuelven solo la ruta del reporte.
 - Para una tarea Unity, ejecutar `.\init.ps1 -RequireUnity` antes de editar y antes de cerrar. La verificación estática no sustituye importar, compilar y probar las escenas.
+- Al terminar una verificación, cierra sus procesos y elimina las copias temporales del software, las cachés de Unity y los binarios de prueba creados para la tarea. Conserva los logs, capturas y grabaciones que documentan el resultado, y deja intactos el proyecto de trabajo y los datos del usuario.
 
 ---
 

@@ -1,10 +1,15 @@
 using UnityEngine;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
 
 /// <summary>
 /// Graba ángulos articulares del avatar y rotaciones de los sensores configurados.
 /// </summary>
+[DefaultExecutionOrder(50)] // Grabar después de actualizar la pose del avatar en LateUpdate.
 public class GrabadorDatosCSV : MonoBehaviour
 {
     [Header("Referencias Biomecánicas")]
@@ -25,13 +30,99 @@ public class GrabadorDatosCSV : MonoBehaviour
     public bool estaGrabando = false;
     public bool SinCargaExterna { get; set; }
     public string RutaSesionGuardada { get; private set; }
+    internal bool SesionGuardadaComparable => RutaSesionGuardada != null && columnasAngulosActivas.Count > 0;
     public string EstadoGrabacion { get; private set; } = "Lista para grabar";
-    private bool grabarSinCargaExterna;
+    public bool Guardando => guardado != null;
+    public bool PuedeReintentarGuardado => !estaGrabando && !Guardando && toma != null;
+    public bool Ocupado => estaGrabando || Guardando;
+    private const string PrefijoCsv = "SesionMoCap_";
+    private const float MaxEdadMuestra = 0.25f;
     private float tiempoInicioGrabacion = 0f;
+    private double ultimoFotograma;
     private string timestampSesionActual = "";
+    private string motivoInterrupcion;
+    private ControladorHuesosMoCap avatar;
     
-    // Lista para almacenar las filas del CSV en memoria RAM (evita stuttering a 60 FPS)
-    private List<string> lineasCSV = new List<string>();
+    private TomaCsv toma;
+    private Task<string> guardado;
+
+    // Solo datos administrados: se llena en Captura y el worker la lee una vez detenida.
+    private sealed class TomaCsv
+    {
+        private const int FilasPorBloque = 256;
+        private readonly List<float[]> bloques = new List<float[]>();
+        private readonly int ancho;
+        private readonly string cabecera;
+        private readonly bool sinCarga;
+
+        public int Filas { get; private set; }
+
+        public TomaCsv(int valores, string cabecera, bool sinCarga)
+        {
+            ancho = 2 + valores; // Instante absoluto para el recorte, tiempo relativo para el CSV.
+            this.cabecera = cabecera;
+            this.sinCarga = sinCarga;
+        }
+
+        public float[] AgregarFila(out int offset)
+        {
+            int bloque = Filas / FilasPorBloque;
+            if (bloque == bloques.Count) bloques.Add(new float[FilasPorBloque * ancho]);
+            offset = (Filas % FilasPorBloque) * ancho;
+            Filas++;
+            return bloques[bloque];
+        }
+
+        public void Recortar(float corte)
+        {
+            while (Filas > 0)
+            {
+                int ultima = Filas - 1;
+                if (bloques[ultima / FilasPorBloque][(ultima % FilasPorBloque) * ancho] <= corte) break;
+                Filas--;
+            }
+        }
+
+        public void Escribir(StreamWriter salida)
+        {
+            salida.WriteLine(cabecera);
+            for (int i = 0; i < Filas; i++)
+            {
+                float[] bloque = bloques[i / FilasPorBloque];
+                int offset = (i % FilasPorBloque) * ancho;
+                salida.Write(bloque[offset + 1].ToString("F3", CultureInfo.InvariantCulture));
+                for (int j = 2; j < ancho; j++)
+                {
+                    salida.Write(',');
+                    salida.Write(bloque[offset + j].ToString("F2", CultureInfo.InvariantCulture));
+                }
+                if (sinCarga) salida.Write(",1");
+                salida.WriteLine();
+            }
+        }
+    }
+
+    private void Awake() => Application.wantsToQuit += PuedeCerrarAplicacion;
+
+    private bool PuedeCerrarAplicacion()
+    {
+        if (estaGrabando) DetenerGrabacion();
+        return !Guardando;
+    }
+
+    private void OnApplicationQuit()
+    {
+        if (Guardando) CompletarGuardado();
+        // Si el usuario cierra después de un fallo, conservar el vídeo por separado.
+        if (PuedeReintentarGuardado) DescartarCsvPendiente();
+    }
+
+    private void OnDestroy()
+    {
+        Application.wantsToQuit -= PuedeCerrarAplicacion;
+        // El Editor puede detener Play sin consultar wantsToQuit.
+        if (Guardando) CompletarGuardado();
+    }
     
     void Start()
     {
@@ -47,6 +138,10 @@ public class GrabadorDatosCSV : MonoBehaviour
         {
             DetenerGrabacion();
         }
+        else if (PuedeReintentarGuardado)
+        {
+            GuardarDatosEnCSV();
+        }
         else
         {
             IniciarGrabacion();
@@ -58,22 +153,16 @@ public class GrabadorDatosCSV : MonoBehaviour
         public string nombre;
         public System.Func<float> calcular;
     }
-    private List<ColumnaAngulo> columnasAngulosActivas = new List<ColumnaAngulo>();
-    private readonly List<(string mac, string nombre)> sensoresGrabados = new List<(string, string)>();
-
-    private bool TieneSensorConfigurado(HumanBodyBones bone, string palabraClave)
+    private sealed class SensorGrabado
     {
-        if (configuracionSensores == null || configuracionSensores.sensores == null || configuracionSensores.sensores.Count == 0)
-        {
-            return true;
-        }
-
-        foreach (var slot in configuracionSensores.sensores)
-        {
-            if (ObtenerMacDelSensor(slot, bone, palabraClave) != null) return true;
-        }
-        return false;
+        public string mac, nombre;
+        public HumanBodyBones huesoMedido;
+        public IMUData datos;
+        public float ultimaMuestra;
     }
+
+    private readonly List<ColumnaAngulo> columnasAngulosActivas = new List<ColumnaAngulo>();
+    private readonly List<SensorGrabado> sensoresGrabados = new List<SensorGrabado>();
 
     public bool TieneSensorActivoYTransmitiendo(HumanBodyBones bone, string palabraClave)
     {
@@ -108,19 +197,20 @@ public class GrabadorDatosCSV : MonoBehaviour
         return string.IsNullOrEmpty(mac) || mac.Contains("INGRESE") || mac.Contains("MAC") ? null : mac;
     }
 
-    private bool TieneTelemetriaReciente()
+    private bool TryLeerSensor(string mac, out IMUData datos)
     {
+        datos = null;
         return sistemaConexion != null && sistemaConexion.isActiveAndEnabled &&
-            sensoresGrabados.Exists(sensor =>
-                sistemaConexion.TryObtenerLecturaReciente(sensor.mac, Conexion.SegundosSensorEnLinea, out _));
+            sistemaConexion.TryObtenerLecturaReciente(mac, MaxEdadMuestra, out datos);
     }
 
     public void IniciarGrabacion()
     {
-        if (estaGrabando || (GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado)) return;
+        if (Ocupado || PuedeReintentarGuardado ||
+            (GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado)) return;
 
         RutaSesionGuardada = null;
-        lineasCSV.Clear();
+        motivoInterrupcion = null;
 
         if (animator == null || !animator.isHuman)
         {
@@ -130,16 +220,29 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
 
         sensoresGrabados.Clear();
+        avatar = animator.GetComponent<ControladorHuesosMoCap>();
+        var huesosConSenal = new HashSet<HumanBodyBones>();
         if (configuracionSensores?.sensores != null)
         {
             foreach (var slot in configuracionSensores.sensores)
             {
                 string mac = MacConfigurada(slot);
-                if (mac != null) sensoresGrabados.Add((mac, slot.Nombre));
+                if (mac == null) continue;
+                var hueso = slot.HuesoAsociado == HumanBodyBones.LastBone
+                    ? ControladorHuesosMoCap.MapearNombreAHueso(slot.Nombre) : slot.HuesoAsociado;
+                if (!TryLeerSensor(mac, out IMUData datos)) continue;
+                bool mueveHueso = avatar != null && avatar.PuedeAplicarOrientacion(hueso, mac, datos);
+                sensoresGrabados.Add(new SensorGrabado
+                {
+                    mac = mac, nombre = string.IsNullOrWhiteSpace(slot.Nombre) ? mac : slot.Nombre,
+                    huesoMedido = mueveHueso ? hueso : HumanBodyBones.LastBone,
+                    datos = datos, ultimaMuestra = sistemaConexion.UltimaVezVisto[mac]
+                });
+                if (mueveHueso) huesosConSenal.Add(hueso);
             }
         }
 
-        if (!TieneTelemetriaReciente())
+        if (sensoresGrabados.Count == 0)
         {
             EstadoGrabacion = "Sin señal de sensores asignados. Reintenta.";
             if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Sin señal · Reintentar";
@@ -153,112 +256,11 @@ public class GrabadorDatosCSV : MonoBehaviour
             gameObject.AddComponent<GrabadorVideoMoCap>();
         }
         
+        ConfigurarColumnas(huesosConSenal);
         estaGrabando = true;
-        EstadoGrabacion = "Grabando";
+        EstadoGrabacion = $"Grabando · {sensoresGrabados.Count} sensores\n{ResumenAngulos()}";
         tiempoInicioGrabacion = Time.time;
-        columnasAngulosActivas.Clear();
-        grabarSinCargaExterna = SinCargaExterna;
-
-        // 1. Filtrar dinámicamente y agregar solo las articulaciones que tengan sensores asociados
-        bool tieneCadera = TieneSensorConfigurado(HumanBodyBones.Hips, "cadera") || TieneSensorConfigurado(HumanBodyBones.Hips, "cintura") || TieneSensorConfigurado(HumanBodyBones.Hips, "pelvis") || TieneSensorConfigurado(HumanBodyBones.LeftUpperLeg, "muslo") || TieneSensorConfigurado(HumanBodyBones.RightUpperLeg, "muslo");
-        if (tieneCadera)
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Cadera(deg)",
-                calcular = () => {
-                    float cI = CalcularAnguloCadera(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg);
-                    float cD = CalcularAnguloCadera(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg);
-                    return (cI + cD) / 2.0f;
-                }
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.LeftUpperLeg, "muslo i") || TieneSensorConfigurado(HumanBodyBones.LeftLowerLeg, "pierna i"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Rodilla_Izq(deg)",
-                calcular = () => CalcularAnguloRodilla(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.LeftLowerLeg, "pierna i") || TieneSensorConfigurado(HumanBodyBones.LeftFoot, "pie i"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Tobillo_Izq(deg)",
-                calcular = () => CalcularAnguloTobillo(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.RightUpperLeg, "muslo d") || TieneSensorConfigurado(HumanBodyBones.RightLowerLeg, "pierna d"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Rodilla_Der(deg)",
-                calcular = () => CalcularAnguloRodilla(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.RightLowerLeg, "pierna d") || TieneSensorConfigurado(HumanBodyBones.RightFoot, "pie d"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Tobillo_Der(deg)",
-                calcular = () => CalcularAnguloTobillo(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.LeftUpperArm, "brazo i") || TieneSensorConfigurado(HumanBodyBones.LeftShoulder, "hombro i"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Hombro_Izq(deg)",
-                calcular = () => CalcularAnguloHombro(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.LeftUpperArm, "brazo i") || TieneSensorConfigurado(HumanBodyBones.LeftLowerArm, "antebrazo i"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Codo_Izq(deg)",
-                calcular = () => CalcularAnguloCodo(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.RightUpperArm, "brazo d") || TieneSensorConfigurado(HumanBodyBones.RightShoulder, "hombro d"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Hombro_Der(deg)",
-                calcular = () => CalcularAnguloHombro(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm)
-            });
-        }
-
-        if (TieneSensorConfigurado(HumanBodyBones.RightUpperArm, "brazo d") || TieneSensorConfigurado(HumanBodyBones.RightLowerArm, "antebrazo d"))
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo
-            {
-                nombre = "Codo_Der(deg)",
-                calcular = () => CalcularAnguloCodo(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand)
-            });
-        }
-
-        // Fallback seguro: si no hay sensores identificados pero se desea grabar
-        if (columnasAngulosActivas.Count == 0)
-        {
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Cadera(deg)", calcular = () => (CalcularAnguloCadera(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg) + CalcularAnguloCadera(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg)) / 2.0f });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Rodilla_Izq(deg)", calcular = () => CalcularAnguloRodilla(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Tobillo_Izq(deg)", calcular = () => CalcularAnguloTobillo(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Rodilla_Der(deg)", calcular = () => CalcularAnguloRodilla(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Tobillo_Der(deg)", calcular = () => CalcularAnguloTobillo(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Hombro_Izq(deg)", calcular = () => CalcularAnguloHombro(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Codo_Izq(deg)", calcular = () => CalcularAnguloCodo(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Hombro_Der(deg)", calcular = () => CalcularAnguloHombro(HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm) });
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = "Codo_Der(deg)", calcular = () => CalcularAnguloCodo(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand) });
-        }
+        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
 
         // Generar la cabecera dinámica.
         System.Text.StringBuilder sbCabecera = new System.Text.StringBuilder("Tiempo(s)");
@@ -272,11 +274,11 @@ public class GrabadorDatosCSV : MonoBehaviour
             string nombreSensor = sensor.nombre.Trim().Replace(" ", "_").Replace(",", "");
             sbCabecera.Append($",{nombreSensor}_EulerX(deg),{nombreSensor}_EulerY(deg),{nombreSensor}_EulerZ(deg)");
         }
-        if (grabarSinCargaExterna) sbCabecera.Append(",SinCargaExterna");
+        if (SinCargaExterna) sbCabecera.Append(",SinCargaExterna");
 
-        lineasCSV.Add(sbCabecera.ToString());
+        toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, sbCabecera.ToString(), SinCargaExterna);
         
-        timestampSesionActual = System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
+        timestampSesionActual = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
 
         // Iniciar simultáneamente la grabación de video del modelo 3D
         if (GrabadorVideoMoCap.Instancia != null)
@@ -287,28 +289,73 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Detener Grabación";
         UnityEngine.Debug.Log($"<color=red>● [CSV & VIDEO]</color> Grabación INICIADA ({columnasAngulosActivas.Count} articulaciones y {sensoresGrabados.Count} sensores asignados)...");
     }
-    
-    public void DetenerGrabacion()
+
+    private string ResumenAngulos() => columnasAngulosActivas.Count == 0 ? "Solo telemetría" :
+        columnasAngulosActivas.Count == 1 ? "1 ángulo" : $"{columnasAngulosActivas.Count} ángulos";
+
+    private void ConfigurarColumnas(HashSet<HumanBodyBones> huesosConSenal)
     {
-        DetenerGrabacion(false);
+        columnasAngulosActivas.Clear();
+
+        bool HaySenal(HumanBodyBones a, HumanBodyBones b) => huesosConSenal.Contains(a) && huesosConSenal.Contains(b);
+        bool Existe(HumanBodyBones hueso) => animator.GetBoneTransform(hueso) != null;
+        void Agregar(string nombre, System.Func<float> calcular) =>
+            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = nombre + "(deg)", calcular = calcular });
+
+        const HumanBodyBones pelvis = HumanBodyBones.Hips, espalda = HumanBodyBones.Spine;
+        bool caderaIzq = HaySenal(pelvis, HumanBodyBones.LeftUpperLeg) && Existe(espalda) && Existe(HumanBodyBones.LeftLowerLeg);
+        bool caderaDer = HaySenal(pelvis, HumanBodyBones.RightUpperLeg) && Existe(espalda) && Existe(HumanBodyBones.RightLowerLeg);
+        float CaderaIzq() => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg);
+        float CaderaDer() => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg);
+        if (caderaIzq && caderaDer) Agregar("Cadera", () => (CaderaIzq() + CaderaDer()) / 2f);
+        else if (caderaIzq) Agregar("Cadera_Izq", CaderaIzq);
+        else if (caderaDer) Agregar("Cadera_Der", CaderaDer);
+
+        AgregarPierna("Izq", HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+        AgregarPierna("Der", HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+        AgregarBrazo("Izq", HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+        AgregarBrazo("Der", HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+
+        void AgregarPierna(string lado, HumanBodyBones muslo, HumanBodyBones pierna, HumanBodyBones pie, HumanBodyBones dedos)
+        {
+            if (HaySenal(muslo, pierna) && Existe(pie))
+                Agregar("Rodilla_" + lado, () => CalcularAnguloRodilla(muslo, pierna, pie));
+            if (HaySenal(pierna, pie))
+                Agregar("Tobillo_" + lado, () => CalcularAnguloTobillo(pierna, pie, dedos));
+        }
+
+        void AgregarBrazo(string lado, HumanBodyBones brazo, HumanBodyBones antebrazo, HumanBodyBones mano)
+        {
+            // El vector torso de esta métrica va de Hips a Spine y lo orienta la pelvis.
+            if (HaySenal(pelvis, brazo) && Existe(espalda) && Existe(antebrazo))
+                Agregar("Hombro_" + lado, () => CalcularAnguloHombro(espalda, pelvis, brazo, antebrazo));
+            if (HaySenal(brazo, antebrazo) && Existe(mano))
+                Agregar("Codo_" + lado, () => CalcularAnguloCodo(brazo, antebrazo, mano));
+        }
     }
 
-    private void DetenerGrabacion(bool perdidaDeSenal)
+    public void DetenerGrabacion()
     {
         if (!estaGrabando) return;
 
+        RevisarSenalDeLaToma();
         estaGrabando = false;
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Iniciar Grabación";
         UnityEngine.Debug.Log("<color=yellow>■ [CSV & VIDEO]</color> Grabación DETENIDA.");
 
-        // Detener la grabación de video
         if (GrabadorVideoMoCap.Instancia != null)
+            GrabadorVideoMoCap.Instancia.DetenerCapturaVideo();
+
+        if (toma.Filas == 0)
         {
-            GrabadorVideoMoCap.Instancia.DetenerGrabacionVideo();
+            DescartarToma();
+            EstadoGrabacion = motivoInterrupcion == null ? "Sin muestras. No se guardó un CSV." :
+                $"Sin muestras para guardar.\n{motivoInterrupcion}";
+            Debug.LogWarning("[CSV] No se creó un CSV: no hay muestras.");
+            return;
         }
 
-        // Guardar automáticamente a disco al detener la grabación y emitir log explicativo
-        GuardarDatosEnCSVInternal(perdidaDeSenal);
+        IniciarGuardado();
     }
     
     /// <summary>
@@ -320,97 +367,195 @@ public class GrabadorDatosCSV : MonoBehaviour
         {
             DetenerGrabacion();
         }
-        else if (RutaSesionGuardada == null)
+        else if (PuedeReintentarGuardado)
         {
-            GuardarDatosEnCSVInternal();
+            IniciarGuardado();
         }
     }
 
-    /// <summary>
-    /// Lógica interna para la exportación y validación del archivo CSV en disco.
-    /// </summary>
-    private void GuardarDatosEnCSVInternal(bool perdidaDeSenal = false)
+    public void DescartarCsvPendiente()
     {
-        if (lineasCSV.Count <= 1)
-        {
-            EstadoGrabacion = "Sin muestras. No se guardó un CSV.";
-            UnityEngine.Debug.LogWarning("<color=red>[CSV]</color> ¡No se pudo crear ni guardar el archivo CSV! Razón: No hay datos suficientes registrados (el búfer está vacío).");
-            return;
-        }
-        
+        if (!PuedeReintentarGuardado) return;
+        DescartarToma();
+        EstadoGrabacion = "CSV descartado. Lista para grabar.";
+    }
+
+    private void DescartarToma()
+    {
+        toma = null;
+        if (GrabadorVideoMoCap.Instancia != null)
+            GrabadorVideoMoCap.Instancia.FinalizarVideo($"{timestampSesionActual}_solo-video_{Guid.NewGuid():N}");
+    }
+
+    private void IniciarGuardado()
+    {
+        TomaCsv pendiente = toma;
+        string dataPath = Application.dataPath;
+        string id = timestampSesionActual;
+        EstadoGrabacion = "Guardando CSV…";
+        if (textoBotonGrabacion != null) textoBotonGrabacion.text = EstadoGrabacion;
+        guardado = Task.Run(() => PublicarCsv(pendiente, dataPath, id));
+    }
+
+    private static string PublicarCsv(TomaCsv pendiente, string dataPath, string id)
+    {
+        string registros = Path.GetFullPath(Path.Combine(dataPath, "../Registros_MoCap"));
+        string videos = Path.GetFullPath(Path.Combine(dataPath, "../Videos"));
+        Directory.CreateDirectory(registros);
+        string temporal = Path.Combine(registros, $".sesion-{Guid.NewGuid():N}.tmp");
+        var archivo = new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            string carpetaDestino = Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
-            if (!Directory.Exists(carpetaDestino))
+            using (archivo)
+            using (var salida = new StreamWriter(archivo))
+                pendiente.Escribir(salida);
+
+            for (int sufijo = 0; ; sufijo++)
             {
-                Directory.CreateDirectory(carpetaDestino);
+                string candidato = sufijo == 0 ? id : $"{id}_{sufijo.ToString(CultureInfo.InvariantCulture)}";
+                string video = Path.Combine(videos, $"MoCap_Video_{candidato}.mp4");
+                string ruta = Path.Combine(registros, $"{PrefijoCsv}{candidato}.csv");
+                if (File.Exists(video) || Directory.Exists(video) || File.Exists(ruta) || Directory.Exists(ruta))
+                    continue;
+                try
+                {
+                    File.Move(temporal, ruta);
+                    return ruta;
+                }
+                catch (IOException) when (File.Exists(ruta) || Directory.Exists(ruta))
+                {
+                    // Otra toma publicó ese nombre después de nuestra comprobación.
+                }
             }
-            
-            string fechaHora = string.IsNullOrEmpty(timestampSesionActual) ? System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") : timestampSesionActual;
-            string rutaArchivo = Path.Combine(carpetaDestino, $"SesionMoCap_{fechaHora}.csv");
-            
-            File.WriteAllLines(rutaArchivo, lineasCSV);
-            RutaSesionGuardada = rutaArchivo;
-            EstadoGrabacion = perdidaDeSenal ? "Señal perdida · Tramo guardado" : "Sesión guardada";
-            UnityEngine.Debug.Log($"<color=green>[OK] [CSV]</color> ¡Archivo CSV CREADO y GUARDADO con éxito! Ruta física: <b>{rutaArchivo}</b>");
-            
-            // Limpiamos la memoria tras guardar exitosamente para no duplicar datos
-            lineasCSV.Clear();
         }
-        catch (System.Exception e)
+        catch
         {
-            EstadoGrabacion = "No se pudo guardar el CSV en disco.";
-            UnityEngine.Debug.LogError($"<color=red>[CSV]</color> ¡No se pudo guardar el archivo CSV en el disco! Error físico: {e.Message}");
+            try { File.Delete(temporal); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
         }
     }
+
+    private void Update()
+    {
+        if (guardado?.IsCompleted == true) CompletarGuardado();
+    }
+
+    private void CompletarGuardado()
+    {
+        Task<string> tarea = guardado;
+        guardado = null;
+        string ruta;
+        try
+        {
+            ruta = tarea.GetAwaiter().GetResult();
+        }
+        catch (Exception e)
+        {
+            EstadoGrabacion = "No se pudo guardar el CSV en disco.";
+            if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Reintentar CSV";
+            Debug.LogError($"[CSV] {EstadoGrabacion} {e.Message}");
+            return;
+        }
+
+        RutaSesionGuardada = ruta;
+        toma = null;
+        EstadoGrabacion = motivoInterrupcion == null ? $"Sesión guardada · {ResumenAngulos()}" :
+            $"Tramo guardado · {ResumenAngulos()}\n{motivoInterrupcion}";
+        if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Iniciar Grabación";
+        Debug.Log($"[OK] [CSV] Sesión guardada: {ruta}");
+        if (GrabadorVideoMoCap.Instancia != null)
+            GrabadorVideoMoCap.Instancia.FinalizarVideo(Path.GetFileNameWithoutExtension(ruta).Substring(PrefijoCsv.Length));
+    }
     
-    void Update()
+    private void LateUpdate()
     {
         if (!estaGrabando) return;
 
-        if (!TieneTelemetriaReciente())
+        if (RevisarSenalDeLaToma())
         {
-            Debug.LogWarning("[CSV] Grabación detenida: se perdió la señal de todos los sensores asignados.");
-            DetenerGrabacion(true);
+            RegistrarFrame();
             return;
         }
 
-        RegistrarFrame();
+        Debug.LogWarning($"[CSV] Grabación detenida. {motivoInterrupcion}.");
+        DetenerGrabacion();
     }
-    
-    private void RegistrarFrame()
-    {
-        float tiempoActual = Time.time - tiempoInicioGrabacion;
-        System.Text.StringBuilder sb = new System.Text.StringBuilder();
-        sb.Append(tiempoActual.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
 
-        // 1. Agregar únicamente los ángulos de articulaciones con sensores activos
-        foreach (var ang in columnasAngulosActivas)
+    private bool RevisarSenalDeLaToma()
+    {
+        if (motivoInterrupcion != null) return false;
+
+        // Unity fecha la telemetría al procesarla. Una pausa del Editor puede
+        // dejar un hueco en la pose aunque el receptor haya seguido enviando.
+        if (Time.realtimeSinceStartupAsDouble - ultimoFotograma >= MaxEdadMuestra)
         {
-            float valor = ang.calcular();
-            sb.Append(",");
-            sb.Append(valor.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            motivoInterrupcion = "Pausa en la captura";
+            RecortarTramo(sensoresGrabados.Min(sensor => sensor.ultimaMuestra));
+            return false;
         }
 
-        // 2. Agregar rotaciones de Euler únicamente para sensores físicos activos
+        int perdidos = 0;
+        string primero = null;
+        float corte = float.PositiveInfinity;
         foreach (var sensor in sensoresGrabados)
         {
-            float ex = 0f, ey = 0f, ez = 0f;
-
-            if (sistemaConexion.TryObtenerLecturaReciente(sensor.mac, Conexion.SegundosSensorEnLinea, out IMUData datos))
+            bool conSenal = TryLeerSensor(sensor.mac, out IMUData datos);
+            float instante = conSenal ? sistemaConexion.UltimaVezVisto[sensor.mac] : sensor.ultimaMuestra;
+            bool brecha = conSenal && instante - sensor.ultimaMuestra >= MaxEdadMuestra;
+            bool sinOrientacion = conSenal && sensor.huesoMedido != HumanBodyBones.LastBone &&
+                (avatar == null || !avatar.PuedeAplicarOrientacion(sensor.huesoMedido, sensor.mac, datos));
+            if (conSenal && !brecha && !sinOrientacion)
             {
-                Quaternion rotacionSensor = new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw);
-                Vector3 euler = rotacionSensor.eulerAngles;
-                ex = euler.x;
-                ey = euler.y;
-                ez = euler.z;
+                sensor.datos = datos;
+                sensor.ultimaMuestra = instante;
+                continue;
             }
 
-            sb.Append(string.Format(System.Globalization.CultureInfo.InvariantCulture, ",{0:F2},{1:F2},{2:F2}", ex, ey, ez));
+            perdidos++;
+            if (sensor.ultimaMuestra < corte)
+            {
+                corte = sensor.ultimaMuestra;
+                string razon = sinOrientacion && !brecha ? "Sin orientación" : "Falta";
+                primero = $"{razon}: {sensor.nombre}";
+            }
+        }
+        if (perdidos == 0) return true;
+
+        motivoInterrupcion = perdidos == 1 ? primero : $"{primero} y {perdidos - 1} más";
+        RecortarTramo(corte);
+        return false;
+    }
+
+    private void RecortarTramo(float corte)
+    {
+        // Quitar también la cola escrita mientras la última muestra aún contaba como reciente.
+        toma.Recortar(corte);
+    }
+
+    private void RegistrarFrame()
+    {
+        float instante = Time.time;
+        float[] fila = toma.AgregarFila(out int columna);
+        fila[columna++] = instante;
+        fila[columna++] = instante - tiempoInicioGrabacion;
+
+        // Agregar únicamente los ángulos de articulaciones con sensores activos.
+        foreach (var ang in columnasAngulosActivas)
+            fila[columna++] = ang.calcular();
+
+        // La validación de la toma garantiza que todos tienen una muestra reciente.
+        foreach (var sensor in sensoresGrabados)
+        {
+            IMUData datos = sensor.datos;
+            Vector3 euler = new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw).eulerAngles;
+            fila[columna++] = euler.x;
+            fila[columna++] = euler.y;
+            fila[columna++] = euler.z;
         }
 
-        if (grabarSinCargaExterna) sb.Append(",1");
-        lineasCSV.Add(sb.ToString());
+        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
     }
     
     // --- MÉTODOS DE CÁLCULO GEOMÉTRICO TRIDIMENSIONAL VECTORIAL ---

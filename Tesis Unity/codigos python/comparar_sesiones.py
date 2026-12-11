@@ -20,11 +20,26 @@ def euclidean(u, v):
     return float(_scipy_euclidean(np.atleast_1d(u), np.atleast_1d(v)))
 
 
-def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
-    print("======================================================================")
-    print("   INICIANDO ANÁLISIS BIOMECÁNICO CON DYNAMIC TIME WARPING (DTW)      ")
-    print("======================================================================")
+def leer_tiempo(df):
+    if "Tiempo(s)" not in df.columns:
+        return None
+    tiempo = pd.to_numeric(df["Tiempo(s)"], errors="coerce").to_numpy(dtype=float)
+    if len(tiempo) < 2 or not np.isfinite(tiempo).all() or (tiempo[1:] < tiempo[:-1]).any():
+        return None
+    duracion = float(tiempo[-1]) - float(tiempo[0])
+    if duracion <= 0 or not np.isfinite(duracion):
+        return None
+    return tiempo
 
+
+def duracion_legible(tiempo):
+    if tiempo is None:
+        return "no disponible"
+    duracion = float(tiempo[-1]) - float(tiempo[0])
+    return f"{duracion:.2f} s" if duracion >= 0.01 else "<0.01 s"
+
+
+def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
     # 1. Cargar los datasets con resolución flexible de carpetas
     registros_dir = os.path.dirname(os.path.abspath(output_img_path))
     if os.path.basename(registros_dir).lower() in ["graficos", "csv_referencias"]:
@@ -62,9 +77,9 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
         "Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"
     ]
     # Conservar los ángulos como texto evita que la inferencia por bloques convierta True en 1.
-    tipos_angulares = dict.fromkeys([cadera_promedio, *caderas_laterales, *otras_articulaciones], str)
-    df_ref = pd.read_csv(csv_ref_path, dtype=tipos_angulares)
-    df_eval = pd.read_csv(csv_eval_path, dtype=tipos_angulares)
+    tipos_csv = dict.fromkeys(["Tiempo(s)", cadera_promedio, *caderas_laterales, *otras_articulaciones], str)
+    df_ref = pd.read_csv(csv_ref_path, dtype=tipos_csv)
+    df_eval = pd.read_csv(csv_eval_path, dtype=tipos_csv)
 
     columnas_comunes = df_ref.columns.intersection(df_eval.columns)
     caderas_comparables = [col for col in caderas_laterales if col in columnas_comunes]
@@ -80,10 +95,14 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
         print("Error: No se encontraron columnas biomecánicas comunes entre ambos archivos CSV.")
         return False
 
-    print(f"* Cargadas {len(df_ref)} muestras de referencia y {len(df_eval)} muestras a evaluar.")
-    print(f"* Articulaciones analizadas: {', '.join(columnas_biomecanicas)}")
-    if cadera_promedio in columnas_biomecanicas:
-        print("* Cadera: se compara el promedio bilateral una sola vez. No hay resultado por lado.")
+    caderas_referencia = [col for col in caderas_laterales if col in df_ref.columns]
+    if len(caderas_referencia) == 2 and cadera_promedio in caderas_comparables:
+        caderas_referencia = [cadera_promedio]
+    elif len(caderas_referencia) < 2 and cadera_promedio in df_ref.columns:
+        # Un lateral aislado no representa el promedio, ni el promedio representa ese lado.
+        caderas_referencia.insert(0, cadera_promedio)
+    series_referencia = caderas_referencia + [col for col in otras_articulaciones if col in df_ref.columns]
+    series_sin_comparar = [col for col in series_referencia if col not in columnas_biomecanicas]
 
     for df, etiqueta in [(df_ref, "referencia"), (df_eval, "evaluada")]:
         if df.empty:
@@ -127,23 +146,32 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
 
     similitud = float(np.mean(list(similitudes_individuales.values())))
 
-    # Reporte en consola
-    print("\n----------------------------------------------------------------------")
-    print(f" RESULTADO DEL ANÁLISIS DTW Y CONGRUENCIA POSTURAL: {similitud:.2f}%")
-    print("----------------------------------------------------------------------")
+    time_ref = leer_tiempo(df_ref)
+    time_eval = leer_tiempo(df_eval)
+    cobertura = f"Cobertura de la referencia: {len(columnas_biomecanicas)} de {len(series_referencia)} series angulares."
+    duraciones = f"Duración registrada: referencia {duracion_legible(time_ref)}; evaluada {duracion_legible(time_eval)}."
 
-    print("\n* PORCENTAJE DE SIMILITUD POSTURAL POR ARTICULACIÓN (DTW):")
+    # Resumen al inicio: lo consume tanto la consola como Resultados de Unity.
+    print(f"Similitud angular (DTW): {similitud:.2f}%")
+    print(cobertura)
+    print(duraciones)
+    print("El porcentaje mide parecido angular tras alinear las series. No mide el ritmo.")
+    print()
+    if series_sin_comparar:
+        nombres = [col.replace("(deg)", "").replace("_", " ") for col in series_sin_comparar]
+        print(f"Sin comparar de la referencia: {', '.join(nombres)}.")
+    if cadera_promedio in caderas_comparables:
+        print("Cadera: se compara el promedio bilateral una sola vez. No hay resultado por lado.")
+    print(f"\nMuestras: {len(df_ref)} de referencia y {len(df_eval)} de la sesión evaluada.")
+    print("\nSimilitud por articulación:")
     for col in columnas_biomecanicas:
         print(f"  - {col:<20}: {similitudes_individuales[col]:.2f}% de parecido (MAE alineado DTW: {maes_dtw[col]:.2f}°)")
 
-    print("\n* El porcentaje describe el parecido angular con la referencia elegida.")
-    time_ref = df_ref['Tiempo(s)'].values if 'Tiempo(s)' in df_ref.columns else np.arange(len(df_ref))
-    time_eval = df_eval['Tiempo(s)'].values if 'Tiempo(s)' in df_eval.columns else np.arange(len(df_eval))
-    eje_ref = "Tiempo (s)" if 'Tiempo(s)' in df_ref.columns else "Muestra"
-    eje_eval = "Tiempo (s)" if 'Tiempo(s)' in df_eval.columns else "Muestra"
-    if eje_ref != eje_eval:
+    eje = "Tiempo (s)"
+    if time_ref is None or time_eval is None:
         time_ref, time_eval = np.arange(len(df_ref)), np.arange(len(df_eval))
-    eje = eje_ref if eje_ref == eje_eval else "Muestra"
+        eje = "Muestra"
+        print("\nLas gráficas usan el número de muestra porque no hay tiempos utilizables en ambos CSV.")
 
     # Generar y guardar gráficos comparativos en carpeta de sesión dinámica
     graficos_base_dir = os.path.join(registros_dir, "Graficos")
@@ -225,9 +253,8 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
         fig.delaxes(axes[r, c])
 
     plt.suptitle(
-        f"Comparación Biomecánica Temporal con Dynamic Time Warping (DTW)\n"
-        f"Similitud Global DTW: {similitud:.2f}%",
-        fontsize=14,
+        f"Similitud angular (DTW): {similitud:.2f}%\n{cobertura}\n{duraciones}",
+        fontsize=12,
         fontweight='bold'
     )
     plt.tight_layout()

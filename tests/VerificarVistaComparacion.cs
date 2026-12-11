@@ -17,7 +17,16 @@ public static partial class VerificarPerfilEjercicio
         var perfil = ConfigurarEscenaEjercicio.CargarCatalogo().Single(p => p.Nombre == "Press banca plano");
         ConfigurarEscenaEjercicio.GuardarSeleccion(perfil);
         string evaluado = Path.Combine(Registros(), "Captura de prueba á.csv");
-        File.WriteAllBytes(evaluado, perfil.referenciaCsv.bytes);
+        var filas = perfil.referenciaCsv.text.Trim().Split('\n');
+        int codoIzq = Array.IndexOf(filas[0].Trim().Split(','), "Codo_Izq(deg)");
+        var cultura = System.Globalization.CultureInfo.InvariantCulture;
+        var muestras = filas.Skip(1).Select(fila =>
+        {
+            var campos = fila.Trim().Split(',');
+            double tiempo = double.Parse(campos[0], cultura) * 10;
+            return $"{tiempo.ToString(cultura)},{campos[codoIzq]}";
+        });
+        File.WriteAllLines(evaluado, new[] { "Tiempo(s),Codo_Izq(deg)" }.Concat(muestras));
         var preparar = typeof(ConfigurarEscenaEjercicio).GetMethod("PrepararComparacion",
             System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
         preparar.Invoke(null, new object[] { evaluado, perfil });
@@ -154,15 +163,36 @@ public static partial class VerificarPerfilEjercicio
 
         void ResultadoReal()
         {
-            Exigir(comparador.textResultados.text.Contains("100.00% de parecido") &&
+            var grafico = Buscar<GraficoSimilitudMoCap>().transform;
+            Exigir(comparador.textResultados.text.Contains("Similitud angular (DTW): 100.00%") &&
+                comparador.textResultados.text.Contains("No mide el ritmo.") &&
+                comparador.textResultados.text.Contains("Sin comparar de la referencia: Hombro Izq, Hombro Der, Codo Der.") &&
                 comparador.textResultados.text.Contains("Referencia sintética de demostración") &&
                 comparador.textResultados.text.Contains(evaluado) &&
-                Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf &&
+                grafico.Find("Codo Izq").gameObject.activeSelf && !grafico.Find("Codo Der").gameObject.activeSelf &&
                 Directory.GetFiles(Path.Combine(Registros(), "Graficos"), "comparacion_biomecanica.png",
                     SearchOption.AllDirectories).Length > 0 &&
                 EventSystem.current.currentSelectedGameObject.name == "Cambiar archivos",
                 $"El reintento no mostró el resultado real: {comparador.textResultados.text}");
             VerificarDisposicionComparacion(comparador, true);
+            var reporte = comparador.textResultados;
+            var visor = RectEnPantalla(reporte.GetComponentInParent<ScrollRect>().viewport);
+            // El botón flotante de F11 se dibuja por encima del Canvas.
+            // Reservar la mitad superior del visor para el contexto de la puntuación.
+            visor.yMin = visor.center.y;
+            reporte.ForceMeshUpdate();
+            foreach (string detalle in new[] { "Cobertura de la referencia: 1 de 4 series angulares.",
+                "Duración registrada: referencia 2.00 s; evaluada 20.00 s." })
+            {
+                int inicioDetalle = reporte.text.IndexOf(detalle, StringComparison.Ordinal);
+                Exigir(inicioDetalle >= 0, $"Falta el contexto del resultado: {detalle}");
+                var caracteres = reporte.textInfo.characterInfo.Take(reporte.textInfo.characterCount)
+                    .Where(c => c.isVisible && c.index >= inicioDetalle && c.index < inicioDetalle + detalle.Length).ToArray();
+                Exigir(caracteres.Length > 0 && caracteres.All(c =>
+                    visor.Contains(RectTransformUtility.WorldToScreenPoint(null, reporte.transform.TransformPoint(c.topLeft))) &&
+                    visor.Contains(RectTransformUtility.WorldToScreenPoint(null, reporte.transform.TransformPoint(c.bottomRight)))),
+                    $"El contexto del resultado no quedó en la parte superior del visor: {detalle}");
+            }
             ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-{TamanoOverlay}.png"));
             Siguiente(Comparacion, () =>
             {

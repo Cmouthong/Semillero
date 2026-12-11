@@ -563,11 +563,18 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         string origen = anterior.CsvPerfil != null
             ? $"{anterior.Perfil} · {anterior.Referencia}" : Path.GetFileName(resultado.RutaReferencia);
+        string procedencia = $"{anterior.TipoReferencia}\n{origen}\n\nSesión evaluada\n{Path.GetFileName(resultado.RutaEvaluado)}";
+        string contenido = reporte.ToString().Trim();
+        int finResumen = contenido.IndexOf(Environment.NewLine + Environment.NewLine, StringComparison.Ordinal);
+        // Mantener el contexto del porcentaje arriba del visor. Los auxiliares
+        // anteriores no publican el bloque inicial y conservan su orden.
+        contenido = finResumen >= 0 && contenido.StartsWith("Similitud angular (DTW):", StringComparison.Ordinal)
+            ? contenido.Insert(finResumen, $"\n\n{procedencia}")
+            : $"{procedencia}\n\n{contenido}";
         string rutas = $"Ruta de la sesión evaluada\n{resultado.RutaEvaluado}";
         if (anterior.CsvPerfil == null) rutas = $"Ruta de la referencia\n{resultado.RutaReferencia}\n\n" + rutas;
         MostrarVista(true);
-        MostrarTexto($"{anterior.TipoReferencia}\n{origen}\n\nSesión evaluada\n{Path.GetFileName(resultado.RutaEvaluado)}" +
-            $"\n\n{reporte.ToString().Trim()}\n\n{rutas}", Texto);
+        MostrarTexto($"{contenido}\n\n{rutas}", Texto);
         graficoSimilitud?.Mostrar(importancias, anterior.Articulaciones);
         cambiarArchivos?.Select();
     }

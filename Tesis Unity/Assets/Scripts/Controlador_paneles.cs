@@ -32,12 +32,17 @@ public class Controlador_paneles : MonoBehaviour
     private GameObject panelPrevioActivo;
     private Button botonComparar;
     private bool saliendo;
-    private string archivoNoDisponible;
+    private const float IntervaloComprobacionCsv = 0.5f;
+    private string rutaComprobada;
+    private bool csvDisponible;
+    private float siguienteComprobacionCsv;
+    private bool capturaEstabaOcupada;
     private ControladorHuesosMoCap avatar;
     private bool calibracionSolicitada;
 
     private bool VideoOcupado => GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado;
-    private bool CapturaOcupada => (grabador != null && grabador.estaGrabando) || VideoOcupado;
+    private bool CapturaOcupada => (grabador != null && grabador.Ocupado) || VideoOcupado;
+    private bool PuedeReiniciar => !CapturaOcupada && !(grabador != null && grabador.PuedeReintentarGuardado);
 
     void Start()
     {
@@ -62,20 +67,30 @@ public class Controlador_paneles : MonoBehaviour
             if (PuedeCalibrar())
                 Vista.MostrarResultadoMontaje(avatar != null ? avatar.CalibrarMontaje() : null);
         }
-        if (botonReiniciar != null) botonReiniciar.interactable = !CapturaOcupada;
+        if (botonReiniciar != null) botonReiniciar.interactable = PuedeReiniciar;
         if (Vista != null && panelBienvenida.activeInHierarchy) Vista.MostrarPreparacion();
-        if (botonComparar == null || !panelCapturaDatos.activeInHierarchy) return;
+        if (botonComparar == null || !panelCapturaDatos.activeInHierarchy)
+        {
+            rutaComprobada = null;
+            return;
+        }
 
         string ruta = grabador.RutaSesionGuardada;
-        bool disponible = ruta != null && ruta != archivoNoDisponible;
-        string estado = archivoNoDisponible != null && ruta == archivoNoDisponible
-            ? "El CSV de esta sesión ya no está disponible."
-            : grabador.EstadoGrabacion;
+        bool ocupada = CapturaOcupada;
+        if (ruta == null || grabador.estaGrabando)
+            rutaComprobada = null;
+        else if (ruta != rutaComprobada || (capturaEstabaOcupada && !ocupada) || Time.unscaledTime >= siguienteComprobacionCsv)
+            ComprobarCsv(ruta);
+        capturaEstabaOcupada = ocupada;
+
+        bool disponible = rutaComprobada != null && csvDisponible;
+        string estado = rutaComprobada != null && !disponible
+            ? "El CSV de esta sesión ya no está disponible." : grabador.EstadoGrabacion;
         if (disponible) estado += "\n" + Path.GetFileName(ruta);
         if (VideoOcupado && !grabador.estaGrabando) estado += "\nFinalizando vídeo…";
-        Vista.MostrarCaptura(CapturaOcupada, VideoOcupado, estado, disponible);
+        Vista.MostrarCaptura(ocupada, VideoOcupado, estado, disponible);
 
-        bool mostrar = disponible && !CapturaOcupada && !saliendo;
+        bool mostrar = disponible && grabador.SesionGuardadaComparable && !ocupada && !saliendo;
         if (botonComparar.gameObject.activeSelf == mostrar) return;
 
         botonComparar.gameObject.SetActive(mostrar);
@@ -104,16 +119,19 @@ public class Controlador_paneles : MonoBehaviour
 
     private void OnDisable() => calibracionSolicitada = false;
 
+    private bool ComprobarCsv(string ruta)
+    {
+        rutaComprobada = ruta;
+        csvDisponible = File.Exists(ruta);
+        siguienteComprobacionCsv = Time.unscaledTime + IntervaloComprobacionCsv;
+        return csvDisponible;
+    }
+
     private void CompararSesionGuardada()
     {
         if (saliendo || CapturaOcupada || !botonComparar.isActiveAndEnabled || !botonComparar.IsInteractable()) return;
         string ruta = grabador.RutaSesionGuardada;
-        if (ruta == null) return;
-        if (!File.Exists(ruta))
-        {
-            archivoNoDisponible = ruta;
-            return;
-        }
+        if (ruta == null || !grabador.SesionGuardadaComparable || !ComprobarCsv(ruta)) return;
 
         saliendo = true;
         calibracionSolicitada = false;
@@ -219,7 +237,7 @@ public class Controlador_paneles : MonoBehaviour
     /// </summary>
     public void RegresarAConfiguracion()
     {
-        if (CapturaOcupada || saliendo) return;
+        if (!PuedeReiniciar || saliendo) return;
         saliendo = true;
         calibracionSolicitada = false;
 

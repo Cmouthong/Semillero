@@ -431,28 +431,53 @@ public static partial class VerificarPerfilEjercicio
         Exigir(!grabador.estaGrabando && !Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Any(),
             "Se permitió grabar con una MAC sin asignar como única fuente de datos.");
 
+        string antebrazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress;
         InyectarTrama(conexion, mac);
+        InyectarDatosSerie(conexion, $"{{{antebrazo},0.707107,0,0,0.707107}}");
+        float inicio = Time.time;
         Pulsar("ToggleGrabacion");
-        Exigir(grabador.estaGrabando, "Se rechazó una trama reciente de un sensor asignado.");
+        Exigir(grabador.estaGrabando, "Se rechazaron dos sensores asignados con señal.");
         Siguiente(Captura, () =>
         {
             Exigir(grabador.textoBotonGrabacion.text == "Detener" &&
-                TextoInicio("Estado de señal").text == "Señal parcial · 1/6" &&
+                TextoInicio("Estado de señal").text == "Señal parcial · 2/6" &&
                 !GameObject.Find("Cambiar EJES").GetComponentInParent<Button>().interactable,
                 "La captura activa no muestra Detener y la señal parcial o permitió editar ejes.");
-            conexion.UltimaVezVisto[mac] = Time.time - 2f;
+            InyectarTrama(conexion, mac);
+            InyectarDatosSerie(conexion, $"{{{antebrazo},0.707107,0,0,0.707107}}");
+            float ultimaValida = conexion.UltimaVezVisto[mac];
+            float corte = ultimaValida - inicio;
             Siguiente(Captura, () =>
             {
-                Exigir(!grabador.estaGrabando, "La pérdida de señal no detuvo la grabación.");
-                string ruta = Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Single();
-                var filas = File.ReadAllLines(ruta);
-                Exigir(filas.Length > 1 && filas[0].EndsWith(",SinCargaExterna") &&
-                    filas[1].EndsWith(",1") && filas[0].Contains("Codo_Izq(deg)"), "El registro no conservó las muestras con señal.");
-                Exigir(CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Tramo guardado") &&
-                    TextoInicio("Estado de señal").text == "Sin señal · 0/6" && grabador.textoBotonGrabacion.text == "Grabar",
-                    "No se ofreció el tramo guardado tras perder la señal.");
-                Pulsar("ToggleGrabacion");
-                VerificarIntentoFallido("Sin señal", () => ProbarSinMuestras(conexion, mac));
+                // La trama de recuperación ya está disponible cuando Captura evalúa la brecha.
+                InyectarTrama(conexion, mac);
+                conexion.UltimaVezVisto[mac] = ultimaValida + 0.251f;
+                InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Pecho").MacAddress);
+                EsperarEnCaptura(() => !grabador.Ocupado, () =>
+                {
+                    Exigir(!grabador.estaGrabando, "Se siguió grabando tras perder un sensor de la toma.");
+                    string ruta = Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Single();
+                    var filas = File.ReadAllLines(ruta);
+                    var columnas = filas[0].Split(',');
+                    Exigir(filas.Length > 1 && columnas.Length == 9 && columnas[1] == "Codo_Izq(deg)" &&
+                        columnas[2] == "Brazo_Izquierdo_EulerX(deg)" &&
+                        columnas[5] == "Antebrazo_Izquierdo_EulerX(deg)" &&
+                        columnas[8] == "SinCargaExterna" && filas.Skip(1).All(fila => fila.EndsWith(",1")),
+                        "El CSV incluyó ángulos o sensores ajenos a la toma, o perdió el tramo válido.");
+                    var cultura = System.Globalization.CultureInfo.InvariantCulture;
+                    Exigir(filas.Skip(1).All(fila => float.Parse(fila.Split(',')[0], cultura) <= corte + 0.00051f),
+                        "Quedaron filas posteriores a la última lectura del segmento perdido.");
+                    Exigir(filas.Skip(1).Select(fila => fila.Split(',')).Any(valores =>
+                        valores.Skip(5).Take(3).Any(valor => Mathf.Abs(float.Parse(valor, cultura)) > 1f)),
+                        "Se perdió el Euler no nulo de una orientación válida.");
+                    Exigir(CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Tramo guardado") &&
+                        TextoGuardado().Contains("Falta: Brazo Izquierdo") &&
+                        TextoInicio("Estado de señal").text == "Señal parcial · 3/6",
+                        "Una muestra fresca ocultó el corte de un segmento que ya había perdido señal.");
+                    conexion.UltimaVezVisto.Clear();
+                    Pulsar("ToggleGrabacion");
+                    VerificarIntentoFallido("Sin señal", () => ProbarSinMuestras(conexion, mac));
+                }, "publicación asíncrona del tramo recortado");
             });
         });
     }
@@ -462,30 +487,69 @@ public static partial class VerificarPerfilEjercicio
         InyectarTrama(conexion, mac);
         Pulsar("ToggleGrabacion");
         Pulsar("ToggleGrabacion");
-        VerificarIntentoFallido("Sin muestras", () => ProbarErrorDeDisco(conexion, mac));
+        VerificarIntentoFallido("Sin muestras", () => ProbarPerdidaOrientacion(conexion, mac));
     }
 
-    private static void ProbarErrorDeDisco(Conexion conexion, string mac)
+    private static void ProbarPerdidaOrientacion(Conexion conexion, string mac)
     {
-        InyectarTrama(conexion, mac);
-        Pulsar("ToggleGrabacion");
-        Siguiente(Captura, () =>
+        string clave = $"MoCap_MontajeV1_Brazo Izquierdo_LeftUpperArm_{mac}";
+        PlayerPrefs.SetString(clave, MontajeDePrueba);
+        Buscar<GestorConfiguracionInicial>().GuardarCambiosEIniciar();
+        EsperarEnCaptura(() => TextoInicio("Estado del puerto en captura").text.Contains("abierto"), () =>
         {
             var grabador = Buscar<GrabadorDatosCSV>();
-            string timestamp = (string)typeof(GrabadorDatosCSV)
-                .GetField("timestampSesionActual", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(grabador);
-            string destino = Path.Combine(Registros(), $"SesionMoCap_{timestamp}.csv");
-            Directory.CreateDirectory(destino);
-            try
+            string antebrazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress;
+            Exigir(TieneOffset(Buscar<ControladorHuesosMoCap>(), HumanBodyBones.LeftUpperArm),
+                "No se cargó el montaje para la prueba de pérdida de orientación.");
+            InyectarTrama(conexion, mac);
+            InyectarTrama(conexion, antebrazo);
+            Pulsar("ToggleGrabacion");
+            Siguiente(Captura, () =>
             {
-                Pulsar("ToggleGrabacion");
-            }
-            finally
+                InyectarTrama(conexion, mac);
+                InyectarDatosSerie(conexion, $"{{{antebrazo},0.707107,0,0,0.707107}}");
+                Siguiente(Captura, () =>
+                {
+                    InyectarDatosSerie(conexion, $"{{{mac},516,0,0,0,0,0,0,20,10,30,25}}");
+                    InyectarTrama(conexion, antebrazo);
+                    EsperarEnCaptura(() => !grabador.Ocupado, () =>
+                    {
+                        Exigir(!grabador.estaGrabando && File.Exists(grabador.RutaSesionGuardada) &&
+                            TextoGuardado().Contains("Sin orientación: Brazo Izquierdo") &&
+                            TextoInicio("Estado de señal").text == "Señal parcial · 2/6",
+                            "Una trama reciente que el avatar no puede aplicar contaminó la toma.");
+                        PlayerPrefs.DeleteKey(clave);
+                        Buscar<GestorConfiguracionInicial>().GuardarCambiosEIniciar();
+                        EsperarEnCaptura(() => TextoInicio("Estado del puerto en captura").text.Contains("abierto"),
+                            () => ProbarPausaCaptura(conexion, mac, antebrazo), "reapertura tras retirar el montaje de prueba");
+                    }, "guardado tras perder orientación");
+                });
+            });
+        }, "conexión con montaje de prueba");
+    }
+
+    private static void ProbarPausaCaptura(Conexion conexion, string brazo, string antebrazo)
+    {
+        PuertoSerieSimulado.FlujoContinuo = TramaICM(brazo) + TramaICM(antebrazo);
+        EsperarEnCaptura(() => conexion.TryObtenerLecturaReciente(brazo, 0.1f, out _) &&
+            conexion.TryObtenerLecturaReciente(antebrazo, 0.1f, out _), () =>
+        {
+            var grabador = Buscar<GrabadorDatosCSV>();
+            Pulsar("ToggleGrabacion");
+            Siguiente(Captura, () =>
             {
-                Directory.Delete(destino);
-            }
-            VerificarIntentoFallido("No se pudo guardar", () => ProbarNavegacionDirecta(conexion, mac));
-        });
+                Exigir(grabador.estaGrabando, "No se inició la toma para probar la pausa.");
+                System.Threading.Thread.Sleep(320);
+                EsperarEnCaptura(() => !grabador.Ocupado, () =>
+                {
+                    PuertoSerieSimulado.FlujoContinuo = null;
+                    Exigir(!grabador.estaGrabando && File.Exists(grabador.RutaSesionGuardada) &&
+                        TextoGuardado().Contains("Pausa en la captura") && !TextoGuardado().Contains("Falta:"),
+                        "Una pausa del hilo principal se confundió con pérdida de los sensores.");
+                    ProbarNavegacionDirecta(conexion, brazo);
+                }, "guardado tras una pausa");
+            });
+        }, "tráfico continuo para probar una pausa del Editor");
     }
 
     private static void VerificarIntentoFallido(string estado, Action siguiente)
@@ -506,16 +570,91 @@ public static partial class VerificarPerfilEjercicio
     {
         var grabador = Buscar<GrabadorDatosCSV>();
         InyectarTrama(conexion, mac);
+        InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress);
         Pulsar("ToggleGrabacion");
         Siguiente(Captura, () =>
         {
             Exigir(!CompararCaptura().gameObject.activeInHierarchy, "La acción apareció durante la grabación.");
             CompararCaptura().onClick.Invoke();
             Buscar<Controlador_paneles>().RegresarAConfiguracion();
-            Exigir(grabador.estaGrabando && TextoGuardado() == "Grabando", "La navegación permitió abandonar una grabación activa.");
-            Pulsar("ToggleGrabacion");
-            ProbarCierreDeVideo(grabador.RutaSesionGuardada);
+            Exigir(grabador.estaGrabando && TextoGuardado().StartsWith("Grabando"), "La navegación permitió abandonar una grabación activa.");
+            ProbarGuardadoAsincrono(grabador);
         });
+    }
+
+    private static void ProbarGuardadoAsincrono(GrabadorDatosCSV grabador)
+    {
+        const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
+        string id = (string)typeof(GrabadorDatosCSV).GetField("timestampSesionActual", privado).GetValue(grabador);
+        var puedeCerrar = typeof(GrabadorDatosCSV).GetMethod("PuedeCerrarAplicacion", privado);
+        string baseCsv = Path.Combine(Registros(), $"SesionMoCap_{id}.csv");
+        string videos = Directory.CreateDirectory(Path.Combine(Application.dataPath, "../Videos")).FullName;
+        string videoPrevio = Path.Combine(videos, $"MoCap_Video_{id}_1.mp4");
+        string esperado = Path.Combine(Registros(), $"SesionMoCap_{id}_2.csv");
+        GuardadoCsvSimulado.FallarSiguiente = true;
+        Pulsar("ToggleGrabacion");
+        Exigir(!grabador.estaGrabando && grabador.Guardando && grabador.RutaSesionGuardada == null,
+            "Detener no devolvió el control con un guardado pendiente.");
+        EsperarEnCaptura(() => GuardadoCsvSimulado.Temporal != null, () =>
+        {
+            string temporal = GuardadoCsvSimulado.Temporal;
+            byte[] contenido = File.ReadAllBytes(temporal);
+            try
+            {
+                CompararCaptura().onClick.Invoke();
+                Buscar<Controlador_paneles>().RegresarAConfiguracion();
+                Exigir(grabador.Guardando && TextoGuardado().Contains("Guardando CSV") &&
+                    !grabador.textoBotonGrabacion.GetComponentInParent<Button>().interactable &&
+                    !CompararCaptura().isActiveAndEnabled && !(bool)puedeCerrar.Invoke(grabador, null) &&
+                    Path.GetDirectoryName(temporal) == Registros() && !File.Exists(baseCsv) && !File.Exists(esperado),
+                    "Se expuso una sesión incompleta o se permitió abandonar la escritura.");
+            }
+            finally
+            {
+                GuardadoCsvSimulado.PermitirPublicacion.Set();
+            }
+
+            EsperarEnCaptura(() => grabador.PuedeReintentarGuardado, () =>
+            {
+                var reintentar = grabador.textoBotonGrabacion.GetComponentInParent<Button>();
+                Exigir(!File.Exists(temporal) && !File.Exists(baseCsv) && grabador.RutaSesionGuardada == null &&
+                    !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("No se pudo guardar") &&
+                    reintentar.interactable && grabador.textoBotonGrabacion.text == "Reintentar CSV" &&
+                    GameObject.Find("Descartar CSV") != null && (bool)puedeCerrar.Invoke(grabador, null),
+                    "El fallo dejó un CSV parcial, perdió el reintento o bloqueó el cierre.");
+                File.WriteAllText(baseCsv, "CSV previo");
+                File.WriteAllText(videoPrevio, "Vídeo previo");
+                reintentar.Select();
+                SometerFoco(reintentar);
+                EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled, () =>
+                {
+                    Exigir(grabador.RutaSesionGuardada == esperado && contenido.SequenceEqual(File.ReadAllBytes(esperado)) &&
+                        File.ReadAllText(baseCsv) == "CSV previo" && File.ReadAllText(videoPrevio) == "Vídeo previo" &&
+                        GuardadoCsvSimulado.IdVideo == id + "_2" && !Directory.GetFiles(Registros(), "*.tmp").Any(),
+                        "Se modificaron los datos en el reintento, se pisó otro archivo o el vídeo recibió otro identificador.");
+                    ProbarDisponibilidadCsv(esperado);
+                }, "Comparar tras reintentar el guardado");
+            }, "estado de fallo recuperable del CSV");
+        }, "temporal completo sin publicar");
+    }
+
+    private static void ProbarDisponibilidadCsv(string ruta)
+    {
+        string retirada = Path.ChangeExtension(ruta, ".retirado");
+        File.Move(ruta, retirada);
+        EsperarEnCaptura(() => !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("ya no está disponible"), () =>
+        {
+            Exigir(Buscar<GrabadorDatosCSV>().RutaSesionGuardada == ruta,
+                "Retirar temporalmente el archivo perdió el vínculo con la sesión.");
+            File.Move(retirada, ruta);
+            EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled, () =>
+            {
+                Exigir(TextoGuardado().Contains("Sesión guardada") && TextoGuardado().Contains(Path.GetFileName(ruta)),
+                    "Restaurar el CSV no recuperó el estado de la sesión.");
+                Debug.Log("[H-029] PASS guardado, fallo, reintento, colisiones y disponibilidad del CSV.");
+                ProbarCierreDeVideo(ruta);
+            }, "Comparar después de restaurar el CSV");
+        }, "ocultación de Comparar y aviso sin pulsar tras retirar el CSV");
     }
 
     private static void ProbarCierreDeVideo(string ruta)
@@ -640,7 +779,7 @@ public static partial class VerificarPerfilEjercicio
         {
             Exigir(Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf &&
                 comparador.textResultados.text.Contains("Referencia sintética de demostración") &&
-                comparador.textResultados.text.Contains($"{File.ReadLines(ruta).Count() - 1} muestras a evaluar"),
+                comparador.textResultados.text.Contains($"{File.ReadLines(ruta).Count() - 1} de la sesión evaluada."),
                 $"No se analizó la captura exacta con la referencia del perfil: {comparador.textResultados.text}");
             VerificarDisposicionComparacion(comparador, true);
             VerificarDesplazamientoReporte(comparador);
@@ -814,6 +953,7 @@ public static partial class VerificarPerfilEjercicio
             var ayuda = TextoInicio("Ayuda de similitud");
             VerificarTextoVisible(ayuda);
             Exigir(ayuda.text.Contains("ángulos más parecidos") && ayuda.text.Contains("No mide fuerza") &&
+                ayuda.text.Contains("ritmo") &&
                 ayuda.textBounds.size.x <= ayuda.rectTransform.rect.width &&
                 !RectEnPantalla(ayuda.rectTransform).Overlaps(RectEnPantalla(aviso.GetComponent<RectTransform>())),
                 "La ayuda de resultados no cabe, omite el alcance o tapa el aviso sintético.");
@@ -1011,10 +1151,13 @@ public static partial class VerificarPerfilEjercicio
         return Rect.MinMaxRect(inferior.x, inferior.y, superior.x, superior.y);
     }
 
-    private static void InyectarTrama(Conexion conexion, string mac, int giro = 0)
+    private static void InyectarTrama(Conexion conexion, string mac, int giro = 0) =>
+        InyectarDatosSerie(conexion, $"{{{mac},500,0,0,1,{giro},0,0,20,10,30,25}}");
+
+    private static void InyectarDatosSerie(Conexion conexion, string trama)
     {
         typeof(Conexion).GetMethod("ProcessData", BindingFlags.Instance | BindingFlags.NonPublic)
-            .Invoke(conexion, new object[] { $"{{{mac},500,0,0,1,{giro},0,0,20,10,30,25}}" });
+            .Invoke(conexion, new object[] { trama });
     }
 
     private static void VerificarEdicionBanca()
@@ -1084,14 +1227,34 @@ public static partial class VerificarPerfilEjercicio
         Exigir(Buscar<GestorConfiguracionInicial>().configuracionSensores.ObtenerSensorPorNombre("Pecho").mapX == "x",
             "El mapa manual no se restauró al reabrir Captura.");
         Pulsar("GuardarCambiosEIniciar");
-        InyectarTrama(Buscar<Conexion>(), MacManual);
+        var conexion = Buscar<Conexion>();
+        InyectarTrama(conexion, MacManual);
         Pulsar("ToggleGrabacion");
         Siguiente(Captura, () =>
         {
             Pulsar("ToggleGrabacion");
-            Siguiente(Captura, () =>
+            EsperarEnCaptura(() => !Buscar<GrabadorDatosCSV>().Ocupado, () =>
+            {
+                string telemetria = Buscar<GrabadorDatosCSV>().RutaSesionGuardada;
+                Exigir(File.Exists(telemetria) && File.ReadLines(telemetria).First() ==
+                    "Tiempo(s),Cadera_EulerX(deg),Cadera_EulerY(deg),Cadera_EulerZ(deg)" &&
+                    !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Solo telemetría"),
+                    "Un solo sensor debe guardar telemetría sin inventar ángulos ni ofrecer Comparar.");
+                InyectarTrama(conexion, MacManual);
+                InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Muslo Izquierdo").MacAddress);
+                Pulsar("ToggleGrabacion");
+                Siguiente(Captura, GuardarConAngulo);
+            }, "guardado de telemetría manual");
+        });
+
+        void GuardarConAngulo()
+        {
+            Pulsar("ToggleGrabacion");
+            EsperarEnCaptura(() => !Buscar<GrabadorDatosCSV>().Ocupado, () =>
             {
                 string rutaManual = Buscar<GrabadorDatosCSV>().RutaSesionGuardada;
+                Exigir(File.Exists(rutaManual) && File.ReadLines(rutaManual).First().Split(',')[1] == "Cadera_Izq(deg)",
+                    "Cadera con un solo muslo respaldado debe registrar el lado medido.");
                 ConfigurarEscenaEjercicio.GuardarSeleccion(ConfigurarEscenaEjercicio.CargarCatalogo()
                     .Single(perfil => perfil.Nombre == "Sentadilla"));
                 var boton = CompararCaptura();
@@ -1112,8 +1275,8 @@ public static partial class VerificarPerfilEjercicio
                         Terminar(0);
                     });
                 });
-            });
-        });
+            }, "guardado manual con ángulo");
+        }
     }
 
     private static void Reabrir()

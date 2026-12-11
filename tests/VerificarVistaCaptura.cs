@@ -676,20 +676,24 @@ public static partial class VerificarPerfilEjercicio
                     Exigir(tarjeta.tituloTexto.text.Contains(faltante) && tarjeta.datosTexto.text.Contains("Sin señal"),
                         "No se encontró la tarjeta del segmento que falta.");
                     VerificarTextoVisible(tarjeta.tituloTexto);
-                    VerificarTextoVisible(tarjeta.datosTexto);
-                    TomarPNG("parcial");
-                    SometerFoco(registro);
-                    Exigir(grabador.estaGrabando, "Se bloqueó una grabación parcial legítima.");
-                    Siguiente(Captura, () =>
+                     VerificarTextoVisible(tarjeta.datosTexto);
+                     TomarPNG("parcial");
+                    PuertoSerieSimulado.FlujoContinuo = string.Concat(slots.Take(5).Select(slot => TramaICM(slot.MacAddress)));
+                    EsperarEnCaptura(() => slots.Take(5).All(slot =>
+                        conexion.TryObtenerLecturaReciente(slot.MacAddress, 0.1f, out _)), () =>
                     {
-                        lista.verticalNormalizedPosition = 1f;
-                        foreach (var slot in slots.Take(5)) PuertoSerieSimulado.Fragmentos.Enqueue(TramaICM(slot.MacAddress));
-                        string trama = TramaICM(slots[5].MacAddress);
-                        PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(0, 20));
-                        PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(20));
-                        EsperarEnCaptura(() => TextoInicio("Estado de señal").text == "En línea · 6/6", ComprobarCompleta,
-                            "señal completa tras una trama fragmentada");
-                    });
+                        SometerFoco(registro);
+                        Exigir(grabador.estaGrabando, "Se bloqueó una grabación parcial legítima.");
+                        Siguiente(Captura, () =>
+                        {
+                            lista.verticalNormalizedPosition = 1f;
+                            string trama = TramaICM(slots[5].MacAddress);
+                            PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(0, 20));
+                            PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(20));
+                            EsperarEnCaptura(() => TextoInicio("Estado de señal").text == "En línea · 6/6", ComprobarCompleta,
+                                "señal completa tras una trama fragmentada");
+                        });
+                    }, "señal fresca de los cinco sensores al iniciar la toma");
                 }, "cinco sensores asignados en línea");
             });
         }
@@ -721,13 +725,14 @@ public static partial class VerificarPerfilEjercicio
             VerificarTextoVisible(sensor.datosTexto);
             Exigir(sensor.datosTexto.textInfo.characterInfo.Take(sensor.datosTexto.textInfo.characterCount)
                 .Any(caracter => caracter.character == '°' && caracter.isVisible), "La tarjeta de señal recortó la temperatura.");
-            string mac = conexion.configuracionSensores.sensores[0].MacAddress;
+            string mac = conexion.configuracionSensores.sensores[5].MacAddress;
             float ultima = conexion.UltimaVezVisto[mac];
             const string marca = "02:00:00:00:FF:10";
             PuertoSerieSimulado.Fragmentos.Enqueue(TramasInvalidas(mac) + TramaICM(marca));
             EsperarEnCaptura(() => conexion.SensoresActivos.ContainsKey(marca), () =>
             {
                 Exigir(conexion.UltimaVezVisto[mac] == ultima, "Una trama mal formada renovó una asignación activa.");
+                PuertoSerieSimulado.FlujoContinuo = null;
                 PuertoSerieSimulado.Desconectado = true;
                 EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled && PuertoSerieSimulado.Abiertos == 0, CompararTramo,
                     "guardado del tramo ante desconexión total");
@@ -744,6 +749,9 @@ public static partial class VerificarPerfilEjercicio
                 TextoGuardado().Contains("Tramo guardado") && !grabador.estaGrabando &&
                 TextoInicio("Estado de señal").text == "Sin señal · 0/6" && PuertoSerieSimulado.Abiertos == 0,
                 "La pérdida de puerto no guardó el tramo o dejó señal anterior visible.");
+            string tardio = conexion.configuracionSensores.sensores[5].Nombre.Replace(" ", "_");
+            Exigir(!File.ReadLines(ruta).First().Contains(tardio + "_Euler"),
+                "La llegada de un sensor después de iniciar cambió las columnas de la toma.");
             VerificarTextoVisible(TextoInicio("Estado de guardado"));
             PuertoSerieSimulado.Desconectado = false;
             TomarPNG("guardada");

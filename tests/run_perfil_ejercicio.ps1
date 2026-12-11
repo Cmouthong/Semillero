@@ -50,7 +50,20 @@ $pattern = 'void IniciarGrabacionVideo\(string timestamp = null\)\s*\{'
 if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one video-start method.' }
 $content = $content -replace $pattern, '$0
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0) return;'
+$pattern = 'void FinalizarVideo\(string idSesion\)\s*\{'
+if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one video-finalization method.' }
+$content = $content -replace $pattern, '$0
+        GuardadoCsvSimulado.IdVideo = idSesion;'
 [IO.File]::WriteAllText($video, $content, $utf8)
+
+# Pause or fail the CSV worker after it closes the temporary file, before File.Move.
+$csv = Join-Path $project 'Assets\Scripts\GrabadorDatosCSV.cs'
+$content = [IO.File]::ReadAllText($csv)
+$pattern = 'pendiente\.Escribir\(salida\);'
+if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one CSV write.' }
+$content = $content -replace $pattern, '$0
+            GuardadoCsvSimulado.AntesDePublicar(temporal);'
+[IO.File]::WriteAllText($csv, $content, $utf8)
 
 # Feed the native selector's result to the normal scene callbacks without opening a modal in batch mode.
 $comparator = Join-Path $project 'Assets\Scripts\ComparadorSesionesMoCap.cs'
@@ -97,6 +110,9 @@ foreach ($phase in @('perfiles', 'reinicio')) {
     $log = Invoke-Unity $phase $arguments
     if (-not (Select-String -Path $log -Pattern '\[H-009\] PASS flujo de perfiles' -Quiet)) {
         throw "Missing H-009 PASS in $log"
+    }
+    if ($phase -eq 'perfiles' -and -not (Select-String -Path $log -Pattern '\[H-029\] PASS' -Quiet)) {
+        throw "Missing H-029 PASS in $log"
     }
     Write-Host "[H-009] PASS $phase"
 }

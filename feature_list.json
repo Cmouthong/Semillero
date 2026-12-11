@@ -346,6 +346,65 @@
         "La ayuda aparece junto a la tarea: cómo identificar el puerto o un sensor en Preparación, cómo calibrar en Captura y qué significa el porcentaje angular en Resultados, sin desplazar el avatar, la grabación ni el aviso de referencia sintética.",
         "El banco aislado comprueba éxito y rechazo de calibración sintética, guardado y descarte de ejes en los dos paneles de origen, navegación por teclado y disposición a 640 × 480, 1536 × 864 y 3840 × 1080. Se conservan las regresiones de H-023 y H-024."
       ]
+    },
+    {
+      "id": "H-026",
+      "title": "Corregir la lectura serie del receptor CP210x en Unity",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron Captura en tres resoluciones y la recepción, grabación y reapertura de COM5 con el sensor #4.",
+      "refs": ["docs/architecture.md#diagnóstico-del-enlace-serie", "progress/impl_H-026.md", "progress/review_H-026.md"],
+      "acceptance": [
+        "El puerto seleccionado a 1 Mbps lee bloques acotados de bytes ASCII y tolera ausencia de bytes o un timeout sin declarar desconexión; los demás errores de E/S conservan la ruta de reintento.",
+        "El banco de Captura comprueba la reconstrucción de tramas fragmentadas, los estados de señal y el reintento.",
+        "En Unity y con el CP210x físico, Captura recibe tramas válidas de un nodo, guarda un CSV y recupera la señal al reabrir el puerto."
+      ]
+    },
+    {
+      "id": "H-027",
+      "title": "Conservar solo ángulos y tramos respaldados por señal en Captura",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "Revisión independiente aprobada: perfiles, reinicio y Captura en tres resoluciones con pérdida simulada; regresión DTW con CSV legados.",
+      "refs": ["progress/impl_H-027.md", "progress/review_H-027.md"],
+      "acceptance": [
+        "La toma fija sus sensores y columnas al inicio. Cada ángulo exige señal reciente de sus segmentos y se calcula sobre la pose actualizada; el CSV nunca rellena una rotación perdida con cero.",
+        "La pérdida de un sensor de la toma identifica el segmento y guarda solo las filas anteriores a la pérdida, aunque otros sensores sigan transmitiendo.",
+        "El modo parcial permite guardar telemetría sin ángulos ni ofrecer Comparar esta sesión; los tramos con ángulos conservan el traspaso a Comparación.",
+        "El banco de Unity verifica captura parcial, pérdida de un sensor, ausencia de señal y traslado a Comparación; se conservan los CSV legados."
+      ]
+    },
+    {
+      "id": "H-028",
+      "title": "Mostrar la cobertura y las duraciones del resultado DTW",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Pasaron la suite desde fuente y el banco de Comparación en tres resoluciones; el auxiliar de Windows pasó una prueba focal.",
+      "refs": ["progress/impl_H-028.md", "progress/review_H-028.md"],
+      "acceptance": [
+        "Resultados y el reporte del analizador muestran cuántas series de la referencia entraron en DTW, cuáles faltaron y si se comparó la cadera como promedio bilateral.",
+        "Se informa la duración de cada CSV desde Tiempo(s) si es utilizable; si no se puede calcular, se indica sin inventarla. Las gráficas usan el número de muestra cuando el tiempo no es utilizable en ambos CSV.",
+        "La fórmula de similitud y el contrato JSON se conservan. Un parecido del 100 % con cobertura parcial o duraciones diferentes no se presenta como igualdad de ritmo.",
+        "La suite DTW verifica los casos parciales, el tiempo inválido o ausente y la cadera antigua; se comprueba la presentación en el banco de Comparación de Unity."
+      ]
+    },
+    {
+      "id": "H-029",
+      "title": "Mejorar el guardado y el rendimiento de la captura CSV",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión independiente aprobada. Unity verificó guardado, reintento, retirada y restitución del CSV y traspaso a Comparación.",
+      "refs": ["progress/impl_H-029.md", "progress/review_H-029.md"],
+      "acceptance": [
+        "Captura almacena valores numéricos sin formatear cada fila en el hilo principal y conserva la cadencia, las columnas y el recorte del tramo válido.",
+        "Al detener la toma, el CSV se escribe en segundo plano y solo se publica completo, con un nombre único y en la carpeta habitual.",
+        "Captura informa el guardado, ofrece reintentar si falla y solo habilita Comparar cuando el archivo de esa toma está disponible.",
+        "El banco de Unity verifica el CSV, un fallo recuperable y el traspaso a Comparación; la validación registra el alcance de la mejora de rendimiento."
+      ]
     }
   ]
 }

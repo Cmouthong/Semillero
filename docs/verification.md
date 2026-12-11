@@ -21,13 +21,22 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 
 ## CI y evidencia por área
 
-[GitHub Actions](../.github/workflows/ci.yml) ejecuta la verificación base en Windows para cada `push` y `pull_request`. Para reproducir el paso desde la raíz del repositorio:
+[GitHub Actions](../.github/workflows/ci.yml) ejecuta la verificación base en Windows y la suite del analizador en Linux para cada `push` y `pull_request`. Para reproducir la verificación base desde la raíz del repositorio:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1
 ```
 
-El resultado de CI cubre el arnés, los presets en un registro temporal y las pruebas del verificador estático con datos de prueba. La importación del proyecto real, el analizador y las pruebas físicas se verifican aparte según el cambio:
+El segundo job verifica CSV, DTW, gráficas e informes con Python 3.13, sin Unity ni hardware. Para repetirlo en un entorno virtual limpio de Python 3.13:
+
+```powershell
+python -m pip install pip==25.3
+python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt
+$env:MPLBACKEND = 'Agg'
+python -B tests/verificar_analizador.py
+```
+
+La importación del proyecto real, el auxiliar empaquetado y las pruebas físicas se verifican aparte según el cambio:
 
 | Área cambiada | Evidencia adicional para el cierre |
 |---|---|
@@ -100,6 +109,8 @@ Para probar el catálogo sin sensores, instala las [dependencias del analizador]
 ```
 
 El banco crea una copia de Unity con PlayerPrefs independientes. Solo en la copia sustituye la enumeración y la E/S del puerto por un simulador y desactiva la codificación de vídeo. Verifica navegación, ampliación por asset, persistencia, montaje de prueba, captura CSV, comparación y copia de auxiliares sin generar un build. También comprueba que el catálogo rechace una referencia nula o con solo cabecera. Conserva los logs `importar.log`, `perfiles.log` y `reinicio.log` de la carpeta temporal que anuncia el comando. `-UnityEditorPath` admite un Editor instalado en otra ruta y `-PythonPath` permite aportar un directorio adicional de módulos Python (no la ruta a `python.exe`).
+
+Para H-029 el banco pausa y hace fallar el guardado después de cerrar el temporal. Verifica que Captura siga actualizándose sin exponer un CSV incompleto, que se recupere el mismo contenido al reintentar, que se respeten CSV y MP4 preexistentes y que el CSV publicado llegue a Comparación. Comprueba el ID entregado al grabador de vídeo sin generar un MP4.
 
 Para repetir la comprobación de foco, listas y navegación de Inicio a 1536 × 864 y 3840 × 1080, añade `-VerificarOverlayInicio`. El banco comprueba las dimensiones efectivas del Game View en un escritorio Windows aislado y envía eventos de Unity; la prueba base ya cubre 640 × 480. Al terminar las pruebas y cerrar los procesos de la copia, se puede eliminar su `Library` conservando logs y capturas.
 

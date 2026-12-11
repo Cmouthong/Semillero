@@ -1,5 +1,9 @@
 # Sesión actual
 
+- **H-029 cerrada:** Captura acumula muestras numéricas; el CSV se formatea y escribe en segundo plano. El banco Unity verificó el reintento, la retirada y restitución del CSV y el traspaso a Comparación. [Revisión](review_H-029.md).
+- **H-028 cerrada:** Resultados muestra similitud angular, cobertura y duraciones al abrir el informe. Pasaron la suite desde Python, la presentación en tres resoluciones y una prueba focal del auxiliar Windows. [Revisión](review_H-028.md).
+- **H-027 cerrada:** la toma fija sensores y ángulos respaldados al iniciar. Una pérdida o pausa guarda el tramo previo con un diagnóstico. La telemetría sin ángulos conserva el CSV sin ofrecer Comparar. Pasaron Captura con señal simulada a tres resoluciones y DTW legado. [Revisión](review_H-027.md).
+- **H-026 cerrada:** SINCO lee bloques ASCII acotados del CP210x. En Unity, el sensor #4 transmitió por COM5, se guardó un CSV con 119 muestras y se recuperó la señal al reabrir el puerto. Pasó el banco de Captura en tres resoluciones. [Revisión](review_H-026.md).
 - **H-019 cerrada:** el README de SINCO reúne el arranque desde copia limpia, la demo sin sensores, la ruta con hardware y las guías vigentes. Pasaron el preflight, el banco aislado y la comparación del ejemplo de banca. [Revisión](review_H-019.md).
 - **H-025 cerrada:** calibración visible con botón y atajo, cancelación del borrador de ejes y ayuda en Preparación, Captura y Resultados. La revisión aprobó las tres resoluciones y las regresiones de conexión y comparación. [Revisión](review_H-025.md).
 - **H-024 cerrada:** Comparación responde durante el análisis, permite cancelarlo y conserva las dos selecciones al corregir un fallo. La revisión aprobó también el descarte de un resultado pendiente al volver a Inicio. [Revisión](review_H-024.md).

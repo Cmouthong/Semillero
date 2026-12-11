@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 
 [System.Serializable]
@@ -307,7 +308,25 @@ public class Conexion : MonoBehaviour
         serial.RtsEnable = false;
         serial.Open();
         serial.DiscardInBuffer();
-        return serial.ReadExisting;
+
+        // ReadExisting puede fallar en Windows con el receptor CP210x.
+        // El protocolo es ASCII y el hilo reconstruye las líneas entre bloques.
+        var buffer = new byte[2048];
+        return () =>
+        {
+            int disponibles = Math.Min(serial.BytesToRead, buffer.Length);
+            if (disponibles <= 0) return string.Empty;
+
+            try
+            {
+                int leidos = serial.Read(buffer, 0, disponibles);
+                return Encoding.ASCII.GetString(buffer, 0, leidos);
+            }
+            catch (TimeoutException)
+            {
+                return string.Empty;
+            }
+        };
     }
 
     private static void LeerSerie(string puerto, LecturaSerie sesion)

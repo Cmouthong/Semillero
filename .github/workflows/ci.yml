@@ -17,3 +17,24 @@ jobs:
       - name: Verificar el arnes
         shell: powershell
         run: .\init.ps1
+
+  analizador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/requirements-analizador.txt
+      - name: Instalar dependencias del analizador
+        run: |
+          python -m pip install pip==25.3
+          python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt
+      - name: Verificar CSV y DTW
+        run: python -B tests/verificar_analizador.py
