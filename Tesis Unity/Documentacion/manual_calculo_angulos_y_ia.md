@@ -25,9 +25,11 @@ La **duración registrada** de cada CSV es la diferencia entre su último y prim
 
 Los PNG muestran las curvas de entrada, no los pares deformados por DTW. La aplicación muestra el reporte y las barras; el analizador escribe un PNG por articulación y uno consolidado con porcentaje, cobertura y duraciones bajo `Registros_MoCap/Graficos/Sesion_<fecha>_<n>/`. El porcentaje depende de la referencia, la señal, el montaje y las series comunes; no cuantifica calidad técnica validada, fuerza, carga ni potencia. `SinCargaExterna` no interviene en el cálculo.
 
+`calcular_dtw.py` compara dos `DataFrame` y devuelve las similitudes, el MAE, la cobertura y las series con sus tiempos utilizables. `comparar_sesiones.py` lee los CSV, imprime el informe y genera los PNG.
+
 ## Preparar el analizador
 
-Unity prefiere `codigos python/analizador_mocap_dtw.exe` si existe. En su ausencia, ejecuta `comparar_sesiones.py` con `python.exe`. Para usar el script, instala las dependencias en el intérprete que deba usar Unity:
+Unity prefiere `codigos python/analizador_mocap_dtw.exe` si existe. En su ausencia, ejecuta `comparar_sesiones.py` con `python.exe`. Si trasladas el respaldo Python manualmente, conserva `calcular_dtw.py` al lado del script. Instala las dependencias en el intérprete que deba usar Unity:
 
 ```powershell
 Get-Command python.exe

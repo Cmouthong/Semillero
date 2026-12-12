@@ -208,13 +208,16 @@ public static partial class VerificarPerfilEjercicio
             const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
             SometerComparacion(iniciar);
             object trabajo = typeof(ComparadorSesionesMoCap).GetField("trabajo", privado).GetValue(comparador);
-            var tarea = (Task)trabajo.GetType().GetField("Tarea").GetValue(trabajo);
+            var tarea = (Task)trabajo.GetType().GetProperty("Tarea").GetValue(trabajo);
             // Solo el banco espera en este frame para impedir el Update automático entre la salida
             // real de DTW y el Submit que reproduce la carrera.
             Exigir(tarea.Wait(TimeSpan.FromSeconds(30)), "DTW no terminó a tiempo para reproducir la salida.");
             object resultado = tarea.GetType().GetProperty("Result").GetValue(tarea);
-            Exigir(resultado.GetType().GetField("Salida").GetValue(resultado) is string dtw &&
-                dtw.Contains("__JSON_DATA__:") && dtw.Contains("100.00% de parecido"),
+            Exigir(resultado.GetType().GetProperty("Reporte").GetValue(resultado) is string dtw &&
+                dtw.Contains("100.00% de parecido") &&
+                resultado.GetType().GetProperty("Importancias").GetValue(resultado) is
+                    System.Collections.Generic.IReadOnlyDictionary<string, float> similitudes &&
+                similitudes.TryGetValue("Codo_Izq(deg)", out float codoIzq) && codoIzq == 100f,
                 "La prueba de salida requiere un resultado DTW exitoso y todavía sin consumir.");
 
             var vuelta = GameObject.Find("Volver al inicio").GetComponent<Button>();

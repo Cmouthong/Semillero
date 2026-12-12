@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Threading;
+using UnityEngine;
 
 // Solo se compila en la copia del banco. Nunca abre un puerto del equipo.
 public static class PuertoSerieSimulado
@@ -20,6 +21,20 @@ public static class PuertoSerieSimulado
     public static readonly ManualResetEventSlim PermitirApertura = new ManualResetEventSlim();
     public static readonly ManualResetEventSlim CierreIniciado = new ManualResetEventSlim();
     public static readonly ManualResetEventSlim PermitirCierre = new ManualResetEventSlim();
+
+#if UNITY_EDITOR
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void InstalarEnEditor()
+    {
+        if (Application.productName.StartsWith("MoCapHarnessH009_", StringComparison.Ordinal) &&
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0)
+            Instalar();
+    }
+#endif
+
+#if UNITY_EDITOR || SINCO_PRUEBA_SERIE
+    internal static void Instalar() => Conexion.SustituirPuertoSerieParaPruebas(Enumerar, Abrir);
+#endif
 
     public static string[] Enumerar() => new[] { Alternativo, Elegible };
 

@@ -226,3 +226,19 @@
 ## Licencia MIT y versión preliminar 0.1.0-beta.2
 
 - El código y la documentación propios de SINCO se publicaron bajo MIT. [v0.1.0-beta.2](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.2) instala una copia del texto MIT; se verificaron el analizador, la actualización desde beta.1, la desinstalación y la conservación por huella de dos CSV y cuatro PNG. El SHA-256 remoto coincide con `SHA256SUMS.txt`. El tag apunta a `9bf17f4`, con [CI aprobado](https://github.com/Cmouthong/Semillero/actions/runs/48862953577).
+
+## 2026-12-12 — Decodificación de telemetría y banco serie (H-032)
+
+- El banco sustituye la enumeración, apertura, lectura y cierre del puerto a través de un punto de prueba explícito. `Conexion.cs` conserva el hilo, la reconstrucción de tramas y la fusión; el parser independiente conserva los formatos JSON y CSV. Pasaron las pruebas sin escena, perfiles, reinicio y Captura simulada a tres resoluciones. Se eliminaron las copias temporales de Unity. Evidencia: `progress/impl_H-032.md` y `progress/review_H-032.md`.
+
+## 2026-12-12 — Ejecución DTW fuera de la vista (H-033)
+
+- Comparación presenta un resultado estructurado de un trabajador que puede ejecutarse sin escena. Se verificaron el respaldo Python, cancelación y limpieza, errores de archivo y el traspaso desde Captura. La referencia embebida queda dentro de su temporal. Pasaron .NET, el banco de Unity a tres resoluciones y la suite Python. Evidencia: `progress/impl_H-033.md` y `progress/review_H-033.md`.
+
+## 2026-12-12 — Trabajo por fotograma en Captura (H-034)
+
+- Captura conserva la normalización de las MAC y reutiliza los textos de señal, puerto y guardado mientras su estado no cambie. En dos rondas con telemetría simulada, la mediana del tramo de presentación bajó de 16,1–17,7 a 8,4 µs por fotograma. Pasó el banco de Captura en tres resoluciones. Evidencia: `progress/impl_H-034.md` y `progress/review_H-034.md`.
+
+## 2026-12-12 — Cálculo DTW independiente en Python (H-035)
+
+- `calcular_dtw.py` recibe los datos de ambas sesiones y devuelve la similitud, el MAE, la cobertura y los datos para el informe, sin leer archivos ni cargar Matplotlib. La CLI conserva los mensajes, JSON y PNG. Pasaron la suite de fuente y el auxiliar autónomo; el callback de desarrollo Win64 copió los dos scripts y se comprobó el respaldo desde esa salida. Evidencia: `progress/impl_H-035.md` y `progress/review_H-035.md`.

@@ -1,8 +1,11 @@
 """Verifica el analizador DTW con archivos sintéticos en una carpeta aislada."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
 import csv
+from io import StringIO
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -28,10 +31,11 @@ def verificar(comando, articulaciones, *argumentos, mensajes=(), registros=None)
     prefijo = "__JSON_DATA__:"
     datos = json.loads(next(linea[len(prefijo):] for linea in reporte.splitlines() if linea.startswith(prefijo)))
     assert set(datos) == {"similitud", "nombre_sesion", "carpeta_graficos", "importancias"}, datos
-    assert set(datos["importancias"]) == set(articulaciones), datos
+    assert list(datos["importancias"]) == articulaciones, datos
     assert all(0 <= valor <= 100 for valor in datos["importancias"].values()), datos
-    graficas = list(Path(datos["carpeta_graficos"]).glob("*.png"))
-    assert len(graficas) == len(articulaciones) + 1, graficas
+    graficas = {ruta.name for ruta in Path(datos["carpeta_graficos"]).glob("*.png")}
+    esperadas = {f"grafica_{col.removesuffix('(deg)')}_vs_Tiempo.png" for col in articulaciones}
+    assert graficas == esperadas | {"comparacion_biomecanica.png"}, graficas
     assert "cadencia" not in reporte.casefold() and "pedaleo" not in reporte.casefold()
     return datos
 
@@ -61,6 +65,73 @@ def verificar_cadera_larga(comando, registros):
     assert datos["similitud"] == 100, datos
 
 
+def verificar_calculo(aislado):
+    salida = StringIO()
+    sys.path.insert(0, str(aislado))
+    try:
+        with redirect_stdout(salida), redirect_stderr(salida):
+            from calcular_dtw import DatosComparacionInvalidos, calcular_dtw
+    finally:
+        sys.path.pop(0)
+    from pandas import DataFrame
+    from pandas.testing import assert_frame_equal
+
+    cadera = "Cadera(deg)"
+    rodilla = "Rodilla_Izq(deg)"
+    codo = "Codo_Der(deg)"
+    referencia = DataFrame({
+        codo: ["sin dato"] * 3,
+        rodilla: [40, 40, 40],
+        "Cadera_Der(deg)": ["20", "70", "20"],
+        "Cadera_Izq(deg)": ["0", "50", "0"],
+        "Tiempo(s)": ["5", "5", "7"],
+    })
+    evaluada = DataFrame({
+        rodilla: [41, 41, 41, 41],
+        cadera: [12, 12, 62, 12],
+        "Tiempo(s)": [30, 33, 36, 40],
+    })
+    ref_original = referencia.copy(deep=True)
+    eval_original = evaluada.copy(deep=True)
+    with redirect_stdout(salida), redirect_stderr(salida):
+        resultado = calcular_dtw(referencia, evaluada)
+        sin_tiempo = calcular_dtw(referencia, evaluada.assign(**{"Tiempo(s)": [30, 33, 40, 36]}))
+        for invalida, mensaje in [
+            (evaluada.iloc[:0], "evaluada no contiene muestras"),
+            (evaluada.assign(**{cadera: [True, 12, 62, 12]}), "no numéricos o no finitos"),
+            (evaluada[[cadera]].rename(columns={cadera: "Euler"}), "columnas biomecánicas comunes"),
+        ]:
+            try:
+                calcular_dtw(referencia, invalida)
+            except DatosComparacionInvalidos as error:
+                assert mensaje in str(error), error
+            else:
+                raise AssertionError(f"Se esperaba el diagnóstico: {mensaje}")
+
+    assert not salida.getvalue(), salida.getvalue()
+    assert not any(nombre.split(".")[0] == "matplotlib" for nombre in sys.modules)
+    assert list(resultado.articulaciones) == [cadera, rodilla]
+    assert resultado.series_sin_comparar == (codo,) and resultado.total_series_referencia == 3
+    assert (resultado.muestras_referencia, resultado.muestras_evaluada) == (3, 4)
+    assert resultado.tiempo_referencia.tolist() == [5, 5, 7]
+    assert resultado.tiempo_evaluada.tolist() == [30, 33, 36, 40]
+    assert sin_tiempo.tiempo_evaluada is None and sin_tiempo.tiempo_referencia.tolist() == [5, 5, 7]
+    assert sin_tiempo.similitud == resultado.similitud
+
+    cadera_dtw = resultado.articulaciones[cadera]
+    rodilla_dtw = resultado.articulaciones[rodilla]
+    assert cadera_dtw.referencia.tolist() == [10, 60, 10]
+    assert cadera_dtw.evaluada.tolist() == [12, 12, 62, 12]
+    assert cadera_dtw.mae == 2 and math.isclose(cadera_dtw.similitud, 86.66666666666667)
+    assert rodilla_dtw.mae == 1 and rodilla_dtw.similitud == 80
+    assert math.isclose(resultado.similitud, 83.33333333333333)
+    cadera_dtw.evaluada[0] = 0
+    resultado.tiempo_evaluada[0] = 0
+    assert_frame_equal(referencia, ref_original)
+    assert_frame_equal(evaluada, eval_original)
+    print("PASS: cálculo directo sin Matplotlib, MAE y DTW, cobertura, tiempos y entradas intactas.")
+
+
 def main(ejecutable):
     fuente = Path(__file__).resolve().parents[1] / "Tesis Unity" / "codigos python"
     recursos = fuente.parent / "Assets" / "Resources" / "PerfilesEjercicio"
@@ -73,7 +144,9 @@ def main(ejecutable):
         if ejecutable:
             comando = [shutil.copy2(ejecutable, auxiliares)]
         else:
+            shutil.copy2(fuente / "calcular_dtw.py", auxiliares)
             comando = [sys.executable, shutil.copy2(fuente / "comparar_sesiones.py", auxiliares)]
+            verificar_calculo(auxiliares)
         ejecutar([sys.executable, generador])
         empuje = ["Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"]
         datos = verificar(comando, empuje)
@@ -107,6 +180,21 @@ def main(ejecutable):
             "Duración registrada: referencia no disponible; evaluada no disponible.",
         ])
         assert datos["similitud"] == 100, datos
+        angular_ref = registros / "DTW_referencia.csv"
+        angular_eval = registros / "DTW_evaluada.csv"
+        angular_ref.write_text("Tiempo(s),Codo_Der(deg),Rodilla_Izq(deg),Cadera_Izq(deg),Cadera_Der(deg)\n"
+                               "5,n/a,40,0,20\n5,n/a,40,50,70\n7,n/a,40,0,20\n", encoding="utf-8")
+        angular_eval.write_text("Tiempo(s),Rodilla_Izq(deg),Cadera(deg)\n"
+                                "30,41,12\n33,41,12\n36,41,62\n40,41,12\n", encoding="utf-8")
+        datos = verificar(comando, ["Cadera(deg)", "Rodilla_Izq(deg)"], angular_ref, angular_eval, mensajes=[
+            "Similitud angular (DTW): 83.33%",
+            "Cobertura de la referencia: 2 de 3 series angulares.",
+            "Duración registrada: referencia 2.00 s; evaluada 10.00 s.",
+            "Sin comparar de la referencia: Codo Der.",
+            "86.67% de parecido (MAE alineado DTW: 2.00°)",
+            "80.00% de parecido (MAE alineado DTW: 1.00°)",
+        ])
+        assert math.isclose(datos["similitud"], 83.33333333333333), datos
 
         dos_filas = registros / "AnalisisPedaleo_dos_filas.csv"
         dos_filas.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,40\n0.032,42\n", encoding="utf-8")

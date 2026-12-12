@@ -37,6 +37,10 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private TMP_Text senal;
     private TMP_Text estadoPuertoCaptura;
     private TMP_Text ayudaSenal;
+    private readonly List<(string nombre, string macSinNormalizar, string mac)> asignacionesCaptura =
+        new List<(string nombre, string macSinNormalizar, string mac)>();
+    private (string puerto, Conexion.EstadoPuerto estado, bool recibe)? puertoMostrado;
+    private (int asignados, int recientes, string faltante, bool sugerirRevision)? senalMostrada;
     private Button reintentarCaptura;
     private TMP_Dropdown puertos;
     private string[] listaPuertos;
@@ -161,17 +165,21 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         var conexion = configuracion.sistemaConexion;
         string puerto = configuracion.PuertoEditado;
         bool coincide = conexion != null && puerto == conexion.portName;
-        string estado = coincide ? DescribirPuerto(conexion, true) :
+        var estadoPuerto = coincide ? LeerPuerto(conexion) : default;
+        string estado = coincide ? DescribirPuerto(estadoPuerto, true) :
             puerto.Length == 0 ? "Elige un puerto detectado o escribe su nombre." :
             "Pulsa Reintentar puerto para probar el puerto editado.";
         var asignaciones = configuracion.AsignacionesEnPreparacion().ToList();
+        var lecturas = new LecturasAsignadas();
         foreach (var (fila, mac, estadoFila) in asignaciones)
+        {
             MostrarEstadoFila(fila, mac, estadoFila, coincide ? conexion : null);
+            if (coincide && estadoFila == EstadoAsignacion.Valida)
+                lecturas.Agregar(conexion, fila.Extremidad.text, mac);
+        }
 
-        var (resumen, ayuda, color) = coincide ? ResumirSenal(conexion, asignaciones
-            .Where(fila => fila.estado == EstadoAsignacion.Valida)
-            .Select(fila => (fila.fila.Extremidad.text, fila.mac))) : ("", "", Secundario);
-        if (coincide && conexion.Estado == Conexion.EstadoPuerto.Abierto && ayuda.Length > 0)
+        var (resumen, ayuda, color) = coincide ? ResumirSenal(lecturas.Estado(estadoPuerto.estado)) : ("", "", Secundario);
+        if (coincide && estadoPuerto.estado == Conexion.EstadoPuerto.Abierto && ayuda.Length > 0)
             resumen += "\n" + ayuda;
         if (asignaciones.Any(fila => GestorConfiguracionInicial.RequiereCorreccion(fila.estado)))
         {
@@ -320,14 +328,50 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         EstadoSesion.color = grabando || reintentar ? Alerta : guardada ? Texto : Secundario;
 
         var conexion = grabador.sistemaConexion;
-        estadoPuertoCaptura.text = DescribirPuerto(conexion, false);
-        reintentarCaptura.interactable = !ocupada && conexion != null && !string.IsNullOrEmpty(conexion.portName);
-        var asignaciones = configuracion.configuracionSensores.sensores
-            .Select(slot => (slot.Nombre, GrabadorDatosCSV.MacConfigurada(slot))).Where(slot => slot.Item2 != null);
-        var (resumen, detalle, color) = ResumirSenal(conexion, asignaciones);
+        var puerto = LeerPuerto(conexion);
+        if (puertoMostrado != puerto)
+        {
+            puertoMostrado = puerto;
+            estadoPuertoCaptura.text = DescribirPuerto(puerto, false);
+        }
+        reintentarCaptura.interactable = !ocupada && puerto.estado != Conexion.EstadoPuerto.SinSeleccion;
+        var estadoSenal = LeerSenalCaptura(conexion).Estado(puerto.estado);
+        if (senalMostrada == estadoSenal) return;
+
+        senalMostrada = estadoSenal;
+        var (resumen, detalle, color) = ResumirSenal(estadoSenal);
         senal.text = resumen;
         senal.color = color;
         ayudaSenal.text = detalle;
+    }
+
+    private LecturasAsignadas LeerSenalCaptura(Conexion conexion)
+    {
+        var slots = configuracion.configuracionSensores.sensores;
+        if (asignacionesCaptura.Count > slots.Count)
+            asignacionesCaptura.RemoveRange(slots.Count, asignacionesCaptura.Count - slots.Count);
+
+        // Los slots son mutables. Compara los valores crudos también al volver de Ejes.
+        var lecturas = new LecturasAsignadas();
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            if (i == asignacionesCaptura.Count) asignacionesCaptura.Add(default);
+            var asignacion = asignacionesCaptura[i];
+            string macSinNormalizar = slot?.MacAddress;
+            string nombre = slot?.Nombre;
+            if (asignacion.macSinNormalizar != macSinNormalizar || asignacion.nombre != nombre)
+            {
+                if (asignacion.macSinNormalizar != macSinNormalizar)
+                    asignacion.mac = GrabadorDatosCSV.MacConfigurada(slot);
+                asignacion.macSinNormalizar = macSinNormalizar;
+                asignacion.nombre = nombre;
+                asignacionesCaptura[i] = asignacion;
+            }
+            if (asignacion.mac != null)
+                lecturas.Agregar(conexion, asignacion.nombre, asignacion.mac);
+        }
+        return lecturas;
     }
 
     internal void MostrarResultadoMontaje(List<(string segmento, EstadoMontaje estado)> resultado)
@@ -361,29 +405,38 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         resultadoMontaje.text = string.Join("\n", lineas);
     }
 
-    private static string DescribirPuerto(Conexion conexion, bool preparacion)
+    private static (string puerto, Conexion.EstadoPuerto estado, bool recibe) LeerPuerto(Conexion conexion)
     {
-        string puerto = conexion?.portName;
-        switch (conexion?.Estado)
+        if (conexion == null) return default;
+        var estado = conexion.Estado;
+        return estado == Conexion.EstadoPuerto.SinSeleccion ? default :
+            (conexion.portName, estado, estado == Conexion.EstadoPuerto.Abierto && conexion.HayTramasRecientes);
+    }
+
+    private static string DescribirPuerto((string puerto, Conexion.EstadoPuerto estado, bool recibe) lectura,
+        bool preparacion)
+    {
+        var (puerto, estado, recibe) = lectura;
+        switch (estado)
         {
             case Conexion.EstadoPuerto.Abriendo: return $"Abriendo {puerto}…";
             case Conexion.EstadoPuerto.NoDisponible: return $"{puerto} no disponible.\nConecta el USB y reintenta.";
             case Conexion.EstadoPuerto.Ocupado: return $"{puerto} ocupado.\nLibera el puerto y reintenta.";
             case Conexion.EstadoPuerto.NoAbierto: return $"{puerto} no abierto.\nRevisa USB y libera el puerto.";
-            case Conexion.EstadoPuerto.Abierto: return conexion.HayTramasRecientes
+            case Conexion.EstadoPuerto.Abierto: return recibe
                 ? $"{puerto} abierto · Recibe tramas"
                 : $"{puerto} abierto · Esperando tramas válidas";
             default: return preparacion ? "Elige un puerto detectado o escribe su nombre." : "Sin puerto seleccionado.";
         }
     }
 
-    private static (string resumen, string ayuda, Color color) ResumirSenal(
-        Conexion conexion, IEnumerable<(string nombre, string mac)> asignaciones)
+    private struct LecturasAsignadas
     {
-        int asignados = 0;
-        int recientes = 0;
-        string faltante = null;
-        foreach (var (nombre, mac) in asignaciones)
+        private int asignados;
+        private int recientes;
+        private string faltante;
+
+        internal void Agregar(Conexion conexion, string nombre, string mac)
         {
             asignados++;
             if (conexion != null && conexion.TryObtenerLecturaReciente(mac, Conexion.SegundosSensorEnLinea, out _))
@@ -391,9 +444,19 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             else
                 faltante = nombre;
         }
+
+        internal (int asignados, int recientes, string faltante, bool sugerirRevision) Estado(Conexion.EstadoPuerto puerto) =>
+            (asignados, recientes, recientes > 0 && asignados - recientes == 1 ? faltante : null,
+                asignados > 0 && recientes == 0 && puerto == Conexion.EstadoPuerto.Abierto);
+    }
+
+    private static (string resumen, string ayuda, Color color) ResumirSenal(
+        (int asignados, int recientes, string faltante, bool sugerirRevision) estado)
+    {
+        var (asignados, recientes, faltante, sugerirRevision) = estado;
         if (asignados == 0) return ("Sin sensores asignados", "Asigna los nodos en Preparación.", Alerta);
         if (recientes == 0) return ($"Sin señal · 0/{asignados}",
-            conexion?.Estado == Conexion.EstadoPuerto.Abierto ? "Revisa nodos y MAC asignadas." : "", Alerta);
+            sugerirRevision ? "Revisa nodos y MAC asignadas." : "", Alerta);
         if (recientes == asignados) return ($"En línea · {recientes}/{asignados}", "", Accion);
         int faltan = asignados - recientes;
         string ayuda = faltan == 1 ? "Falta: " + faltante : $"Faltan {faltan}; ver lista ↓";

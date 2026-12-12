@@ -7,7 +7,6 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
 [System.Serializable]
 public class IMUData
@@ -295,11 +294,33 @@ public class Conexion : MonoBehaviour
         }
     }
 
-    internal static string[] ObtenerPuertosSerie() => SerialPort.GetPortNames();
+#if UNITY_EDITOR || SINCO_PRUEBA_SERIE
+    internal delegate Func<string> AperturaSerie(string puerto, out Action cerrar);
+    private static Func<string[]> enumerarPuertosDePrueba;
+    private static AperturaSerie abrirPuertoDePrueba;
+
+    // El banco registra ambas operaciones antes de cargar las escenas de ensayo.
+    internal static void SustituirPuertoSerieParaPruebas(Func<string[]> enumerar, AperturaSerie abrir)
+    {
+        enumerarPuertosDePrueba = enumerar;
+        abrirPuertoDePrueba = abrir;
+    }
+#endif
+
+    internal static string[] ObtenerPuertosSerie()
+    {
+#if UNITY_EDITOR || SINCO_PRUEBA_SERIE
+        if (enumerarPuertosDePrueba != null) return enumerarPuertosDePrueba();
+#endif
+        return SerialPort.GetPortNames();
+    }
 
     // El hilo es dueño del puerto desde que lo abre hasta que lo libera.
     private static Func<string> AbrirPuertoSerie(string puerto, out Action cerrar)
     {
+#if UNITY_EDITOR || SINCO_PRUEBA_SERIE
+        if (abrirPuertoDePrueba != null) return abrirPuertoDePrueba(puerto, out cerrar);
+#endif
         var serial = new SerialPort(puerto, BAUD_RATE);
         cerrar = serial.Dispose;
         serial.ReadTimeout = 50;
@@ -444,21 +465,10 @@ public class Conexion : MonoBehaviour
             Debug.LogWarning($"[SERIAL] {portName}: {lectura.error}");
     }
 
-    public static bool EsMacFormatoValido(string mac)
-    {
-        if (string.IsNullOrEmpty(mac)) return false;
-        string clean = mac.Trim();
-        if (clean.Length != 17) return false;
-        if (clean[2] != ':' || clean[5] != ':' || clean[8] != ':' || clean[11] != ':' || clean[14] != ':')
-            return false;
-        for (int i = 0; i < clean.Length; i++)
-            if (i % 3 != 2 && !Uri.IsHexDigit(clean[i])) return false;
-        return true;
-    }
+    public static bool EsMacFormatoValido(string mac) => DecodificadorTelemetria.EsMacFormatoValido(mac);
 
     private void ActualizarOrientacionFija(IMUData datos, float dt)
     {
-        datos.muestraCruda = true;
         if (!EsMacFormatoValido(datos.mac)) return;
         estadosMontaje.TryGetValue(datos.mac, out EstadoMontaje estado);
         float aceleracion2 = datos.ax * datos.ax + datos.ay * datos.ay + datos.az * datos.az;
@@ -531,347 +541,88 @@ public class Conexion : MonoBehaviour
             sumaCuadrados <= MaximoGiroRms * MaximoGiroRms * total;
     }
 
-    private const string EspacioJson = @"[ \t\r\n]*";
-    private const string CadenaJson = @"""(?:[^""\\\x00-\x1F]|\\(?:[""\\/bfnrt]|u[0-9A-Fa-f]{4}))*""";
-    private const string NumeroJson = @"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
-    private static readonly Regex CampoJson = new Regex(
-        $@"\G{EspacioJson}(?<clave>{CadenaJson}){EspacioJson}:{EspacioJson}(?<valor>{CadenaJson}|{NumeroJson}){EspacioJson}");
-    private const NumberStyles EstiloNumero = NumberStyles.Float;
-
-    private static bool ValidarCamposJson(string trama, out HashSet<string> campos)
+    private void FusionarLecturaCruda(IMUData datos, uint? timestamp)
     {
-        campos = new HashSet<string>(StringComparer.Ordinal);
-        int posicion = 1;
-        // JsonUtility acepta campos desconocidos, repetidos y sintaxis permisiva. Valida primero
-        // cada miembro del objeto plano de telemetría según la gramática de JSON.
-        while (posicion < trama.Length - 1)
+        string mac = datos.mac;
+        if (!filtrosMadgwick.TryGetValue(mac, out MadgwickAHRS filtro))
         {
-            Match campo = CampoJson.Match(trama, posicion);
-            if (!campo.Success) return false;
-            string claveCitada = campo.Groups["clave"].Value;
-            string clave = Regex.Unescape(claveCitada.Substring(1, claveCitada.Length - 2));
-            string valor = campo.Groups["valor"].Value;
-            if (!campos.Add(clave)) return false;
-            switch (clave)
-            {
-                case "mac":
-                case "id":
-                    if (valor[0] != '"') return false;
-                    break;
-                case "c":
-                    if (!int.TryParse(valor, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _))
-                        return false;
-                    break;
-                case "qw": case "qx": case "qy": case "qz":
-                case "ax": case "ay": case "az": case "gx": case "gy": case "gz":
-                case "mx": case "my": case "mz": case "temp":
-                    if (!float.TryParse(valor, EstiloNumero, CultureInfo.InvariantCulture, out float numero) ||
-                        !float.IsFinite(numero)) return false;
-                    break;
-                default: return false;
-            }
-
-            posicion += campo.Length;
-            if (posicion == trama.Length - 1) return campos.Contains("mac");
-            if (trama[posicion++] != ',') return false;
+            filtro = new MadgwickAHRS(betaFiltro);
+            filtro.YawDeadzone = Mathf.Max(30.0f, 30.0f + (50.0f - sensibilidadGlobal) * 0.1f);
+            filtrosMadgwick.Add(mac, filtro);
         }
-        return false;
+        filtro.GyroDeadzone = gyroDeadzoneGlobal;
+
+        float dt = CalcularIntervaloMuestra(mac, timestamp);
+        if (datos.temp > 0f) filtro.UpdateTemperature(datos.temp);
+        filtro.Update6DoF(datos.gx, datos.gy, datos.gz, datos.ax, datos.ay, datos.az, dt);
+        ActualizarOrientacionFija(datos, dt);
+
+        datos.qw = filtro.QuaternionW;
+        datos.qx = filtro.QuaternionX;
+        datos.qy = filtro.QuaternionY;
+        datos.qz = filtro.QuaternionZ;
+    }
+
+    private float CalcularIntervaloMuestra(string mac, uint? timestamp)
+    {
+        const float intervalo60Hz = 0.016667f;
+        if (timestamp.HasValue)
+        {
+            float actual = timestamp.Value;
+            bool tieneAnterior = ultimoTimestampSensor.TryGetValue(mac, out float anterior);
+            ultimoTimestampSensor[mac] = actual;
+            if (!tieneAnterior) return intervalo60Hz;
+            float deltaMs = actual - anterior;
+            if (deltaMs == 0f) return 0.004f; // Dos paquetes en el mismo tick de millis().
+            if (deltaMs > 0f && deltaMs <= 150f)
+                return Mathf.Clamp(deltaMs / 1000f, 0.003f, 0.035f);
+            return intervalo60Hz;
+        }
+
+        // Sin timestamp del receptor se estima el intervalo con la llegada real en Unity.
+        float ahora = Time.realtimeSinceStartup;
+        if (!tiempoInicioCalculo.ContainsKey(mac))
+        {
+            tiempoInicioCalculo[mac] = ahora;
+            contadorPaquetes[mac] = 0;
+            dtEstimadoSensor[mac] = intervalo60Hz;
+        }
+        contadorPaquetes[mac]++;
+        float duracion = ahora - tiempoInicioCalculo[mac];
+        if (duracion >= 1f)
+        {
+            dtEstimadoSensor[mac] = Mathf.Clamp(duracion / contadorPaquetes[mac], 0.002f, 0.1f);
+            contadorPaquetes[mac] = 0;
+            tiempoInicioCalculo[mac] = ahora;
+        }
+        return dtEstimadoSensor[mac];
+    }
+
+    private void MapearCuaternion(IMUData datos)
+    {
+        var slot = configuracionSensores != null ? configuracionSensores.ObtenerSensorPorMac(datos.mac) : null;
+        string mX = slot != null ? slot.mapX : mapX;
+        string mY = slot != null ? slot.mapY : mapY;
+        string mZ = slot != null ? slot.mapZ : mapZ;
+        string mW = slot != null ? slot.mapW : mapW;
+        float mqx = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mX);
+        float mqy = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mY);
+        float mqz = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mZ);
+        float mqw = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mW);
+        datos.qw = mqw;
+        datos.qx = -mqx;
+        datos.qy = -mqy;
+        datos.qz = mqz;
     }
 
     void ProcessData(string rawData)
     {
-        try 
+        try
         {
-            string cleanData = rawData.Trim(' ', '\t', '\r');
-            if (string.IsNullOrEmpty(cleanData) || cleanData.IndexOf('\0') >= 0) return;
-
-            // El receptor histórico imprimía [OK] junto al comienzo de una trama.
-            if (cleanData.StartsWith("[OK]{", StringComparison.Ordinal))
-                cleanData = cleanData.Substring(4);
-            bool entreLlaves = cleanData[0] == '{' && cleanData[cleanData.Length - 1] == '}';
-
-            IMUData sensorData = null;
-
-            // Formato A: Datos en JSON (contiene llaves y comillas)
-            if (entreLlaves && cleanData.Contains("\""))
-            {
-                if (!ValidarCamposJson(cleanData, out var campos)) return;
-                sensorData = JsonUtility.FromJson<IMUData>(cleanData);
-                if (sensorData != null && EsMacFormatoValido(sensorData.mac))
-                {
-                    string macUpper = sensorData.mac.Trim().ToUpper();
-                    sensorData.mac = macUpper;
-
-                    // Si la trama JSON ya trae cuaterniones (ej: grabaciones antiguas o simuladores)
-                    if (sensorData.qw != 0f || sensorData.qx != 0f || sensorData.qy != 0f || sensorData.qz != 0f)
-                    {
-                        float qwRaw = sensorData.qw;
-                        float qxRaw = sensorData.qx;
-                        float qyRaw = sensorData.qy;
-                        float qzRaw = sensorData.qz;
-                        if (!SonComponentesFinitos(qwRaw, qxRaw, qyRaw, qzRaw)) return;
-
-                        string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
-                        if (configuracionSensores != null)
-                        {
-                            var slot = configuracionSensores.ObtenerSensorPorMac(macUpper);
-                            if (slot != null)
-                            {
-                                mX = slot.mapX; mY = slot.mapY; mZ = slot.mapZ; mW = slot.mapW;
-                            }
-                        }
-
-                        float mqx = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mX);
-                        float mqy = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mY);
-                        float mqz = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mZ);
-                        float mqw = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mW);
-
-                        sensorData.qw = mqw;
-                        sensorData.qx = -mqx;
-                        sensorData.qy = -mqy;
-                        sensorData.qz = mqz;
-                    }
-                    else // Si es un JSON con datos crudos
-                    {
-                        if (!campos.Contains("ax") || !campos.Contains("ay") || !campos.Contains("az") ||
-                            !campos.Contains("gx") || !campos.Contains("gy") || !campos.Contains("gz")) return;
-                        int camposMag = (campos.Contains("mx") ? 1 : 0) + (campos.Contains("my") ? 1 : 0) +
-                            (campos.Contains("mz") ? 1 : 0);
-                        if (camposMag != 0 && camposMag != 3) return;
-                        if (!filtrosMadgwick.ContainsKey(macUpper))
-                        {
-                            var nuevoFiltro = new MadgwickAHRS(betaFiltro);
-                            nuevoFiltro.GyroDeadzone = gyroDeadzoneGlobal;
-                            nuevoFiltro.YawDeadzone = Mathf.Max(30.0f, 30.0f + (50.0f - sensibilidadGlobal) * 0.1f);
-                            filtrosMadgwick.Add(macUpper, nuevoFiltro);
-                        }
-                        MadgwickAHRS filtro = filtrosMadgwick[macUpper];
-                        filtro.GyroDeadzone = gyroDeadzoneGlobal;
-
-                        // Estimar dinámicamente el dt basado en la llegada real de datos en Unity
-                        float dt = 0.016667f;
-                        float now = Time.realtimeSinceStartup;
-                        if (!tiempoInicioCalculo.ContainsKey(macUpper))
-                        {
-                            tiempoInicioCalculo[macUpper] = now;
-                            contadorPaquetes[macUpper] = 0;
-                            dtEstimadoSensor[macUpper] = 0.016667f;
-                        }
-                        contadorPaquetes[macUpper]++;
-                        float duration = now - tiempoInicioCalculo[macUpper];
-                        if (duration >= 1.0f)
-                        {
-                            float dtCalculado = duration / contadorPaquetes[macUpper];
-                            dtEstimadoSensor[macUpper] = Mathf.Clamp(dtCalculado, 0.002f, 0.1f);
-                            contadorPaquetes[macUpper] = 0;
-                            tiempoInicioCalculo[macUpper] = now;
-                        }
-                        dt = dtEstimadoSensor[macUpper];
-
-                        if (sensorData.temp > 0f) filtro.UpdateTemperature(sensorData.temp);
-                        filtro.Update6DoF(sensorData.gx, sensorData.gy, sensorData.gz, sensorData.ax, sensorData.ay, sensorData.az, dt);
-                        ActualizarOrientacionFija(sensorData, dt);
-
-                        float qwRaw = filtro.QuaternionW;
-                        float qxRaw = filtro.QuaternionX;
-                        float qyRaw = filtro.QuaternionY;
-                        float qzRaw = filtro.QuaternionZ;
-
-                        string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
-                        if (configuracionSensores != null)
-                        {
-                            var slot = configuracionSensores.ObtenerSensorPorMac(macUpper);
-                            if (slot != null)
-                            {
-                                mX = slot.mapX; mY = slot.mapY; mZ = slot.mapZ; mW = slot.mapW;
-                            }
-                        }
-
-                        float mqx = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mX);
-                        float mqy = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mY);
-                        float mqz = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mZ);
-                        float mqw = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mW);
-
-                        sensorData.qw = mqw;
-                        sensorData.qx = -mqx;
-                        sensorData.qy = -mqy;
-                        sensorData.qz = mqz;
-                    }
-                }
-                else return;
-            }
-            // Formato B: Datos planos delimitados por comas (con o sin llaves, ej: "{MAC,ax,ay,az...}" o "MAC,Timestamp,ax,ay,az...")
-            else
-            {
-                string content = cleanData;
-                if (entreLlaves)
-                {
-                    content = content.Substring(1, content.Length - 2);
-                }
-
-                string[] parts = content.Split(',');
-                if (parts.Length == 5 || parts.Length == 7 || parts.Length == 10 || parts.Length == 11 || parts.Length == 12)
-                {
-                    if (!EsMacFormatoValido(parts[0])) return;
-                    // Caso B.1: Trama de 5 elementos {MAC, qw, qx, qy, qz} (Cuaternión procesado previamente)
-                    if (parts.Length == 5)
-                    {
-                        sensorData = new IMUData();
-                        sensorData.mac = parts[0].Trim().ToUpper();
-                        float qwRaw = float.Parse(parts[1].Trim(), CultureInfo.InvariantCulture);
-                        float qxRaw = float.Parse(parts[2].Trim(), CultureInfo.InvariantCulture);
-                        float qyRaw = float.Parse(parts[3].Trim(), CultureInfo.InvariantCulture);
-                        float qzRaw = float.Parse(parts[4].Trim(), CultureInfo.InvariantCulture);
-                        if (!SonComponentesFinitos(qwRaw, qxRaw, qyRaw, qzRaw)) return;
-
-                        string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
-                        if (configuracionSensores != null)
-                        {
-                            var slot = configuracionSensores.ObtenerSensorPorMac(sensorData.mac);
-                            if (slot != null)
-                            {
-                                mX = slot.mapX; mY = slot.mapY; mZ = slot.mapZ; mW = slot.mapW;
-                            }
-                        }
-
-                        float mqx = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mX);
-                        float mqy = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mY);
-                        float mqz = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mZ);
-                        float mqw = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mW);
-
-                        sensorData.qw = mqw;
-                        sensorData.qx = -mqx;
-                        sensorData.qy = -mqy;
-                        sensorData.qz = mqz;
-                    }
-                    // Caso B.2: IMU mínima, MPU9250 o ICM-20948 con/sin temperatura.
-                    else
-                    {
-                        // En 11 campos, el protocolo heredado distingue el timestamp entero
-                        // de la aceleración inicial decimal del formato sin timestamp.
-                        bool timestampValido = uint.TryParse(parts[1].Trim(), NumberStyles.None,
-                            CultureInfo.InvariantCulture, out uint timestamp);
-                        if (parts.Length == 12 && !timestampValido) return;
-                        bool hasTimestamp = parts.Length >= 11 && timestampValido;
-
-                        int offset = hasTimestamp ? 1 : 0;
-
-                        sensorData = new IMUData();
-                        sensorData.mac = parts[0].Trim().ToUpper();
-
-                        // Parsear acelerómetro y giroscopio usando el offset calculado
-                        sensorData.ax = float.Parse(parts[1 + offset].Trim(), CultureInfo.InvariantCulture);
-                        sensorData.ay = float.Parse(parts[2 + offset].Trim(), CultureInfo.InvariantCulture);
-                        sensorData.az = float.Parse(parts[3 + offset].Trim(), CultureInfo.InvariantCulture);
-
-                        // Si es la trama original del MPU9250 (10 elementos, sin temperatura), viene en rad/s, por lo que convertimos a deg/s
-                        bool esRadianes = (parts.Length == 10);
-                        float gyroScale = esRadianes ? Mathf.Rad2Deg : 1.0f;
-
-                        sensorData.gx = float.Parse(parts[4 + offset].Trim(), CultureInfo.InvariantCulture) * gyroScale;
-                        sensorData.gy = float.Parse(parts[5 + offset].Trim(), CultureInfo.InvariantCulture) * gyroScale;
-                        sensorData.gz = float.Parse(parts[6 + offset].Trim(), CultureInfo.InvariantCulture) * gyroScale;
-
-                        // Magnetómetro
-                        if (parts.Length >= 10 + offset)
-                        {
-                            sensorData.mx = float.Parse(parts[7 + offset].Trim(), CultureInfo.InvariantCulture);
-                            sensorData.my = float.Parse(parts[8 + offset].Trim(), CultureInfo.InvariantCulture);
-                            sensorData.mz = float.Parse(parts[9 + offset].Trim(), CultureInfo.InvariantCulture);
-                        }
-
-                        // Temperatura del chip (parámetro 11 o 12)
-                        if (parts.Length >= 11 + offset)
-                        {
-                            sensorData.temp = float.Parse(parts[10 + offset].Trim(), CultureInfo.InvariantCulture);
-                        }
-
-                        if (!TieneLecturaCrudaFinita(sensorData)) return;
-
-                        // --- FUSIÓN INERCIAL LOCAL 6 DoF EN UNITY ---
-                        string macUpper = sensorData.mac;
-
-                        if (!filtrosMadgwick.ContainsKey(macUpper))
-                        {
-                            var nuevoFiltro = new MadgwickAHRS(betaFiltro);
-                            nuevoFiltro.GyroDeadzone = gyroDeadzoneGlobal;
-                            nuevoFiltro.YawDeadzone = Mathf.Max(30.0f, 30.0f + (50.0f - sensibilidadGlobal) * 0.1f);
-                            filtrosMadgwick.Add(macUpper, nuevoFiltro);
-                        }
-                        MadgwickAHRS filtro = filtrosMadgwick[macUpper];
-                        filtro.GyroDeadzone = gyroDeadzoneGlobal;
-
-                        // Diferencial de tiempo (dt) real usando el timestamp de hardware del sensor para evitar colisiones de Update en Unity
-                        float dt = 0.016667f; // 60 Hz por defecto
-                        if (hasTimestamp)
-                        {
-                            float currentSensorTS = timestamp;
-                            if (ultimoTimestampSensor.TryGetValue(macUpper, out float anterior))
-                            {
-                                float deltaMs = currentSensorTS - anterior;
-                                if (deltaMs == 0f)
-                                    dt = 0.004f; // Dos paquetes en el mismo tick de millis()
-                                else if (deltaMs > 0f && deltaMs <= 150f)
-                                    dt = Mathf.Clamp(deltaMs / 1000f, 0.003f, 0.035f);
-                            }
-                            ultimoTimestampSensor[macUpper] = currentSensorTS;
-                        }
-                        else
-                        {
-                            // Estimar dinámicamente el dt basado en la llegada real de datos en Unity
-                            float now = Time.realtimeSinceStartup;
-                            if (!tiempoInicioCalculo.ContainsKey(macUpper))
-                            {
-                                tiempoInicioCalculo[macUpper] = now;
-                                contadorPaquetes[macUpper] = 0;
-                                dtEstimadoSensor[macUpper] = 0.016667f;
-                            }
-                            contadorPaquetes[macUpper]++;
-                            float duration = now - tiempoInicioCalculo[macUpper];
-                            if (duration >= 1.0f)
-                            {
-                                float dtCalculado = duration / contadorPaquetes[macUpper];
-                                dtEstimadoSensor[macUpper] = Mathf.Clamp(dtCalculado, 0.002f, 0.1f);
-                                contadorPaquetes[macUpper] = 0;
-                                tiempoInicioCalculo[macUpper] = now;
-                            }
-                            dt = dtEstimadoSensor[macUpper];
-                        }
-
-                        // Ejecutar filtro Madgwick 6-DoF con seguimiento térmico sobre los ejes raw (para estabilidad matemática de las ecuaciones)
-                        if (sensorData.temp > 0f) filtro.UpdateTemperature(sensorData.temp);
-                        filtro.Update6DoF(sensorData.gx, sensorData.gy, sensorData.gz, sensorData.ax, sensorData.ay, sensorData.az, dt);
-                        ActualizarOrientacionFija(sensorData, dt);
-
-                        float qwRaw = filtro.QuaternionW;
-                        float qxRaw = filtro.QuaternionX;
-                        float qyRaw = filtro.QuaternionY;
-                        float qzRaw = filtro.QuaternionZ;
-
-                        string mX = mapX, mY = mapY, mZ = mapZ, mW = mapW;
-                        if (configuracionSensores != null)
-                        {
-                            var slot = configuracionSensores.ObtenerSensorPorMac(macUpper);
-                            if (slot != null)
-                            {
-                                mX = slot.mapX; mY = slot.mapY; mZ = slot.mapZ; mW = slot.mapW;
-                            }
-                        }
-
-                        float mqx = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mX);
-                        float mqy = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mY);
-                        float mqz = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mZ);
-                        float mqw = GetMappedAxis(qwRaw, qxRaw, qyRaw, qzRaw, mW);
-
-                        sensorData.qw = mqw;
-                        sensorData.qx = -mqx;
-                        sensorData.qy = -mqy;
-                        sensorData.qz = mqz;
-                    }
-                }
-            }
-            
-            if (sensorData == null || !TieneLecturaCrudaFinita(sensorData)) return;
+            IMUData sensorData = DecodificadorTelemetria.Decodificar(rawData, out uint? timestamp);
+            if (sensorData == null) return;
+            if (sensorData.muestraCruda) FusionarLecturaCruda(sensorData, timestamp);
+            MapearCuaternion(sensorData);
             float norma = sensorData.qw * sensorData.qw + sensorData.qx * sensorData.qx +
                 sensorData.qy * sensorData.qy + sensorData.qz * sensorData.qz;
             if (!float.IsFinite(norma) || norma <= 0f) return;
@@ -885,7 +636,7 @@ public class Conexion : MonoBehaviour
                 sensorData.qz = -sensorData.qz;
             }
 
-            string macRecibida = sensorData.mac.Trim().ToUpper();
+            string macRecibida = sensorData.mac;
             if (!sensorData.muestraCruda && estadosMontaje.TryGetValue(macRecibida, out EstadoMontaje estado))
                 estado.quietud.Clear();
             RegistrarMacDetectada(macRecibida);
@@ -936,15 +687,6 @@ public class Conexion : MonoBehaviour
             }
         }
     }
-    private static bool TieneLecturaCrudaFinita(IMUData datos) =>
-        float.IsFinite(datos.ax) && float.IsFinite(datos.ay) && float.IsFinite(datos.az) &&
-        float.IsFinite(datos.gx) && float.IsFinite(datos.gy) && float.IsFinite(datos.gz) &&
-        float.IsFinite(datos.mx) && float.IsFinite(datos.my) && float.IsFinite(datos.mz) &&
-        float.IsFinite(datos.temp);
-
-    private static bool SonComponentesFinitos(float a, float b, float c, float d) =>
-        float.IsFinite(a) && float.IsFinite(b) && float.IsFinite(c) && float.IsFinite(d);
-
     private void InvalidarLecturas()
     {
         ultimaTramaValida = float.NegativeInfinity;

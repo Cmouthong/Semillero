@@ -1,3 +1,4 @@
+#if SINCO_PRUEBA_SERIE
 using System;
 using System.Collections;
 using System.IO;
@@ -10,17 +11,19 @@ using UnityEngine.UI;
 // Solo en la copia de ensayo del Player. Se invoca con -sincoPruebaBeta <CSV externo>.
 internal sealed class VerificarPlayerBeta : MonoBehaviour
 {
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Ejecutar()
     {
         var argumentos = Environment.GetCommandLineArgs();
         int indice = Array.IndexOf(argumentos, "-sincoPruebaBeta");
         if (indice < 0) return;
-        if (!Application.productName.StartsWith("SINCO_H031_", StringComparison.Ordinal))
+        if (indice + 1 >= argumentos.Length ||
+            !Application.productName.StartsWith("SINCO_H031_", StringComparison.Ordinal))
         {
             Application.Quit(3);
             return;
         }
+        PuertoSerieSimulado.Instalar();
         var host = new GameObject(nameof(VerificarPlayerBeta));
         DontDestroyOnLoad(host);
         host.AddComponent<VerificarPlayerBeta>().StartCoroutine(Vigilar(Verificar(argumentos[indice + 1])));
@@ -130,3 +133,4 @@ internal sealed class VerificarPlayerBeta : MonoBehaviour
         if (!condicion) throw new InvalidOperationException(mensaje);
     }
 }
+#endif

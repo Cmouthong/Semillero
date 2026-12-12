@@ -1,0 +1,58 @@
+# Plan incremental de usabilidad y front end de SINCO
+
+## Objetivo
+
+Que una persona pueda preparar los sensores, grabar y comparar una sesión sin consultar el manual en los casos habituales. Cuando algo falle, la pantalla debe indicar qué pasó, qué se conservó y qué puede hacer a continuación. En Resultados, la cobertura debe ser visible junto a la similitud para que, por ejemplo, **100 % en 1 de 4 series** no se lea como una evaluación de todo el movimiento.
+
+El plan se apoya en el [flujo actual](app_flow.md) y mantiene **Estudio de movimiento** como dirección visual. Se ejecuta por entregas en las escenas Unity existentes, coordinado con el [plan de calidad y arquitectura](plan-calidad-arquitectura.md). Las observaciones de partida proceden del código y de capturas del banco con datos simulados; aún no son resultados de pruebas con usuarios.
+
+## Mejoras prioritarias
+
+| Prioridad | Hallazgo | Mejora propuesta y criterio observable |
+|---|---|---|
+| **P0** | **Preparación:** en la captura compacta, un puerto abierto, una señal parcial y la lista de asignaciones compiten en la misma zona. Se ven pocas filas antes de desplazar. | Dar un renglón propio al **receptor** y otro al **estado de los sensores asignados**. Indicar cuántos faltan y ofrecer **Ver sensores sin señal** para llevar a la primera fila afectada, sin reordenar la lista ni sobrescribir ediciones. Si hay tráfico de una MAC no asignada, se puede leer «Recibe tramas» y «0 de 6 sensores en línea» a la vez. Las correcciones por fila quedan junto a su campo. |
+| **P0** | **Captura:** el estado de un intento anterior puede permanecer junto a la señal actual; los cuaterniones, la MAC y la temperatura ocupan espacio necesario para saber qué segmento falta. Al guardar, **Grabar** y **Comparar esta sesión** pueden competir como acciones principales. | Mostrar por separado **señal actual** y **estado de la toma**. Por ejemplo, «En línea: 6 de 6» puede coexistir con «Último intento: sin señal al empezar». Dar prioridad a los segmentos y su estado; dejar los datos técnicos en **Detalles del sensor**, accesibles con teclado. Una acción destaca según el momento: **Grabar**, **Detener**, **Reintentar CSV** o **Comparar esta sesión** cuando corresponda. Grabar otra toma y las acciones permitidas para resolver fallos siguen disponibles. |
+| **P0** | **Resultados:** el banco muestra un caso de 100 % con cobertura de 1 de 4. La cobertura y las duraciones aparecen en el reporte desplazable, separadas de las barras. | Mostrar un resumen visible sin desplazarse: **similitud angular**, **series comparadas / disponibles en la referencia**, **duraciones** y **procedencia**, incluyendo el aviso de demo. Debajo van las barras y el detalle. Las series no comparadas se nombran, sin representarlas como 0 %. Mantener el reporte completo y los PNG. |
+| **P1** | **Comparación:** una ruta larga puede recortar el nombre del CSV. La referencia y el archivo evaluado tienen roles distintos aunque ambos se elijan desde disco. | Mostrar nombre de archivo y procedencia por fila («Referencia del perfil», «Grabada en esta sesión», «Archivo elegido»). Conservar acceso a la ruta completa y la edición manual existente. Si los nombres coinciden, mostrar un dato de ubicación que los distinga. Vaciar una fila quita solo ese archivo; cancelar el diálogo o el análisis conserva ambas selecciones. |
+| **P1** | **Diseño compacto y teclado:** a 640 × 480, el control de pantalla completa se superpone a la zona inferior del reporte en la evidencia del banco. Hay que preservar la navegación cuando se agreguen paneles plegables. | Reservar un lugar para **Modo de pantalla (F11)** fuera del contenido desplazable. Comprobar foco visible, recorrido lógico con Tab y Mayús+Tab, retorno al control de origen y ausencia de foco en controles plegados. Los avisos y las barras destacadas incluyen etiquetas: el color por sí solo no comunica su estado. |
+| **P2** | **Inicio y primera ejecución:** la demo sin sensores está documentada, pero depende de saber qué ejercicio y CSV elegir. | Hacer visible la entrada **Probar sin sensores** junto a **Comparar archivos**. Reutilizar la referencia y un ejemplo evaluado sintético; verificar que el Player pueda abrir ambos sin depender de archivos de desarrollo ni sobrescribir grabaciones. Señalar qué carga la demo y conservar el acceso manual. Mostrar junto a **Sin carga externa** una explicación breve cuando aplique, sin crear otro perfil ni añadir kilogramos. |
+
+## Dirección visual
+
+- **Paleta:** tinta `#101D2B` para el fondo, pizarra `#203447` para superficies, blanco frío `#F1F6FA` para lectura, gris azulado `#A9BAC8` para texto secundario, cian `#65D8F1` para la acción principal y coral `#FF8A78` para incidencias. Comprobar el contraste real, también con foco, selección y texto sobre cian. Usar como objetivo 4,5:1 para texto normal y 3:1 para texto grande e indicadores de foco en superficies adyacentes.
+- **Tipografía:** Barlow Semi Condensed para ejercicio, títulos de fase y porcentaje principal; IBM Plex Sans para controles, instrucciones y datos. Alinear etiquetas a la izquierda y cifras comparables a la derecha. Cuando falte espacio, recortar información secundaria o cambiar la disposición antes de reducir el tamaño de toda la pantalla.
+- **Captura como cabina de observación:** el avatar ocupa el espacio central; el estado de señal y la acción de grabación se agrupan en un borde estable. A 640 × 480, los controles secundarios de vista, montaje y diagnóstico pueden plegarse si el acceso a calibración y recuperación permanece claro.
+- **Resultados como lectura de una toma:** mostrar porcentaje y cobertura en un mismo encabezado, con ambas duraciones y procedencia cerca. En ancho suficiente, barras y detalle pueden convivir en columnas; en compacto, priorizar el resumen y usar una sola zona de desplazamiento para el resto. Evitar animaciones continuas de los sensores o del informe.
+
+```text
+Captura, ancho disponible                  Resultados, ancho compacto
+┌──────────────────────────────────┐       ┌─────────────────────────────┐
+│ Ejercicio / condición           │       │ Resultados         Inicio  │
+│ Vista y montaje   Avatar        │       │ Referencia de demostración │
+│                   Señal actual  │       │ 100 % de similitud angular │
+│                   Estado toma   │       │ 1 de 4 series comparadas   │
+│                   [Grabar]      │       │ Referencia 2 s · Toma 20 s │
+│                   Detalles      │       │ Barras y reporte completo  │
+└──────────────────────────────────┘       │ Cambiar archivos       F11  │
+                                           └─────────────────────────────┘
+```
+
+Usar lenguaje uniforme en el recorrido: **Reintentar puerto**, **Reintentar CSV**, **Comparar esta sesión**, **Cambiar archivos**. El mensaje debe corresponder a la etapa y, si hay un error, indicar la acción disponible. Evitar que un aviso de un intento anterior parezca un diagnóstico del estado actual.
+
+## Orden de ejecución
+
+| Etapa | Trabajo acotado | Puerta para cerrar |
+|---|---|---|
+| **0. Registrar la base** | Guardar capturas y el orden de foco de Preparación, Captura y Resultados. Usar los casos del banco: señal parcial, intento sin señal seguido de recuperación, toma guardada tras pérdida, ruta larga y resultado de 1 de 4 con duraciones distintas. | Hay evidencia comparable a 640 × 480, 1536 × 864 y 3840 × 1080 y una lista de problemas que se pueden reproducir. |
+| **1. Aclarar señal, toma y siguiente acción** | Empezar en `VistaCapturaMoCap.cs`; ajustar textos y jerarquía con los estados existentes. Separar señal actual de último intento, corregir el foco de recuperación y llevar al usuario al segmento afectado. Mover el detalle técnico a una segunda lectura en una entrega separada si cambia la tarjeta y su navegación. | Con 0, 1, 5 y 6 sensores en línea, el usuario puede distinguir la conexión y saber qué hacer. Una toma interrumpida se identifica como tramo guardado. No cambia la habilitación real de grabación, la política de corte, el guardado ni el CSV enviado a Comparación. |
+| **2. Mejorar selección y lectura de Resultados** | Tratar cada fila como nombre, procedencia, error y acción. Implementar después el resumen de Resultados en `ComparadorSesionesMoCap.cs` y `GraficoSimilitudMoCap.cs`. Consumir los datos mediante `ResultadoComparacion`; si falta un dato estructurado, resolverlo en el lector y probar compatibilidad con el auxiliar anterior. Si hace falta ampliar el contrato del analizador, hacerlo como cambio independiente y conservar el reporte como alternativa cuando falten campos. | El caso 100 % con cobertura 1/4 conserva ambos datos visibles y la procedencia sintética. Se distinguen nombres iguales y rutas largas; el análisis cancelado conserva la selección; la salida de consola y los artefactos existentes siguen disponibles. |
+| **3. Consolidar disposición y accesibilidad** | Corregir la superposición del modo de pantalla y los recortes en ventanas compactas. Reutilizar estilos de botón, foco y estado entre vistas solo después de comprobarlos en su primera pantalla. Mantener Unity uGUI y TextMesh Pro. Los criterios de teclado, texto y contraste se aplican desde la primera entrega. | En los tres tamaños del banco se ven y alcanzan las acciones principales. En Player, revisar además escalado de Windows al 125 % o 150 %, transición con F11 y selector de archivos nativo. |
+| **4. Facilitar la primera sesión** | Descubrir la demo desde Inicio sin duplicar perfiles. Revisar, con personas nuevas al sistema, si conviene conservar instrucciones breves junto a una acción o si una etiqueta más clara las vuelve innecesarias. | Se puede abrir una demo sin hardware y volver a la ruta manual. Selección, condición de carga y preferencias guardadas se comportan como antes. |
+
+## Validación y continuidad
+
+1. **Usar las pruebas que ya existen.** Ejecutar el [banco por vista](verification.md#unity), con `-VerificarOverlayCaptura`, `-VerificarOverlayComparacion` o `-VerificarOverlayInicio` según el cambio. Agregar una comprobación focal cuando el banco no cubra el fallo que se quiere evitar. Conservar capturas antes/después y evaluar el estado que representan además del layout. La prueba del selector nativo y el escalado de Windows se hace en Player.
+2. **Probar tareas con personas.** Para una primera ronda, proponer entre tres y cinco participantes que no conozcan SINCO. Pedirles que corrijan una conexión simulada, recuperen o comparen una toma y expliquen la diferencia entre «100 %» y «1 de 4». Usar sesiones sintéticas; registrar si completan la tarea sin ayuda, dónde dudan, qué interpretan y si pueden recuperarse. La meta para el caso de cobertura es que puedan explicar ambas cifras sin que el facilitador las señale. Una ronda pequeña orienta prioridades; no acredita accesibilidad completa ni validación física.
+3. **Mantener una entrega activa, por vista o problema.** Crear la feature en el [backlog](../feature_list.json) cuando se vaya a implementar. Coordinar con el plan de arquitectura: la política de continuidad de la toma y el rediseño de sus mensajes se validan en cambios distintos sobre los mismos escenarios. No rehacer escenas, sustituir el avatar ni editar ajustes de render ajenos. Ante una regresión de foco, guardado, navegación o interpretación, corregirla en la misma entrega antes de ampliar el alcance.
+
+**Primera entrega visual:** separar en Preparación y Captura lo que está pasando ahora de lo que ocurrió en la última toma. El criterio de cierre es que a 640 × 480 se pueda explicar qué funciona, qué falta y cuál es la siguiente acción, con el mismo comportamiento de grabación y guardado.

@@ -1,0 +1,150 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using UnityEngine;
+
+public static class VerificarTrabajoComparacion
+{
+    public static void Ejecutar()
+    {
+        string carpeta = Path.GetFullPath(Path.Combine(Application.temporaryCachePath, "H033-" + Guid.NewGuid().ToString("N")));
+        string registros = Path.Combine(carpeta, "Registros MoCap");
+        string temporales = Path.Combine(carpeta, "Temporal");
+        string auxiliares = Path.Combine(carpeta, "Auxiliares");
+        const string csv = "Tiempo(s),Codo_Izq(deg)\n0,60\n0.1,70\n0.2,80\n";
+        const string referencia = "Referencia á.csv";
+        string evaluado = Path.Combine(carpeta, "Sesión evaluada.csv");
+        try
+        {
+            Directory.CreateDirectory(registros);
+            Directory.CreateDirectory(auxiliares);
+            File.WriteAllText(Path.Combine(registros, referencia), csv);
+            File.WriteAllText(evaluado, csv);
+
+            string py = TrabajoComparacion.NombreScript;
+            File.Copy(Path.Combine(Application.dataPath, "..", "codigos python", py), Path.Combine(auxiliares, py));
+            // Fuerza el respaldo real en CPython cuando el EXE existe pero no se puede lanzar.
+            File.WriteAllText(Path.Combine(auxiliares, TrabajoComparacion.NombreEjecutable), "No es un ejecutable PE");
+            string referenciaAbsoluta = Path.Combine(registros, referencia);
+            var resultado = Analizar(referenciaAbsoluta, evaluado);
+            Exigir(resultado.Error == null && resultado.RutaReferencia == referenciaAbsoluta &&
+                resultado.RutaEvaluado == evaluado && resultado.Reporte.StartsWith("Similitud angular (DTW): 100.00%") &&
+                !resultado.Reporte.Contains("__JSON_DATA__:") && !resultado.Reporte.Contains("======") &&
+                resultado.Importancias.Count == 1 && resultado.Importancias["Codo_Izq(deg)"] == 100f,
+                $"El respaldo Python no devolvió rutas, reporte e importancias: {resultado.Error ?? resultado.Reporte}");
+
+            const string referenciaPerfil = "Referencia del perfil.v2 á.CSV";
+            resultado = Analizar(referenciaPerfil, evaluado, Encoding.UTF8.GetBytes(csv));
+            string temporalPerfil = Path.GetDirectoryName(resultado.RutaReferencia);
+            Exigir(resultado.Error == null && resultado.Importancias["Codo_Izq(deg)"] == 100f &&
+                Path.GetFileName(resultado.RutaReferencia) == referenciaPerfil &&
+                Path.GetDirectoryName(temporalPerfil) == temporales && !Directory.Exists(temporalPerfil),
+                "La referencia embebida no se analizó o dejó su carpeta temporal.");
+
+            VerificarNombresEmbebidos();
+
+            using (File.Open(referenciaAbsoluta, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                resultado = Analizar(referencia, "Ausente.csv");
+                Exigir(resultado.Error != null && resultado.ErrorReferencia == "No se puede abrir el CSV." &&
+                    resultado.ErrorEvaluado == "No se encontró el CSV.",
+                    "La validación no atribuyó los dos errores a sus filas.");
+            }
+            File.WriteAllText(evaluado, "Tiempo(s),Codo_Izq(deg)\n");
+            resultado = Analizar(referencia, evaluado);
+            Exigir(resultado.Error != null && resultado.ErrorReferencia == null &&
+                resultado.ErrorEvaluado == "Revisa las muestras y los ángulos.",
+                "El error de datos del analizador no se atribuyó al CSV evaluado.");
+
+            resultado = SalidaAnalizadorDtw.Interpretar(0, "__JSON_DATA__:{\"importancias\":{}}", "",
+                "auxiliar", referencia, evaluado, null);
+            Exigir(resultado?.Error?.Contains("no devolvió resultados válidos") == true &&
+                SalidaAnalizadorDtw.Interpretar(2, "", "", "auxiliar", referencia, evaluado, null) == null,
+                "El protocolo debe distinguir el reporte inválido de un fallo que admite respaldo.");
+            VerificarCancelacionDuranteDiagnostico();
+            Exigir(Directory.GetFileSystemEntries(temporales).Length == 0, "Quedaron temporales de ejecución.");
+        }
+        finally
+        {
+            if (Directory.Exists(carpeta)) Directory.Delete(carpeta, true);
+        }
+        Debug.Log("[H-033] PASS orquestacion DTW sin escena");
+
+        ResultadoComparacion Analizar(string rutaReferencia, string rutaEvaluada, byte[] csvPerfil = null)
+        {
+            var trabajo = new TrabajoComparacion(rutaReferencia, rutaEvaluada, csvPerfil, registros, temporales, auxiliares,
+                Debug.LogWarning);
+            return Esperar(trabajo);
+        }
+
+        void VerificarNombresEmbebidos()
+        {
+            string marcador = Path.Combine(carpeta, "Marcador.csv");
+            const string original = "contenido preexistente";
+            File.WriteAllText(marcador, original);
+            var nombresInvalidos = new[]
+            {
+                marcador, @"..\..\Marcador.csv", "../../Marcador.csv", @"sub\referencia.csv",
+                "Marcador:flujo.csv", "referencia?.csv", "referencia\u0001.csv", ".", "..", ".csv",
+                "....csv", "referencia.csv. ", "NUL.v2.csv", "lpt¹.csv", "referencia.txt"
+            };
+            foreach (string nombre in nombresInvalidos)
+                ExigirNombreRechazado(nombre);
+            using (File.Open(marcador, FileMode.Open, FileAccess.Read, FileShare.None))
+                ExigirNombreRechazado(marcador);
+            Exigir(File.ReadAllText(marcador) == original, "Una referencia embebida modificó el archivo marcador.");
+
+            void ExigirNombreRechazado(string nombre)
+            {
+                bool emitioDiagnostico = false;
+                var trabajo = new TrabajoComparacion(nombre, evaluado, Encoding.UTF8.GetBytes(csv), registros, temporales,
+                    auxiliares, _ => emitioDiagnostico = true);
+                var resultado = Esperar(trabajo);
+                Exigir(resultado.Error != null && resultado.ErrorReferencia == "Nombre de CSV del perfil no válido." &&
+                    resultado.RutaReferencia == null && resultado.RutaEvaluado == evaluado &&
+                    !emitioDiagnostico && Directory.GetFileSystemEntries(temporales).Length == 0,
+                    $"Se aceptó o se intentó utilizar el nombre embebido «{nombre}».");
+            }
+        }
+
+        void VerificarCancelacionDuranteDiagnostico()
+        {
+            File.Delete(Path.Combine(auxiliares, TrabajoComparacion.NombreEjecutable));
+            File.WriteAllText(Path.Combine(auxiliares, TrabajoComparacion.NombreScript),
+                "print('__JSON_DATA__:{\"importancias\":{}}')\n");
+            using var trabajoDisponible = new ManualResetEventSlim();
+            TrabajoComparacion trabajo = null;
+            trabajo = new TrabajoComparacion(referencia, evaluado, null, registros, temporales, auxiliares, mensaje =>
+            {
+                if (!mensaje.Contains("Reporte sin similitudes")) return;
+                if (!trabajoDisponible.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException("El callback no pudo acceder al trabajo.");
+                trabajo.Cancelar();
+            });
+            trabajoDisponible.Set();
+            var resultado = Esperar(trabajo);
+            Exigir(trabajo.Cancelado && resultado.Cancelado && resultado.Error == null && resultado.Reporte == null &&
+                resultado.RutaEvaluado == evaluado && Directory.GetFileSystemEntries(temporales).Length == 0,
+                "La cancelación durante el diagnóstico publicó un error o dejó temporales.");
+        }
+
+        static ResultadoComparacion Esperar(TrabajoComparacion trabajo)
+        {
+            if (!trabajo.Tarea.Wait(TimeSpan.FromSeconds(45)))
+            {
+                trabajo.Cancelar();
+                trabajo.Tarea.Wait(TimeSpan.FromSeconds(10));
+                throw new TimeoutException("El analizador DTW no terminó a tiempo.");
+            }
+            return trabajo.Tarea.GetAwaiter().GetResult();
+        }
+    }
+
+    private static void Exigir(bool condicion, string error)
+    {
+        if (!condicion) throw new InvalidOperationException(error);
+    }
+}
+#endif

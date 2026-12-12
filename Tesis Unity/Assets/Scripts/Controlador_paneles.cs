@@ -37,12 +37,21 @@ public class Controlador_paneles : MonoBehaviour
     private bool csvDisponible;
     private float siguienteComprobacionCsv;
     private bool capturaEstabaOcupada;
+    private (string mensaje, string ruta, bool finalizandoVideo)? estadoMostrado;
+    private string textoEstado;
     private ControladorHuesosMoCap avatar;
     private bool calibracionSolicitada;
 
-    private bool VideoOcupado => GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado;
+    private bool VideoOcupado
+    {
+        get
+        {
+            var video = GrabadorVideoMoCap.Instancia;
+            return video != null && video.Ocupado;
+        }
+    }
     private bool CapturaOcupada => (grabador != null && grabador.Ocupado) || VideoOcupado;
-    private bool PuedeReiniciar => !CapturaOcupada && !(grabador != null && grabador.PuedeReintentarGuardado);
+    private bool PuedeReiniciar(bool ocupada) => !ocupada && !(grabador != null && grabador.PuedeReintentarGuardado);
 
     void Start()
     {
@@ -67,7 +76,9 @@ public class Controlador_paneles : MonoBehaviour
             if (PuedeCalibrar())
                 Vista.MostrarResultadoMontaje(avatar != null ? avatar.CalibrarMontaje() : null);
         }
-        if (botonReiniciar != null) botonReiniciar.interactable = PuedeReiniciar;
+        bool videoOcupado = VideoOcupado;
+        bool ocupada = (grabador != null && grabador.Ocupado) || videoOcupado;
+        if (botonReiniciar != null) botonReiniciar.interactable = PuedeReiniciar(ocupada);
         if (Vista != null && panelBienvenida.activeInHierarchy) Vista.MostrarPreparacion();
         if (botonComparar == null || !panelCapturaDatos.activeInHierarchy)
         {
@@ -76,7 +87,6 @@ public class Controlador_paneles : MonoBehaviour
         }
 
         string ruta = grabador.RutaSesionGuardada;
-        bool ocupada = CapturaOcupada;
         if (ruta == null || grabador.estaGrabando)
             rutaComprobada = null;
         else if (ruta != rutaComprobada || (capturaEstabaOcupada && !ocupada) || Time.unscaledTime >= siguienteComprobacionCsv)
@@ -84,11 +94,17 @@ public class Controlador_paneles : MonoBehaviour
         capturaEstabaOcupada = ocupada;
 
         bool disponible = rutaComprobada != null && csvDisponible;
-        string estado = rutaComprobada != null && !disponible
+        string mensaje = rutaComprobada != null && !disponible
             ? "El CSV de esta sesión ya no está disponible." : grabador.EstadoGrabacion;
-        if (disponible) estado += "\n" + Path.GetFileName(ruta);
-        if (VideoOcupado && !grabador.estaGrabando) estado += "\nFinalizando vídeo…";
-        Vista.MostrarCaptura(ocupada, VideoOcupado, estado, disponible);
+        var estado = (mensaje, ruta: disponible ? ruta : null, finalizandoVideo: videoOcupado && !grabador.estaGrabando);
+        if (estadoMostrado != estado)
+        {
+            estadoMostrado = estado;
+            textoEstado = estado.mensaje;
+            if (estado.ruta != null) textoEstado += "\n" + Path.GetFileName(estado.ruta);
+            if (estado.finalizandoVideo) textoEstado += "\nFinalizando vídeo…";
+        }
+        Vista.MostrarCaptura(ocupada, videoOcupado, textoEstado, disponible);
 
         bool mostrar = disponible && grabador.SesionGuardadaComparable && !ocupada && !saliendo;
         if (botonComparar.gameObject.activeSelf == mostrar) return;
@@ -237,7 +253,7 @@ public class Controlador_paneles : MonoBehaviour
     /// </summary>
     public void RegresarAConfiguracion()
     {
-        if (!PuedeReiniciar || saliendo) return;
+        if (!PuedeReiniciar(CapturaOcupada) || saliendo) return;
         saliendo = true;
         calibracionSolicitada = false;
 

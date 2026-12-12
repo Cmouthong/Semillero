@@ -1,6 +1,6 @@
 {
   "project": "SINCO",
-  "updated": "2026-12-07",
+  "updated": "2026-12-12",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -434,6 +434,262 @@
         "Los datos del usuario se guardan en una ubicación escribible separada de la instalación; el flujo de desarrollo y los CSV antiguos se conservan.",
         "El instalador por usuario empaqueta el build completo, no necesita Unity ni Python en destino y no elimina las sesiones al actualizar o desinstalar.",
         "Un ensayo del Player e instalador verifica el arranque, captura y comparación alcanzables con el banco disponible. Se conserva el instalador beta con su SHA-256 y se documentan las pruebas o condiciones pendientes para publicación."
+      ]
+    },
+    {
+      "id": "H-032",
+      "title": "Separar el parser de telemetría y probar el puerto sin reescribir Conexion",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron el decodificador sin escena, el banco de perfiles y Captura con conexión simulada en tres resoluciones.",
+      "refs": ["progress/impl_H-032.md", "progress/review_H-032.md"],
+      "acceptance": [
+        "El sistema y el banco pasan por el mismo ciclo de recepción y parser. El banco sustituye el puerto sin parches por expresiones regulares en Conexion.cs.",
+        "La decodificación se puede comprobar fuera de una escena y conserva JSON, los formatos CSV actuales y legados, las unidades, timestamps y rechazos vigentes.",
+        "El banco de Unity verifica fragmentación, fallo y reapertura de puerto, así como Captura y Comparación, sin hardware. Se conservan las preferencias y escenas locales."
+      ]
+    },
+    {
+      "id": "H-033",
+      "title": "Separar la ejecución DTW de la vista de Comparación",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron el análisis y la cancelación sin escena, el respaldo CPython y los tres tamaños de Comparación.",
+      "refs": ["progress/impl_H-033.md", "progress/review_H-033.md"],
+      "acceptance": [
+        "La ejecución, validación de entradas, lectura del resultado y cierre del proceso externo se pueden invocar y comprobar sin cargar una escena. La vista usa un resultado estructurado para presentar el informe.",
+        "Se conservan el auxiliar autónomo y el respaldo Python, los CSV anteriores, los errores por fila y la limpieza del proceso y de su espacio temporal al cancelar.",
+        "El banco Unity conserva selección, navegación, cancelación y resultado, incluido el paso de Captura a Comparación. No se modifica la fórmula ni el contrato de salida del analizador."
+      ]
+    },
+    {
+      "id": "H-034",
+      "title": "Reducir el trabajo por fotograma en Captura",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada. El tramo de presentación redujo su mediana un 48–53 % con señal parcial simulada; el banco de Captura pasó en tres resoluciones.",
+      "refs": ["progress/impl_H-034.md", "progress/review_H-034.md"],
+      "acceptance": [
+        "En Captura, las asignaciones no se vuelven a normalizar por fotograma. El resumen de señal y el texto del puerto solo se formatean al cambiar el estado mostrado.",
+        "Los cambios de puerto, pérdida y recuperación de señal, regreso desde Ejes y acciones y estados de grabación se conservan. La frecuencia de recepción, fusión y grabación permanece igual.",
+        "Se mide antes y después el trabajo de presentación de Captura con el mismo escenario simulado en Unity y se comprueba el flujo con el banco existente."
+      ]
+    },
+    {
+      "id": "H-035",
+      "title": "Separar el cálculo DTW de la entrada y la presentación en Python",
+      "area": "python",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron cálculo directo, suite integral con Python y el auxiliar autónomo, y copia del respaldo Win64 mediante el callback del Editor.",
+      "refs": ["progress/impl_H-035.md", "progress/review_H-035.md"],
+      "acceptance": [
+        "El cálculo recibe los datos de ambas sesiones y devuelve resultados estructurados sin leer archivos, imprimir, importar Matplotlib ni generar gráficas.",
+        "Se conservan la fórmula, cobertura, duraciones, CSV legados y contrato de la CLI: argumentos, diagnósticos, códigos de salida, JSON y PNG.",
+        "Las pruebas directas del cálculo y la suite integral pasan para el script y el auxiliar Windows. La copia de scripts que acompaña al Player de desarrollo incluye sus módulos."
+      ]
+    },
+    {
+      "id": "H-036",
+      "title": "Registrar una línea base de calidad y usabilidad",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/plan-usabilidad-frontend.md#orden-de-ejecución"],
+      "acceptance": [
+        "Se identifica la revisión o el conjunto de cambios que incluye H-032 a H-035, la versión de Unity, las dependencias y el entorno aislado; se distingue la base local de la beta publicada.",
+        "Se conservan comandos y resultados repetibles para captura nominal, pérdida de señal, reintento de guardado y comparación conocida; la evidencia distingue pruebas directas, Editor, Player y hardware.",
+        "Se registran capturas y orden de foco a 640 × 480, 1536 × 864 y 3840 × 1080 para señal parcial, recuperación tras un intento sin señal, tramo guardado, ruta larga y resultado con cobertura de 1 de 4 y duraciones distintas."
+      ]
+    },
+    {
+      "id": "H-037",
+      "title": "Aislar la política de continuidad y corte de la toma",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "progress/review_H-027.md", "progress/review_H-029.md"],
+      "acceptance": [
+        "La decisión de continuar o cortar se prueba sin escena con tiempos, lecturas y estado de orientación explícitos; devuelve motivo y punto de corte. Se conservan los relojes, los mensajes y el orden de muestreo respecto a la pose.",
+        "Las pruebas cubren el límite justo por debajo y en 250 ms según la regla, la pérdida de orientación, un nodo perdido mientras otros transmiten y la pérdida simultánea con el punto de corte aplicable.",
+        "En Unity, un nodo que llega tarde no cambia las columnas, el corte conserva solo el tramo válido y Comparación recibe el CSV exacto. Un fallo de escritura permite reintentar sin publicar un CSV incompleto ni sobrescribir otro."
+      ]
+    },
+    {
+      "id": "H-038",
+      "title": "Separar señal actual y última toma en Preparación y Captura",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/app_flow.md#recuperación-del-receptor-h-023"],
+      "acceptance": [
+        "Preparación distingue receptor, tráfico válido y sensores asignados; una MAC sin asignar puede producir Recibe tramas y 0 de 6 en línea a la vez. Ver sensores sin señal lleva y enfoca la primera fila afectada sin reordenar, cambiar asignaciones ni perder ediciones.",
+        "Captura distingue señal actual y último intento en la misma vista. Destaca Grabar, Detener, Reintentar CSV o Comparar esta sesión según el estado, sin ocultar acciones de recuperación permitidas ni cambiar las reglas de grabación.",
+        "El banco de Captura comprueba 0, 1, 5 y 6 sensores en línea, recuperación, tramo guardado y foco a los tres tamaños previstos. Se conserva el guardado y el traspaso del CSV de esa toma."
+      ]
+    },
+    {
+      "id": "H-039",
+      "title": "Medir recepción, pose y grabación con seis nodos simulados",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-034.md"],
+      "acceptance": [
+        "El escenario de seis nodos documenta equipo, versión, perfil, duración, carga y puntos de medición; registra latencia recepción a pose, p95 de fotograma, descartes observables y crecimiento de memoria.",
+        "Una repetición con la misma carga permite comparar resultados y fijar presupuestos a partir de la línea base. El informe distingue tasa de recepción, ritmo de fotograma y muestreo del CSV.",
+        "Se documentan el alcance y los límites de la instrumentación. El ensayo no requiere hardware ni deja instrumentación de prueba activa en el producto."
+      ]
+    },
+    {
+      "id": "H-040",
+      "title": "Evaluar el desacoplamiento de transporte, vigencia y fusión",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Usar las mediciones de H-039. La extracción procede solo si la evidencia muestra una mejora concreta de capacidad de prueba o costo; cualquier cambio de timestamps se abre aparte.",
+      "refs": ["docs/plan-calidad-arquitectura.md#dirección-de-la-arquitectura", "progress/review_H-032.md"],
+      "acceptance": [
+        "Se registra qué frontera de Conexion dificulta la prueba o contribuye al costo medido, y se justifica separar un único límite o conservar la estructura existente.",
+        "Si se extrae un límite, la prueba conserva apertura, fragmentación, fallo, reapertura y cierre, y compara latencia, p95 y descartes con H-039 bajo la misma carga.",
+        "Un ensayo sintético separado caracteriza intervalos del receptor en sesiones largas antes de proponer cambios de representación temporal. No se modifica el protocolo ni la semántica temporal en esta tarea."
+      ]
+    },
+    {
+      "id": "H-041",
+      "title": "Dar prioridad al estado del segmento en las tarjetas de sensores",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-usabilidad-frontend.md#dirección-visual"],
+      "acceptance": [
+        "La lista compacta muestra primero el nombre y estado de cada segmento. MAC, cuaterniones y temperatura se conservan en Detalles del sensor.",
+        "El detalle se abre y cierra con teclado, devuelve el foco al control de origen y sus controles plegados quedan fuera del recorrido. El estado se entiende sin depender del color.",
+        "El banco conserva la legibilidad de la lista y el acceso a montaje y grabación en los tres tamaños, sin alterar lecturas ni la cadencia de la toma."
+      ]
+    },
+    {
+      "id": "H-042",
+      "title": "Mostrar nombre y procedencia de cada CSV en Comparación",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#análisis-y-recuperación-en-comparación-h-024"],
+      "acceptance": [
+        "Cada fila distingue rol, nombre de archivo, procedencia, error y acción; las rutas largas no esconden el nombre y dos nombres iguales se distinguen por su ubicación.",
+        "El usuario puede consultar la ruta completa y mantener la edición manual. Vaciar una fila solo borra ese archivo; cancelar selector o análisis conserva las dos rutas y su procedencia.",
+        "El banco comprueba errores por fila, foco y precarga exacta de Captura. El selector nativo se verifica por separado en Player."
+      ]
+    },
+    {
+      "id": "H-043",
+      "title": "Colocar similitud, cobertura y duraciones juntas en Resultados",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-028.md"],
+      "acceptance": [
+        "El resumen visible sin desplazarse muestra similitud angular, series comparadas sobre el total de referencia, duración de cada CSV y procedencia, incluido el aviso de demostración. El caso de 100 % con cobertura 1 de 4 se comprueba a 640 × 480.",
+        "El informe completo y los PNG siguen disponibles; se nombran las series omitidas sin asignarles 0 % y se indica cuando una duración no está disponible. El texto distingue similitud de ritmo, técnica y seguridad del movimiento.",
+        "La vista consume ResultadoComparacion. Se prueba el auxiliar anterior y se mantiene el reporte cuando faltan campos estructurados. Se conservan fórmula, argumentos, diagnósticos, códigos de salida y salida JSON; cualquier ampliación de contrato se tramita aparte."
+      ]
+    },
+    {
+      "id": "H-044",
+      "title": "Corregir solapamientos, foco y contraste en ventanas compactas",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#dirección-visual", "docs/verification.md#unity"],
+      "acceptance": [
+        "Modo de pantalla (F11) queda fuera del reporte desplazable. Avatar, estado, avisos y acciones principales se ven sin solapamientos ni recortes a 640 × 480, 1536 × 864 y 3840 × 1080.",
+        "Tab y Mayús+Tab siguen un recorrido lógico; el foco es visible y vuelve al origen al cerrar un detalle. Etiquetas y estados se entienden sin color y se verifica el contraste objetivo de 4,5:1 para texto normal y 3:1 para texto grande e indicador de foco.",
+        "En Player se verifica F11, el selector nativo y al menos un escenario de escalado de Windows al 125 % o 150 %. Se conservan uGUI, TextMesh Pro y la identidad Estudio de movimiento."
+      ]
+    },
+    {
+      "id": "H-045",
+      "title": "Validar una variante de ejercicio definida solo por datos",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/architecture.md#añadir-un-perfil"],
+      "acceptance": [
+        "Una variante de ensayo aparece en Inicio, aplica sus slots en Captura y preselecciona su referencia en Comparación mediante un asset PerfilEjercicio y un CSV sintético, sin editar la lógica de las escenas.",
+        "Se conservan la configuración manual, las asignaciones guardadas, la navegación y Sin carga externa como condición de sesión. Se documenta cualquier límite que impida extender por datos.",
+        "La prueba deja constancia del recorrido hasta Resultados y el asset temporal se retira si no se aprueba para el catálogo."
+      ]
+    },
+    {
+      "id": "H-046",
+      "title": "Ofrecer la demostración sin sensores desde Inicio",
+      "area": "unity",
+      "priority": 3,
+      "status": "pending",
+      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#dirección-visual-estudio-de-movimiento"],
+      "acceptance": [
+        "Probar sin sensores indica qué abre y lleva a una comparación sintética con referencia y sesión evaluada identificadas como demostración.",
+        "El Player abre los ejemplos sin archivos de desarrollo y sin sobrescribir grabaciones. Comparar archivos permanece disponible de forma manual y no arrastra la selección de una demo anterior.",
+        "Se conserva el perfil y la configuración guardada. La ayuda de Sin carga externa explica la condición sin crear perfiles ni registrar kilogramos."
+      ]
+    },
+    {
+      "id": "H-047",
+      "title": "Evaluar Preparación, Captura y Resultados con usuarios nuevos",
+      "area": "ux",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Utilizar sesiones sintéticas y los recorridos implementados. Los hallazgos de producto se priorizan como cambios separados.",
+      "refs": ["docs/plan-usabilidad-frontend.md#validación-y-continuidad"],
+      "acceptance": [
+        "Una primera ronda con tres a cinco participantes nuevos prueba recuperación de conexión simulada, recuperación o comparación de una toma y lectura de una similitud de 100 % con cobertura de 1 de 4.",
+        "Se registra por tarea si se completó sin ayuda, las dudas, la recuperación y si se interpretaron ambas cifras sin indicaciones del facilitador. Se documentan el alcance y los límites de la ronda.",
+        "Los hallazgos quedan priorizados por impacto en la tarea, con observaciones que se puedan comprobar en la siguiente entrega."
+      ]
+    },
+    {
+      "id": "H-048",
+      "title": "Validar instalación y datos de usuario en Windows limpio",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Ejecutar en la próxima candidata de Windows con una cuenta estándar; continúa la validación pendiente de H-031.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/distribucion-windows.md"],
+      "acceptance": [
+        "Con una cuenta estándar en Windows limpio se instala y abre la candidata, se recorre Inicio, Captura y Comparación y se analiza un CSV legado con el auxiliar autónomo sin instalar Python.",
+        "La actualización y desinstalación conservan preferencias, grabaciones y gráficas de la identidad del usuario. Se registra la versión de origen y destino y se comprueba que los datos siguen accesibles.",
+        "Se conserva evidencia del Player, instalador y selector nativo, con registro de cualquier límite del ensayo y sin usar datos reales del usuario."
+      ]
+    },
+    {
+      "id": "H-049",
+      "title": "Validar captura física con varios nodos y pérdida controlada",
+      "area": "integration",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Ejecutar cuando se retome el trabajo físico con receptor y nodos disponibles. No bloquea el trabajo de código validable por simulación.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/verification.md#hardware"],
+      "acceptance": [
+        "Se registra versión del Player, puerto, nodos, duración, tramas y descartes observables de una toma real con varios segmentos.",
+        "Al perder de forma controlada un nodo mientras los demás transmiten, se conserva el tramo válido con motivo y columnas originales; se verifica la recuperación y se compara el CSV exacto cuando contiene ángulos.",
+        "Se archiva evidencia separada del banco sintético, sin inferir precisión angular a partir del movimiento del avatar."
+      ]
+    },
+    {
+      "id": "H-050",
+      "title": "Definir un protocolo independiente de precisión angular",
+      "area": "integration",
+      "priority": 3,
+      "status": "pending",
+      "notes": "Preparar cuando se retome la validación física. Define el protocolo; no reabre H-005 ni presupone un ensayo a 30°.",
+      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "docs/architecture.md#calibración"],
+      "acceptance": [
+        "El protocolo define una referencia angular independiente, segmentos y movimientos a evaluar, sincronización, montaje, repeticiones y condiciones de registro.",
+        "Se establecen antes del ensayo las métricas y umbrales acordados para error y repetibilidad, y cómo se documentan deriva, limitaciones del filtro 6-DoF y lecturas descartadas.",
+        "El protocolo distingue precisión física, verificación sintética del cálculo y similitud DTW. No se declara precisión sin ejecutar y documentar el ensayo."
       ]
     }
   ]

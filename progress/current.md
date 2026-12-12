@@ -1,5 +1,11 @@
 # Sesión actual
 
+- **Plan de usabilidad y front end:** [secuencia propuesta](../docs/plan-usabilidad-frontend.md). La primera entrega visual separará el estado actual de la conexión del resultado de la última toma; aún no se ha iniciado.
+- **Plan de calidad y arquitectura:** [secuencia propuesta](../docs/plan-calidad-arquitectura.md). La primera entrega de código será aislar la política de continuidad de la toma; aún no se ha iniciado.
+- **H-035 cerrada:** `calcular_dtw.py` devuelve resultados estructurados que el script usa para el informe y las gráficas. Pasaron cálculo directo, suite integral con Python y el auxiliar de Windows, y copia del respaldo desde el Editor. [Revisión](review_H-035.md).
+- **H-034 cerrada:** Captura reutiliza las asignaciones normalizadas y actualiza los textos cuando cambia su estado. La mediana del tramo de presentación bajó un 48–53 % con señal parcial simulada; pasaron tres resoluciones. [Revisión](review_H-034.md).
+- **H-033 cerrada:** el trabajo DTW valida los CSV, ejecuta el analizador y devuelve un resultado estructurado a Comparación. Pasaron el banco sin escena, el ensayo .NET y Comparación a tres resoluciones. [Revisión](review_H-033.md).
+- **H-032 cerrada:** el simulador usa el hilo y la decodificación de producción sin reescribir `Conexion.cs`. Pasaron las pruebas de formatos, perfiles y Captura simulada en tres resoluciones. [Revisión](review_H-032.md).
 - **Beta de Windows:** [SINCO 0.1.0-beta.2](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.2) incluye la licencia MIT del código propio. Pasaron la actualización desde beta.1, la comprobación del texto instalado y la conservación de CSV y gráficas. [CI del tag](https://github.com/Cmouthong/Semillero/actions/runs/48862953577).
 - **H-031 cerrada:** la [revisión del primer instalador](review_H-031.md) aprobó la instalación por usuario, la desinstalación y el Player de ensayo.
 - **CI corregida:** `799f731` selecciona un solo `tar.exe` cuando Windows y Git aportan dos en `PATH`; [pasaron ambos jobs](https://github.com/Cmouthong/Semillero/actions/runs/48849506142).

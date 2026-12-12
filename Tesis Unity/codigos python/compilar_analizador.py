@@ -11,7 +11,8 @@ from textwrap import dedent
 # Windows 10+ aporta UCRT y los API sets. No copies DLL del sistema anfitrión.
 RECETA = dedent("""\
     from pathlib import Path
-    a = Analysis([str(Path(SPECPATH).parent / "comparar_sesiones.py")])
+    fuentes = Path(SPECPATH).parent
+    a = Analysis([str(fuentes / "comparar_sesiones.py")], pathex=[str(fuentes)])
     a.binaries = [(nombre, origen, tipo) for nombre, origen, tipo in a.binaries
                   if nombre.lower() != "ucrtbase.dll"
                   and not nombre.lower().startswith(("api-ms-win-", "ext-ms-win-"))]

@@ -4,7 +4,8 @@ param(
     [string]$PythonPath,
     [switch]$VerificarOverlayInicio,
     [switch]$VerificarOverlayCaptura,
-    [switch]$VerificarOverlayComparacion
+    [switch]$VerificarOverlayComparacion,
+    [switch]$OmitirMontaje
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,19 +30,10 @@ $yaml = [IO.File]::ReadAllText($settings) -replace '(?m)^  companyName: .*$', ' 
 $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
 [IO.File]::WriteAllText($settings, $yaml, $utf8)
 
-# Simulate the system's serial operations in the copy, including failed opens and reads.
-$connection = Join-Path $project 'Assets\Scripts\Conexion.cs'
-$content = [IO.File]::ReadAllText($connection)
-$pattern = 'Func<string> AbrirPuertoSerie\(string puerto, out Action cerrar\)\s*\{'
-if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one serial-opening method.' }
-$content = $content -replace $pattern, '$0
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0)
-            return PuertoSerieSimulado.Abrir(puerto, out cerrar);'
-$pattern = 'ObtenerPuertosSerie\(\) => SerialPort\.GetPortNames\(\);'
-if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one serial-enumeration method.' }
-$content = $content -replace $pattern, 'ObtenerPuertosSerie() => PuertoSerieSimulado.Enumerar();'
-[IO.File]::WriteAllText($connection, $content, $utf8)
+# The fixture registers the test transport before scene load; Conexion.cs is used as copied.
 Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarDecodificadorTelemetria.cs') (Join-Path $project 'Assets\Scripts\VerificarDecodificadorTelemetria.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts\VerificarTrabajoComparacion.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
 $video = Join-Path $project 'Assets\Scripts\GrabadorVideoMoCap.cs'
@@ -103,7 +95,18 @@ function Invoke-OverlayUnity([string[]]$arguments) {
 }
 
 $null = Invoke-Unity 'importar' @('-quit')
+$log = Invoke-Unity 'telemetria' @('-executeMethod', 'VerificarDecodificadorTelemetria.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-032] PASS decodificacion' -SimpleMatch -Quiet)) {
+    throw "Missing H-032 PASS in $log"
+}
+Write-Host '[H-032] PASS decodificacion'
+$log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet)) {
+    throw "Missing H-033 PASS in $log"
+}
+Write-Host '[H-033] PASS orquestacion DTW'
 $testArgs = @('-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest')
+if ($OmitirMontaje) { $testArgs += '-mocapOmitirMontaje' }
 foreach ($phase in @('perfiles', 'reinicio')) {
     $arguments = $testArgs
     if ($phase -eq 'reinicio') { $arguments += '-mocapPerfilReabrir' }
@@ -139,12 +142,12 @@ if ($VerificarOverlayCaptura) {
         $code = Invoke-OverlayUnity $arguments
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-023] PASS Connection $size" -SimpleMatch -Quiet) -or
-            -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet)) {
+            (-not $OmitirMontaje -and -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet))) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-022] PASS Overlay $size"
         Write-Host "[H-023] PASS Connection $size"
-        Write-Host "[H-025] PASS Captura $size"
+        if (-not $OmitirMontaje) { Write-Host "[H-025] PASS Captura $size" }
     }
 }
 

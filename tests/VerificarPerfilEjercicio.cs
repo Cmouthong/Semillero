@@ -42,6 +42,7 @@ public static partial class VerificarPerfilEjercicio
     private static double limite;
     private static readonly bool OverlayCaptura = Environment.GetCommandLineArgs().Contains("-mocapCapturaOverlay");
     private static readonly bool OverlayComparacion = Environment.GetCommandLineArgs().Contains("-mocapComparacionOverlay");
+    private static readonly bool OmitirMontaje = Environment.GetCommandLineArgs().Contains("-mocapOmitirMontaje");
     private static readonly string TamanoOverlay = Environment.GetCommandLineArgs()
         .SkipWhile(arg => arg != (OverlayComparacion ? "-mocapComparacionOverlay" :
             OverlayCaptura ? "-mocapCapturaOverlay" : "-mocapInicioOverlay")).Skip(1).FirstOrDefault();
@@ -487,7 +488,13 @@ public static partial class VerificarPerfilEjercicio
         InyectarTrama(conexion, mac);
         Pulsar("ToggleGrabacion");
         Pulsar("ToggleGrabacion");
-        VerificarIntentoFallido("Sin muestras", () => ProbarPerdidaOrientacion(conexion, mac));
+        VerificarIntentoFallido("Sin muestras", () =>
+        {
+            if (OmitirMontaje)
+                ProbarPausaCaptura(conexion, mac, conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress);
+            else
+                ProbarPerdidaOrientacion(conexion, mac);
+        });
     }
 
     private static void ProbarPerdidaOrientacion(Conexion conexion, string mac)
@@ -686,8 +693,11 @@ public static partial class VerificarPerfilEjercicio
             {
                 Exigir(video.Ocupado && !CompararCaptura().gameObject.activeInHierarchy &&
                     TextoGuardado().Contains("Finalizando vídeo"), "Comparación se ofrece antes del cierre del vídeo.");
-                Exigir(!calibrar.interactable, "Calibrar montaje siguió habilitado durante el cierre del vídeo.");
-                calibrar.onClick.Invoke();
+                if (!OmitirMontaje)
+                {
+                    Exigir(!calibrar.interactable, "Calibrar montaje siguió habilitado durante el cierre del vídeo.");
+                    calibrar.onClick.Invoke();
+                }
                 CompararCaptura().onClick.Invoke();
                 Buscar<Controlador_paneles>().RegresarAConfiguracion();
             }
@@ -708,7 +718,8 @@ public static partial class VerificarPerfilEjercicio
             var boton = CompararCaptura();
             Exigir(File.ReadAllText(destinoVideo) == "toma anterior" &&
                 File.ReadAllText(temporalVideo) == "toma nueva", "La publicación de vídeo sobrescribió o perdió una toma.");
-            Exigir(resultadoMontaje.text == antes, "La calibración solicitada mientras finalizaba vídeo se ejecutó.");
+            if (!OmitirMontaje)
+                Exigir(resultadoMontaje.text == antes, "La calibración solicitada mientras finalizaba vídeo se ejecutó.");
             Exigir(boton.isActiveAndEnabled && boton.IsInteractable() &&
                 TextoGuardado().Contains("Sesión guardada") && TextoGuardado().Contains(Path.GetFileName(ruta)),
                 "El CSV guardado no habilitó la acción después del vídeo.");

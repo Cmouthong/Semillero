@@ -71,4 +71,4 @@ Preparación indica dónde identificar el COM del receptor y qué poner en cada 
 
 ## Siguientes mejoras
 
-- Mantener los ajustes avanzados fuera del recorrido habitual de preparación.
+- [Plan incremental de usabilidad y front end](plan-usabilidad-frontend.md): prioridades por vista, dirección visual, orden de ejecución y criterios de validación.

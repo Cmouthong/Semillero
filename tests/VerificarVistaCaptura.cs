@@ -494,7 +494,8 @@ public static partial class VerificarPerfilEjercicio
                             Exigir(!PlayerPrefs.HasKey("MoCap_Perfil_Press banca plano_MapX_Pecho"),
                                 "Guardar desde Captura no quitó el override al restaurar el valor del perfil.");
                             grabar.Select();
-                            Siguiente(Captura, () => ProbarMontajeOverlay(ProbarControlesOverlay));
+                             Siguiente(Captura, OmitirMontaje ? ProbarControlesOverlay :
+                                 () => ProbarMontajeOverlay(ProbarControlesOverlay));
                         });
                     });
                 });
@@ -676,26 +677,77 @@ public static partial class VerificarPerfilEjercicio
                     Exigir(tarjeta.tituloTexto.text.Contains(faltante) && tarjeta.datosTexto.text.Contains("Sin señal"),
                         "No se encontró la tarjeta del segmento que falta.");
                     VerificarTextoVisible(tarjeta.tituloTexto);
-                     VerificarTextoVisible(tarjeta.datosTexto);
-                     TomarPNG("parcial");
-                    PuertoSerieSimulado.FlujoContinuo = string.Concat(slots.Take(5).Select(slot => TramaICM(slot.MacAddress)));
-                    EsperarEnCaptura(() => slots.Take(5).All(slot =>
-                        conexion.TryObtenerLecturaReciente(slot.MacAddress, 0.1f, out _)), () =>
+                    VerificarTextoVisible(tarjeta.datosTexto);
+                    TomarPNG("parcial");
+                    ComprobarCambiosDeSenal(slots, ayuda, () =>
                     {
-                        SometerFoco(registro);
-                        Exigir(grabador.estaGrabando, "Se bloqueó una grabación parcial legítima.");
-                        Siguiente(Captura, () =>
+                        PuertoSerieSimulado.FlujoContinuo = string.Concat(slots.Take(5).Select(slot => TramaICM(slot.MacAddress)));
+                        EsperarEnCaptura(() => slots.Take(5).All(slot =>
+                            conexion.TryObtenerLecturaReciente(slot.MacAddress, 0.1f, out _)), () =>
                         {
-                            lista.verticalNormalizedPosition = 1f;
-                            string trama = TramaICM(slots[5].MacAddress);
-                            PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(0, 20));
-                            PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(20));
-                            EsperarEnCaptura(() => TextoInicio("Estado de señal").text == "En línea · 6/6", ComprobarCompleta,
-                                "señal completa tras una trama fragmentada");
-                        });
-                    }, "señal fresca de los cinco sensores al iniciar la toma");
+                            SometerFoco(registro);
+                            Exigir(grabador.estaGrabando, "Se bloqueó una grabación parcial legítima.");
+                            Siguiente(Captura, () =>
+                            {
+                                lista.verticalNormalizedPosition = 1f;
+                                string trama = TramaICM(slots[5].MacAddress);
+                                PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(0, 20));
+                                PuertoSerieSimulado.Fragmentos.Enqueue(trama.Substring(20));
+                                EsperarEnCaptura(() => TextoInicio("Estado de señal").text == "En línea · 6/6", ComprobarCompleta,
+                                    "señal completa tras una trama fragmentada");
+                            });
+                        }, "señal fresca de los cinco sensores al iniciar la toma");
+                    });
                 }, "cinco sensores asignados en línea");
             });
+        }
+
+        void ComprobarCambiosDeSenal(List<SensorSlot> slots, TMP_Text ayuda, Action continuar)
+        {
+            var senal = TextoInicio("Estado de señal");
+            PuertoSerieSimulado.Fragmentos.Enqueue(string.Concat(slots.Select(slot => TramaICM(slot.MacAddress))));
+            EsperarEnCaptura(() => senal.text == "En línea · 6/6", () =>
+            {
+                conexion.UltimaVezVisto[slots[5].MacAddress] = float.NegativeInfinity;
+                EsperarEnCaptura(() => senal.text == "Señal parcial · 5/6" && ayuda.text == "Falta: " + slots[5].Nombre, () =>
+                {
+                    conexion.UltimaVezVisto[slots[0].MacAddress] = float.NegativeInfinity;
+                    conexion.UltimaVezVisto[slots[5].MacAddress] = Time.time;
+                    EsperarEnCaptura(() => senal.text == "Señal parcial · 5/6" && ayuda.text == "Falta: " + slots[0].Nombre, () =>
+                    {
+                        EsperarEnCaptura(() => senal.text == "Sin señal · 0/6" &&
+                            estadoPuerto.text == "COM24 abierto · Esperando tramas válidas", () =>
+                        {
+                            Exigir(PuertoSerieSimulado.Abiertos == 1, "La telemetría vencida cerró el puerto.");
+                            Debug.Log($"[H-034] PASS cambio de faltante y caducidad con COM abierto {TamanoOverlay}");
+                            ComprobarAsignacionAlVolver(slots[0], continuar);
+                        }, "vencimiento de tramas sin cerrar el puerto");
+                    }, "cambio del único segmento faltante");
+                }, "señal parcial después de vencer un segmento");
+            }, "recuperación de los seis sensores antes del cambio de faltante");
+        }
+
+        void ComprobarAsignacionAlVolver(SensorSlot slot, Action continuar)
+        {
+            var paneles = Buscar<Controlador_paneles>();
+            var senal = TextoInicio("Estado de señal");
+            string mac = slot.MacAddress;
+            paneles.AbrirPanelCambioEjes();
+            Exigir(paneles.panelDeCambioEjes.activeInHierarchy, "No se abrió Ejes antes de cambiar la asignación de prueba.");
+            slot.MacAddress = "";
+            paneles.CerrarPanelCambioEjes();
+            EsperarEnCaptura(() => senal.text == "Sin señal · 0/5", () =>
+            {
+                slot.MacAddress = " " + mac.ToLowerInvariant() + " ";
+                PuertoSerieSimulado.Fragmentos.Enqueue(TramaICM(mac));
+                EsperarEnCaptura(() => senal.text == "Señal parcial · 1/6", () =>
+                {
+                    slot.MacAddress = mac;
+                    registro.Select();
+                    Debug.Log($"[H-034] PASS asignacion tras volver de Ejes {TamanoOverlay}");
+                    continuar();
+                }, "lectura de la MAC reasignada con espacios y minúsculas");
+            }, "asignación eliminada al volver de Ejes");
         }
 
         void ComprobarCompleta()
@@ -704,6 +756,11 @@ public static partial class VerificarPerfilEjercicio
                 grabador.textoBotonGrabacion.text == "Detener" &&
                 posicion == RectEnPantalla((RectTransform)registro.transform),
                 "La grabación permitió reabrir el puerto, movió el botón o no mostró Detener.");
+            if (OmitirMontaje)
+            {
+                ContinuarSinTeclado();
+                return;
+            }
             var calibrar = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
             var resultado = TextoInicio("Resultado de montaje");
             string anterior = resultado.text;
@@ -713,10 +770,15 @@ public static partial class VerificarPerfilEjercicio
             {
                 Exigir(resultado.text == anterior && grabador.estaGrabando,
                     "Calibrar mediante botón o C interrumpió la grabación.");
-                InputSystem.RemoveDevice(tecladoCaptura);
-                Application.runInBackground = ejecucionEnSegundoPlano;
-                ComprobarTramaInvalida();
+                ContinuarSinTeclado();
             });
+        }
+
+        void ContinuarSinTeclado()
+        {
+            InputSystem.RemoveDevice(tecladoCaptura);
+            Application.runInBackground = ejecucionEnSegundoPlano;
+            ComprobarTramaInvalida();
         }
 
         void ComprobarTramaInvalida()
@@ -884,7 +946,8 @@ public static partial class VerificarPerfilEjercicio
         Exigir(PlayerPrefs.GetInt("MoCap_ModoVentana", -1) == esperado,
             "El botón de ventana no conservó la acción global y su preferencia.");
         Debug.Log($"[H-022] PASS Overlay {TamanoOverlay}: preparación, ejes, avatar, registro, comparador y regreso.");
-        Debug.Log($"[H-025] PASS Captura {TamanoOverlay}: ayudas, guardar y cancelar en ambos orígenes, calibración y teclado.");
+        if (!OmitirMontaje)
+            Debug.Log($"[H-025] PASS Captura {TamanoOverlay}: ayudas, guardar y cancelar en ambos orígenes, calibración y teclado.");
         Terminar(0);
     }
 
@@ -925,8 +988,9 @@ public static partial class VerificarPerfilEjercicio
 
     private static void ValidarPNG()
     {
-        foreach (string estado in new[] { "preparacion", "ejes", "captura", "parcial", "guardada", "manual",
-            "montaje-sin-senal", "montaje-guardado", "montaje-movimiento" })
+        var estados = new[] { "preparacion", "ejes", "captura", "parcial", "guardada", "manual" };
+        var estadosMontaje = new[] { "montaje-sin-senal", "montaje-guardado", "montaje-movimiento" };
+        foreach (string estado in OmitirMontaje ? estados : estados.Concat(estadosMontaje))
         {
             string ruta = Path.Combine(CarpetaPNG(), $"{estado}-{TamanoOverlay}.png");
             var imagen = new Texture2D(2, 2);
