@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Revision = 'HEAD',
+    [switch]$IncluirArbolTrabajo,
     [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe"
 )
 
@@ -48,6 +49,35 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'git archive fallo.' }
     & tar.exe -xf $zip -C $temporary
     if ($LASTEXITCODE -ne 0) { throw 'Extraccion de fuentes fallo.' }
+    if ($IncluirArbolTrabajo) {
+        # Superpone los archivos de trabajo de Assets sobre la exportacion de la revision.
+        # Excluye la escena borrador local, que no forma parte del ensayo.
+        $assets = 'Tesis Unity/Assets'
+        $modificados = @(& git -C $root diff --name-only $commit -- $assets)
+        $nuevos = @(& git -C $root ls-files --others --exclude-standard -- $assets)
+        $archivos = @($modificados + $nuevos |
+            Where-Object { $_ -and $_ -notmatch '(^|/)BorradorSesion\.unity(\.meta)?$' } |
+            Sort-Object -Unique)
+        $lineas = New-Object System.Collections.Generic.List[string]
+        $lineas.Add("revision=$commit")
+        $lineas.Add('modo=arbol de trabajo (Tesis Unity/Assets)')
+        $lineas.Add('excluidos=BorradorSesion.unity, BorradorSesion.unity.meta')
+        $lineas.Add("git diff --stat $commit -- $assets")
+        foreach ($linea in @(& git -C $root diff --stat $commit -- $assets)) { $lineas.Add($linea) }
+        foreach ($rel in $archivos) {
+            $origen = Join-Path $root $rel
+            if (-not (Test-Path -LiteralPath $origen)) {
+                $lineas.Add("ausente=$rel")
+                continue
+            }
+            $destino = Join-Path $temporary $rel
+            New-Item (Split-Path $destino) -ItemType Directory -Force | Out-Null
+            Copy-Item -LiteralPath $origen -Destination $destino -Force
+            $hash = (Get-FileHash -LiteralPath $origen -Algorithm SHA256).Hash
+            $lineas.Add("superpuesto=$rel sha256=$hash")
+        }
+        [IO.File]::WriteAllLines((Join-Path $scratch 'arbol-trabajo.txt'), $lineas)
+    }
     $avatar = 'Assets\Kevin Iglesias\Human Animations\Models\HumanM_Model.fbx'
     $avatarOrigen = Join-Path (Join-Path $root 'Tesis Unity') $avatar
     $avatarDestino = Join-Path $project $avatar
@@ -85,6 +115,7 @@ try {
 
     $environment = [ordered]@{
         revision = $commit
+        arbol_trabajo = [bool]$IncluirArbolTrabajo
         powershell = $PSVersionTable.PSVersion.ToString()
         os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
         cpu = @(Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)

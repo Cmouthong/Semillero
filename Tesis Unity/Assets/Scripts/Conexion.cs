@@ -130,10 +130,7 @@ public class Conexion : MonoBehaviour
     private readonly Dictionary<string, EstadoMontaje> estadosMontaje = new Dictionary<string, EstadoMontaje>();
     internal int SesionOrientacion { get; private set; }
     private Dictionary<string, float> ultimoTiempoTrama = new Dictionary<string, float>();
-    private Dictionary<string, float> ultimoTimestampSensor = new Dictionary<string, float>();
-    private Dictionary<string, int> contadorPaquetes = new Dictionary<string, int>();
-    private Dictionary<string, float> tiempoInicioCalculo = new Dictionary<string, float>();
-    private Dictionary<string, float> dtEstimadoSensor = new Dictionary<string, float>();
+    private readonly Dictionary<string, EstadoIntervaloMuestra> estadosIntervalo = new Dictionary<string, EstadoIntervaloMuestra>();
 
     [System.NonSerialized] public Dictionary<string, IMUData> SensoresActivos = new Dictionary<string, IMUData>();
     [System.NonSerialized] public Dictionary<string, float> UltimaVezVisto = new Dictionary<string, float>();
@@ -250,10 +247,7 @@ public class Conexion : MonoBehaviour
         filtrosMadgwick.Clear();
         estadosMontaje.Clear();
         ultimoTiempoTrama.Clear();
-        ultimoTimestampSensor.Clear();
-        contadorPaquetes.Clear();
-        tiempoInicioCalculo.Clear();
-        dtEstimadoSensor.Clear();
+        estadosIntervalo.Clear();
         ultimaTramaValida = float.NegativeInfinity;
         if (lectura != null)
             while (lectura.lineas.TryDequeue(out _)) { }
@@ -565,37 +559,10 @@ public class Conexion : MonoBehaviour
 
     private float CalcularIntervaloMuestra(string mac, uint? timestamp)
     {
-        const float intervalo60Hz = 0.016667f;
-        if (timestamp.HasValue)
-        {
-            float actual = timestamp.Value;
-            bool tieneAnterior = ultimoTimestampSensor.TryGetValue(mac, out float anterior);
-            ultimoTimestampSensor[mac] = actual;
-            if (!tieneAnterior) return intervalo60Hz;
-            float deltaMs = actual - anterior;
-            if (deltaMs == 0f) return 0.004f; // Dos paquetes en el mismo tick de millis().
-            if (deltaMs > 0f && deltaMs <= 150f)
-                return Mathf.Clamp(deltaMs / 1000f, 0.003f, 0.035f);
-            return intervalo60Hz;
-        }
-
-        // Sin timestamp del receptor se estima el intervalo con la llegada real en Unity.
-        float ahora = Time.realtimeSinceStartup;
-        if (!tiempoInicioCalculo.ContainsKey(mac))
-        {
-            tiempoInicioCalculo[mac] = ahora;
-            contadorPaquetes[mac] = 0;
-            dtEstimadoSensor[mac] = intervalo60Hz;
-        }
-        contadorPaquetes[mac]++;
-        float duracion = ahora - tiempoInicioCalculo[mac];
-        if (duracion >= 1f)
-        {
-            dtEstimadoSensor[mac] = Mathf.Clamp(duracion / contadorPaquetes[mac], 0.002f, 0.1f);
-            contadorPaquetes[mac] = 0;
-            tiempoInicioCalculo[mac] = ahora;
-        }
-        return dtEstimadoSensor[mac];
+        estadosIntervalo.TryGetValue(mac, out EstadoIntervaloMuestra estado);
+        float intervalo = PoliticaIntervaloMuestra.Calcular(timestamp, Time.realtimeSinceStartup, ref estado);
+        estadosIntervalo[mac] = estado;
+        return intervalo;
     }
 
     private void MapearCuaternion(IMUData datos)

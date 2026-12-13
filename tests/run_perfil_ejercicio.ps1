@@ -34,6 +34,8 @@ $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
 Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarDecodificadorTelemetria.cs') (Join-Path $project 'Assets\Scripts\VerificarDecodificadorTelemetria.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarContinuidadToma.cs') (Join-Path $project 'Assets\Scripts\VerificarContinuidadToma.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarPoliticaIntervaloMuestra.cs') (Join-Path $project 'Assets\Scripts\VerificarPoliticaIntervaloMuestra.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarIntervalosSesionesLargas.cs') (Join-Path $project 'Assets\Scripts\VerificarIntervalosSesionesLargas.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts\VerificarTrabajoComparacion.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
@@ -106,6 +108,16 @@ if (-not (Select-String -Path $log -Pattern '[H-037] PASS continuidad de la toma
     throw "Missing H-037 PASS in $log"
 }
 Write-Host '[H-037] PASS continuidad de la toma'
+$log = Invoke-Unity 'intervalo-muestra' @('-executeMethod', 'VerificarPoliticaIntervaloMuestra.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-040] PASS politica de intervalo sin escena' -SimpleMatch -Quiet)) {
+    throw "Missing H-040 PASS in $log"
+}
+Write-Host '[H-040] PASS politica de intervalo sin escena'
+$log = Invoke-Unity 'intervalos-largos' @('-executeMethod', 'VerificarIntervalosSesionesLargas.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-040] PASS intervalos de sesiones largas' -SimpleMatch -Quiet)) {
+    throw "Missing H-040 intervalos PASS in $log"
+}
+Write-Host '[H-040] PASS intervalos de sesiones largas'
 $log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
 if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet)) {
     throw "Missing H-033 PASS in $log"

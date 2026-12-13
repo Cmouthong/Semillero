@@ -144,7 +144,7 @@ Con el avatar restaurado, el preflight de Unity aprobado, el escritorio Windows 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run_captura_h039.ps1 -Revision 36219fd
 ```
 
-Usa Unity **6000.5.8f1** con soporte Windows x64 y D3D11; `-UnityEditorPath` permite indicar otra ruta al mismo Editor. No requiere Python, puerto, nodos ni vídeo. Para H-040 usa `-Revision <commit-candidato>` con el mismo banco; se toman las fuentes y la configuración gráfica versionadas de esa revisión. Si un punto de instrumentación cambió, el comando falla: restablece el punto equivalente antes de interpretar una comparación.
+Usa Unity **6000.5.8f1** con soporte Windows x64 y D3D11; `-UnityEditorPath` permite indicar otra ruta al mismo Editor. No requiere Python, puerto, nodos ni vídeo. Para H-040 usa `-Revision <commit-candidato>` con el mismo banco; se toman las fuentes y la configuración gráfica versionadas de esa revisión. Si el candidato aún no está en un commit, añade `-IncluirArbolTrabajo`: superpone los archivos de trabajo de `Tesis Unity/Assets` sobre la exportación, excluye la escena borrador local y deja `arbol-trabajo.txt` en la evidencia con el resumen del diff y el SHA-256 de cada archivo superpuesto. Sin esa opción, el modo por revisión no cambia. Si un punto de instrumentación cambió, el comando falla: restablece el punto equivalente antes de interpretar una comparación.
 
 El banco importa y compila un Player Windows x64 sin Development Build en una copia aislada. Abre **Inicio → Captura** para **Press banca plano**, muestra el avatar y los paneles reales en una ventana de **1536 × 864** con foco, vSync desactivado y objetivo de 60 FPS; conserva el nivel de calidad del Player. Hace dos tomas en procesos nuevos con preferencias independientes, cada una con 5 s de calentamiento y 60 s de carga. El emisor usa un hilo independiente de Unity: escalona seis tramas ASCII crudas uniformemente en cada período de 1/60 s, una por nodo. Cada toma ofrece 3.600 tramas medidas por nodo. Entrega cada línea como un bloque al puerto simulado de H-032; el hilo de `Conexion`, el parser, la fusión, los huesos y `GrabadorDatosCSV` siguen su recorrido normal. La definición de distribución desactiva MP4.
 
@@ -156,6 +156,24 @@ En la ruta `H039-*` anunciada, se conservan `compilar.log`, `equipo.json`, el lo
 - **Memoria:** una lectura por segundo durante la carga; compara medianas de las ventanas 0–10 s y 50–60 s, y máximos de ocupación y reserva de Unity. El CSV incluye también el heap gestionado, las colecciones de generación 0 y las lecturas que ofrece `Process` para memoria privada y conjunto residente. En el Player de la línea base `Process` devolvió cero para ambas: se consideran no disponibles y no se usan en el presupuesto. Los contadores tienen alcances distintos y no se suman. No se mide el guardado ni la VRAM, no se fuerza GC y la prueba no permite concluir que exista o no una fuga. El banco tiene coste propio, incluidas las tablas de seguimiento preasignadas antes de calentar.
 
 Este escenario mide el recorrido dentro del Player desde la lectura simulada. No identifica pérdidas en ESP-NOW, USB, driver o firmware, latencia anterior a la lectura, ni tiempo hasta que los píxeles llegan a la pantalla. Los casos de fragmentación y fallo/reapertura se comprueban aparte con el banco de Captura; no se deducen de esta carga nominal.
+
+### Política de intervalo y vigencia de `Conexion` (H-040)
+
+La evidencia de H-039 mostró que el intervalo entre muestras y la vigencia del timestamp del receptor solo se podían observar abriendo el Editor o parcheando una copia. H-040 separa **un único límite**: `PoliticaIntervaloMuestra` recibe el timestamp opcional (`uint?`, ms) y la llegada (`float`, s) por parámetro, devuelve el intervalo y no usa `Time`, `Mathf` ni estado de Unity. `Conexion` conserva el estado por MAC y le pasa `Time.realtimeSinceStartup`. No se extrajeron transporte, decodificador, fusión, mapeo ni estados de montaje.
+
+El banco `run_perfil_ejercicio.ps1` ejecuta dos pruebas sin escena después de importar y antes de sus recorridos. `intervalo-muestra.log` debe contener `[H-040] PASS politica de intervalo sin escena`; cubre la primera muestra, deltas de 16/17 ms, timestamp repetido (4 ms), topes de 3/35 ms, saltos de 150/151 ms, desorden, cruce de `uint` y el respaldo por llegada con ventanas de 1 s. `intervalos-largos.log` debe contener `[H-040] PASS intervalos de sesiones largas`; es el ensayo sintético separado.
+
+El ensayo de sesiones largas recorre 8 h y 24 h a 60 Hz (1.727.999 y 5.183.999 intervalos), además del cruce de `uint`. Confirma que el timestamp se convierte a `float` antes de restar: desde **16.777.217 ms (≈4,66 h)** no se representa un incremento exacto de 1 ms. A 8 h el error absoluto máximo por intervalo es **1,000 ms**; a 24 h, **7,000 ms**, y **2.784.911 de 5.183.999** deltas difieren del entero. En el cruce, 56 de 239 muestras dan delta 0 (el intervalo devuelve 4 ms) y una da delta negativo (devuelve el nominal). **No se corrige en H-040**: se registra como propuesta futura restar en entero o `ulong` antes de convertir a `float` y resolver el cruce; el protocolo y la semántica temporal no cambian.
+
+Para comparar el candidato con los presupuestos de H-039, desde la raíz y con el avatar preparado:
+
+```powershell
+.\preparar_desarrollo.ps1 -DryRun
+.\init.ps1 -RequireUnity
+.\tests\run_captura_h039.ps1 -Revision 4b47a31 -IncluirArbolTrabajo
+```
+
+El runner documenta en `arbol-trabajo.txt` el diff y los hashes superpuestos. En la corrida de H-040 se superpusieron `Conexion.cs`, `PoliticaIntervaloMuestra.cs`, su `.meta` y un cambio local de espacios en `UniversalRenderPipelineGlobalSettings.asset`; la escena borrador queda excluida y el cambio de render no altera ajustes efectivos. Cada toma conserva `player.log`, `captura.png`, `muestras.csv`, `frames.csv`, `memoria.csv`, `sesion.csv` y `resumen.txt`. Los resultados se contrastan con los presupuestos de [H-039](../progress/impl_H-039.md#presupuestos-de-comparación-para-h-040); la tabla de la corrida está en [el reporte H-040](../progress/impl_H-040.md).
 
 ### Distribuible de Windows
 

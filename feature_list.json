@@ -553,9 +553,9 @@
       "title": "Evaluar el desacoplamiento de transporte, vigencia y fusión",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "notes": "Usar las mediciones de H-039. La extracción procede solo si la evidencia muestra una mejora concreta de capacidad de prueba o costo; cualquier cambio de timestamps se abre aparte.",
-      "refs": ["docs/plan-calidad-arquitectura.md#dirección-de-la-arquitectura", "progress/review_H-032.md"],
+      "status": "done",
+      "notes": "Revisión aprobada. Se separó solo la política de intervalo y vigencia; la comparación con H-039 cumple los presupuestos y el ensayo de sesiones largas caracteriza la pérdida de precisión sin cambiar el protocolo.",
+      "refs": ["docs/plan-calidad-arquitectura.md#dirección-de-la-arquitectura", "progress/review_H-032.md", "progress/impl_H-039.md", "progress/impl_H-040.md", "progress/review_H-040.md"],
       "acceptance": [
         "Se registra qué frontera de Conexion dificulta la prueba o contribuye al costo medido, y se justifica separar un único límite o conservar la estructura existente.",
         "Si se extrae un límite, la prueba conserva apertura, fragmentación, fallo, reapertura y cierre, y compara latencia, p95 y descartes con H-039 bajo la misma carga.",

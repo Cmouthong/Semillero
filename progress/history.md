@@ -258,3 +258,7 @@
 ## 2026-12-13 — Línea base de Captura con seis nodos simulados (H-039)
 
 - Dos Players de ensayo guardaron tomas de 60 s y aceptaron 21.600 tramas cada uno tras el drenaje, sin descartes de cola ni rechazos. La latencia p95 de lectura a pose fue 15,77 y 16,15 ms; el p95 de fotograma fue 16,75 y 16,78 ms. Se documentaron memoria, sobrescrituras antes de pose y presupuestos para H-040. Evidencia: `progress/impl_H-039.md` y `progress/review_H-039.md`.
+
+## 2026-12-13 — Frontera de intervalo y vigencia (H-040)
+
+- `PoliticaIntervaloMuestra` concentra la regla de timestamp y llegada sin dependencias de Unity; `Conexion` conserva el estado por MAC. La equivalencia con la regla anterior no mostró diferencias en 200.000 eventos, las cinco pruebas de puerto y tres tamaños siguieron verdes, y dos tomas con la carga de H-039 cumplieron los presupuestos. El ensayo de sesiones largas caracterizó la pérdida de precisión del timestamp desde unas 4,66 h y el escalón del cruce de `uint`, sin cambiar el protocolo. Evidencia: `progress/impl_H-040.md` y `progress/review_H-040.md`.
