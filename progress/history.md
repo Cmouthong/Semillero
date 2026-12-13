@@ -265,3 +265,7 @@
 ## 2026-12-13 — Tarjetas de sensores y detalle (H-041)
 
 - Captura antepone nombre y estado de cada segmento. Detalles del sensor muestra MAC, cuaterniones y temperatura, se abre con Enter y devuelve el foco a la tarjeta al cerrarse. Pasaron el montaje, el foco, la continuidad y el traspaso del CSV a Comparación en tres tamaños con telemetría simulada. Evidencia: `progress/impl_H-041.md` y `progress/review_H-041.md`.
+
+## 2026-12-13 — Nombre y procedencia de los CSV (H-042)
+
+- Comparación separa el nombre y la ubicación de cada CSV, muestra su procedencia y conserva el valor original al copiar. Escape recupera la ruta y su procedencia. Pasaron la edición, los avisos por fila, el foco y la precarga exacta desde Captura en tres tamaños. Se verificaron selección y cancelación con ambos diálogos nativos en Player Windows x64. Evidencia: `progress/impl_H-042.md` y `progress/review_H-042.md`.

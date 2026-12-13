@@ -66,9 +66,31 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private Navigation navegacionVolver;
     private TrabajoComparacion trabajo;
     private ProcedenciaComparacion procedencia;
+    private FilaCsv filaBase;
+    private FilaCsv filaEvaluada;
+    private OrigenCsv origenBase;
+    private OrigenCsv origenEvaluado;
+    private string entradaBaseConfirmada;
+    private string entradaEvaluadaConfirmada;
     private bool saliendo;
     // También reserva el turno mientras se cierra una ejecución de la escena anterior.
     private static TrabajoComparacion ultimoTrabajo;
+
+    private enum OrigenCsv { Manual, Perfil, Captura, Selector }
+
+    private sealed class RutaVisible : ITextPreprocessor
+    {
+        // Sustitución de un carácter por otro: el cursor y la selección siguen
+        // apuntando a los mismos índices en la ruta original del campo.
+        public string PreprocessText(string texto) => texto.Replace('\\', '/');
+    }
+
+    private static readonly RutaVisible formatoRuta = new RutaVisible();
+
+    private sealed class FilaCsv
+    {
+        public TMP_Text Nombre, Carpeta, Origen, Error;
+    }
 
     private sealed class ProcedenciaComparacion
     {
@@ -116,14 +138,14 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         AutoCurarReferencias();
         etiquetaAccion = iniciar?.GetComponentInChildren<TMP_Text>();
         metodo = estadoAccion?.text;
-        if (etiquetaBase != null) etiquetaBase.richText = true;
-        if (etiquetaEvaluado != null) etiquetaEvaluado.richText = true;
+        PrepararFilasCsv();
         if (iniciar != null) navegacionIniciar = iniciar.navigation;
         if (volver != null) navegacionVolver = volver.navigation;
         if (rutaSesionCapturada != null)
         {
             archivoComparar = rutaSesionCapturada;
             inputArchivoComparar?.SetTextWithoutNotify(archivoComparar);
+            origenEvaluado = OrigenCsv.Captura;
         }
 
         string aviso = null;
@@ -138,10 +160,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         {
             archivoBase = perfilEjercicio == null ? "" : perfilEjercicio.referenciaCsv.name + ".csv";
             inputArchivoBase?.SetTextWithoutNotify(archivoBase);
+            if (perfilEjercicio != null) origenBase = OrigenCsv.Perfil;
         }
 
-        if (inputArchivoBase != null) inputArchivoBase.onValueChanged.AddListener(_ => ActualizarSeleccion());
-        if (inputArchivoComparar != null) inputArchivoComparar.onValueChanged.AddListener(_ => ActualizarSeleccion());
+        entradaBaseConfirmada = inputArchivoBase?.text;
+        entradaEvaluadaConfirmada = inputArchivoComparar?.text;
+        VincularEdicion(inputArchivoBase, true);
+        VincularEdicion(inputArchivoComparar, false);
         ActualizarSeleccion();
         if (aviso != null && textResultados != null) MostrarSeleccion(aviso, true);
         else if (rutaSesionCapturada != null && perfilEjercicio == null)
@@ -154,15 +179,54 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private bool EsReferenciaSintetica(string nombre) =>
         EsReferenciaDelPerfil(nombre) && perfilEjercicio.referenciaSintetica;
 
+    private void VincularEdicion(TMP_InputField campo, bool referencia)
+    {
+        if (campo == null) return;
+        campo.onValueChanged.AddListener(_ =>
+        {
+            // Fuera de una edición se admiten asignaciones programáticas. TMP
+            // también emite este evento al restaurar el texto con Escape.
+            if (!campo.isFocused) ConfirmarEdicion();
+        });
+        campo.onEndEdit.AddListener(_ =>
+        {
+            if (!campo.wasCanceled) ConfirmarEdicion();
+        });
+
+        void ConfirmarEdicion()
+        {
+            string anterior = referencia ? entradaBaseConfirmada : entradaEvaluadaConfirmada;
+            if (campo.text != anterior) CambiarSeleccion(referencia, OrigenCsv.Manual);
+        }
+    }
+
+    private void CambiarSeleccion(bool referencia, OrigenCsv origen)
+    {
+        InvalidarAnalisis();
+        if (referencia)
+        {
+            origenBase = origen;
+            entradaBaseConfirmada = inputArchivoBase?.text;
+        }
+        else
+        {
+            origenEvaluado = origen;
+            entradaEvaluadaConfirmada = inputArchivoComparar?.text;
+        }
+        var fila = referencia ? filaBase : filaEvaluada;
+        if (fila != null) fila.Error.text = "";
+        ActualizarSeleccion();
+    }
+
     private void ActualizarSeleccion()
     {
-        string referencia = ArchivoSolicitado(inputArchivoBase, archivoBase);
-        string evaluado = ArchivoSolicitado(inputArchivoComparar, archivoComparar);
+        string referencia = ArchivoSolicitado(inputArchivoBase, archivoBase, entradaBaseConfirmada);
+        string evaluado = ArchivoSolicitado(inputArchivoComparar, archivoComparar, entradaEvaluadaConfirmada);
         if (referencia != archivoBase || evaluado != archivoComparar) InvalidarAnalisis();
         archivoBase = referencia;
         archivoComparar = evaluado;
         if (trabajo != null) return;
-        MarcarFilas();
+        MostrarArchivos();
         graficoSimilitud?.Mostrar(null);
         MostrarSeleccion();
     }
@@ -174,16 +238,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         bool sintetica = EsReferenciaSintetica(archivoBase);
         if (avisoSintetico != null) avisoSintetico.SetActive(sintetica);
 
-        if (!string.IsNullOrEmpty(rutaSesionCapturada) && archivoComparar == rutaSesionCapturada)
-        {
-            mensaje += $"\n\nSesión de captura · {perfilEjercicio?.Nombre ?? "Configuración manual"}\n" +
-                $"CSV de origen: {Path.GetFileName(archivoComparar)}";
-        }
-        if (sintetica)
-        {
-            mensaje += $"\n\n«{perfilEjercicio.Nombre}» usa un CSV sintético de demostración. " +
-                "Puedes seleccionar una grabación propia como referencia.";
-        }
         MostrarTexto(mensaje, alerta ? Alerta : Secundario);
     }
 
@@ -229,6 +283,137 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         foreach (var componente in componentes) objeto.AddComponent(componente);
         return rect;
+    }
+
+    private void PrepararFilasCsv()
+    {
+        if (seleccion == null || etiquetaBase == null || etiquetaEvaluado == null ||
+            inputArchivoBase == null || inputArchivoComparar == null || elegirBase == null || elegirEvaluado == null ||
+            iniciar == null || estadoAccion == null || panelEstado == null)
+            return;
+
+        filaBase = CrearFilaCsv(etiquetaBase, inputArchivoBase, elegirBase, 6f);
+        filaEvaluada = CrearFilaCsv(etiquetaEvaluado, inputArchivoComparar, elegirEvaluado, 127f);
+        UbicarEnSeleccion((RectTransform)iniciar.transform, 20f, 250f, 204f, 42f);
+        UbicarEnSeleccion(estadoAccion.rectTransform, 242f, 250f, 346f, 42f);
+        panelEstado.offsetMax = new Vector2(panelEstado.offsetMax.x, -300f);
+    }
+
+    private FilaCsv CrearFilaCsv(TMP_Text rol, TMP_InputField campo, Button elegir, float arriba)
+    {
+        RectTransform padre = (RectTransform)seleccion.transform;
+        var banda = CrearRect("Fila " + rol.name, padre, typeof(Image));
+        banda.SetAsFirstSibling();
+        UbicarEnSeleccion(banda, 8f, arriba, 592f, 117f);
+        var fondo = banda.GetComponent<Image>();
+        fondo.color = new Color32(24, 41, 58, 255);
+        fondo.raycastTarget = false;
+
+        UbicarEnSeleccion(rol.rectTransform, 20f, arriba + 3f, 154f, 20f);
+        rol.richText = false;
+        UbicarEnSeleccion((RectTransform)campo.transform, 66f, arriba + 69f, 367f, 27f);
+        UbicarEnSeleccion((RectTransform)elegir.transform, 443f, arriba + 69f, 145f, 27f);
+        campo.textComponent.textWrappingMode = TextWrappingModes.PreserveWhitespaceNoWrap;
+        campo.textComponent.textPreprocessor = formatoRuta;
+        if (campo.placeholder is TMP_Text muestra) muestra.text = "Escribe la ruta o el nombre del CSV";
+        CrearRotulo("Ruta de " + rol.name, 20f, 69f, 44f, 27f, 13f, Secundario).text = "Ruta";
+
+        return new FilaCsv
+        {
+            Nombre = CrearRotulo("Archivo de " + rol.name, 20f, 24f, 568f, 26f, 19.5f, Texto),
+            Carpeta = CrearRotulo("Carpeta de " + rol.name, 20f, 51f, 568f, 17f, 12.5f, Secundario),
+            Origen = CrearRotulo("Procedencia de " + rol.name, 182f, 3f, 406f, 20f, 14f, Secundario),
+            Error = CrearRotulo("Error de " + rol.name, 20f, 97f, 568f, 18f, 13.5f, Alerta)
+        };
+
+        TMP_Text CrearRotulo(string nombre, float x, float y, float ancho, float alto, float tamano, Color color)
+        {
+            var rect = CrearRect(nombre, padre, typeof(TextMeshProUGUI));
+            UbicarEnSeleccion(rect, x, arriba + y, ancho, alto);
+            var texto = rect.GetComponent<TMP_Text>();
+            texto.text = "";
+            texto.font = fuenteTexto;
+            texto.fontSize = tamano;
+            texto.color = color;
+            texto.alignment = TextAlignmentOptions.MidlineLeft;
+            texto.textWrappingMode = TextWrappingModes.NoWrap;
+            texto.overflowMode = TextOverflowModes.Ellipsis;
+            texto.richText = false;
+            texto.parseCtrlCharacters = false;
+            texto.raycastTarget = false;
+            return texto;
+        }
+    }
+
+    // Coordenadas de la columna de 608 unidades que ya centra y escala la escena.
+    private static void UbicarEnSeleccion(RectTransform rect, float x, float y, float ancho, float alto)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+        rect.anchoredPosition = new Vector2(x, -y);
+        rect.sizeDelta = new Vector2(ancho, alto);
+    }
+
+    private void MostrarArchivos()
+    {
+        if (filaBase == null || filaEvaluada == null) return;
+
+        string nombreBase = NombreCsv(archivoBase);
+        string nombreEvaluado = NombreCsv(archivoComparar);
+        bool embebida = EsReferenciaDelPerfil(archivoBase);
+        string carpetaBase = embebida ? "Incluida en el perfil" : CarpetaCsv(archivoBase);
+        string carpetaEvaluada = CarpetaCsv(archivoComparar);
+        int diferencia = -1;
+        if (nombreBase.Equals(nombreEvaluado, StringComparison.OrdinalIgnoreCase) && carpetaBase != carpetaEvaluada)
+        {
+            // Ante homónimos, dejar a la vista la parte que distingue las carpetas,
+            // incluso cuando solo cambia un directorio intermedio.
+            diferencia = 0;
+            int limite = Math.Min(carpetaBase.Length, carpetaEvaluada.Length);
+            while (diferencia < limite && carpetaBase[diferencia] == carpetaEvaluada[diferencia])
+                diferencia++;
+        }
+
+        string origenReferencia = embebida
+            ? $"{(EsReferenciaSintetica(archivoBase) ? "Demo del perfil" : "Referencia del perfil")}: {perfilEjercicio.Nombre}"
+            : DescribirOrigen(origenBase);
+        if (embebida && origenBase == OrigenCsv.Manual)
+            origenReferencia = "Ruta escrita · " + origenReferencia;
+
+        MostrarFila(filaBase, nombreBase, carpetaBase, origenReferencia);
+        MostrarFila(filaEvaluada, nombreEvaluado, carpetaEvaluada, DescribirOrigen(origenEvaluado));
+
+        void MostrarFila(FilaCsv fila, string nombre, string carpeta, string origen)
+        {
+            fila.Nombre.text = nombre.Length == 0 ? "Sin archivo" : nombre;
+            fila.Origen.text = nombre.Length == 0 ? "" : origen;
+            int inicio = diferencia >= 0 ? Math.Max(0, diferencia - 12) : Math.Max(0, carpeta.Length - 62);
+            inicio = Math.Min(inicio, carpeta.Length);
+            string ubicacion = inicio == 0 ? carpeta : "…" + carpeta.Substring(inicio);
+            fila.Carpeta.text = formatoRuta.PreprocessText(ubicacion);
+        }
+    }
+
+    private static string DescribirOrigen(OrigenCsv origen) =>
+        origen == OrigenCsv.Captura ? "Grabada en esta sesión" :
+        origen == OrigenCsv.Selector ? "Archivo elegido" : "Ruta escrita";
+
+    private static string NombreCsv(string ruta) =>
+        ruta.Substring(ruta.LastIndexOfAny(SeparadoresRuta) + 1);
+
+    private static readonly char[] SeparadoresRuta = { '\\', '/' };
+
+    private string CarpetaCsv(string ruta)
+    {
+        if (ruta.Length == 0) return "";
+        try { return Path.GetDirectoryName(Path.GetFullPath(Path.Combine(rutaRegistrosMoCap, ruta))) ?? ""; }
+        catch (PathTooLongException)
+        {
+            return ruta.Substring(0, Math.Max(0, ruta.LastIndexOfAny(SeparadoresRuta)));
+        }
+        catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException)
+        {
+            return "Ruta no válida";
+        }
     }
 
     private void CrearReporte()
@@ -379,19 +564,21 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             if (campo != null) campo.SetTextWithoutNotify(path);
             else if (referencia) archivoBase = path;
             else archivoComparar = path;
-            ActualizarSeleccion();
+            CambiarSeleccion(referencia, OrigenCsv.Selector);
+            (referencia ? elegirBase : elegirEvaluado)?.Select();
         }
         catch (Exception e)
         {
             Debug.LogWarning($"[COMPARADOR] Selector de archivos: {e}");
-            MostrarSeleccion("No se pudo abrir el selector. Escribe la ruta del CSV o vuelve a intentarlo.", true);
+            var fila = referencia ? filaBase : filaEvaluada;
+            if (fila != null) fila.Error.text = "No se pudo abrir el selector. Escribe la ruta o vuelve a intentarlo.";
         }
     }
 
-    private static string ArchivoSolicitado(TMP_InputField input, string valor)
+    private static string ArchivoSolicitado(TMP_InputField input, string valor, string confirmada)
     {
-        // Un campo presente es la fuente de verdad, incluso cuando está vacío.
-        string entrada = (input != null ? input.text : valor)?.Trim();
+        // Una edición activa es un borrador hasta perder el foco o pulsar Enter.
+        string entrada = (input == null ? valor : input.isFocused ? confirmada : input.text)?.Trim();
         if (string.IsNullOrEmpty(entrada)) return "";
         return entrada.EndsWith(".csv", System.StringComparison.OrdinalIgnoreCase) ? entrada : entrada + ".csv";
     }
@@ -414,7 +601,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             return;
         }
 
+        inputArchivoBase?.DeactivateInputField(true);
+        inputArchivoComparar?.DeactivateInputField(true);
         ActualizarSeleccion();
+        MarcarFilas();
         string refNombre = archivoBase;
         string evalNombre = archivoComparar;
         if (refNombre.Length == 0 || evalNombre.Length == 0)
@@ -507,10 +697,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private void MarcarFilas(string referencia = null, string evaluado = null)
     {
-        if (etiquetaBase != null)
-            etiquetaBase.text = "Referencia" + (referencia == null ? "" : $"  <color=#FF8A78>{referencia}</color>");
-        if (etiquetaEvaluado != null)
-            etiquetaEvaluado.text = "Sesión evaluada" + (evaluado == null ? "" : $"  <color=#FF8A78>{evaluado}</color>");
+        if (filaBase != null) filaBase.Error.text = referencia ?? "";
+        if (filaEvaluada != null) filaEvaluada.Error.text = evaluado ?? "";
+        if (referencia != null) inputArchivoBase?.Select();
+        else if (evaluado != null) inputArchivoComparar?.Select();
     }
 
     private void Update()
@@ -524,8 +714,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         if (saliendo) return;
         ActualizarAccion(false);
         iniciar?.Select();
-        if (anterior.Cancelado || origenAnalisis.Referencia != ArchivoSolicitado(inputArchivoBase, archivoBase) ||
-            origenAnalisis.Evaluado != ArchivoSolicitado(inputArchivoComparar, archivoComparar))
+        if (anterior.Cancelado || origenAnalisis.Referencia != ArchivoSolicitado(inputArchivoBase, archivoBase, entradaBaseConfirmada) ||
+            origenAnalisis.Evaluado != ArchivoSolicitado(inputArchivoComparar, archivoComparar, entradaEvaluadaConfirmada))
         {
             ActualizarSeleccion();
             MostrarSeleccion("Análisis cancelado. Puedes cambiar los archivos o volver a iniciar.");

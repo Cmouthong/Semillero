@@ -55,32 +55,130 @@ public static partial class VerificarPerfilEjercicio
         string sinDatos = Path.Combine(Registros(), "Sin muestras.csv");
         const string cancelar = "Cancelar análisis";
         const string iniciar = "Iniciar comparación";
+        FileStream bloqueo = null;
+        string comun = Path.Combine(Registros(), "nueva carpeta", new string('m', 85));
+        string cola = Path.Combine("tomas", new string('c', 65), "Misma toma á.csv");
+        string largaRef = Path.Combine(comun, "u0041", cola);
+        string largaEval = Path.Combine(comun, "U00000041", cola);
 
-        File.Copy(Environment.GetEnvironmentVariable("MOCAP_H024_FIXTURE"), exe, true);
-        File.WriteAllText(modo, "lento");
-        File.WriteAllBytes(otraRef, perfil.referenciaCsv.bytes);
-        File.WriteAllText(sinDatos, "Tiempo(s),Codo_Izq(deg)\n");
-        comparador.inputArchivoComparar.text = evaluado + ".ausente.csv";
-        ElegirCsv("Elegir referencia", otraRef);
-        var bloqueo = File.Open(otraRef, FileMode.Open, FileAccess.Read, FileShare.None);
-        SometerComparacion(iniciar);
-        EsperarAnalisis(ArchivosInvalidos);
+        VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+        ElegirCsv("Elegir referencia", null);
+        ElegirCsv("Elegir sesión evaluada", null);
+        VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+        Exigir(comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluado &&
+            EventSystem.current.currentSelectedGameObject.name == "Elegir sesión evaluada",
+            "Cancelar el selector no conservó la precarga o el foco.");
+
+        var campoEvaluado = comparador.inputArchivoComparar;
+        campoEvaluado.ActivateInputField();
+        Siguiente(Comparacion, EditarYCancelar);
+
+        void EditarYCancelar()
+        {
+            Exigir(campoEvaluado.isFocused, "No empezó la edición de la ruta precargada.");
+            campoEvaluado.text = evaluado + ".borrador.csv";
+            Exigir(comparador.archivoComparar == evaluado, "El borrador cambió el archivo antes de confirmarlo.");
+            VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+            UnityEditor.EditorGUIUtility.QueueGameViewInputEvent(Event.KeyboardEvent("escape"));
+            Siguiente(Comparacion, ConfirmarOtraRuta);
+        }
+
+        void ConfirmarOtraRuta()
+        {
+            Exigir(!campoEvaluado.isFocused && campoEvaluado.wasCanceled &&
+                campoEvaluado.text == evaluado && comparador.archivoComparar == evaluado,
+                "Escape no restauró la ruta de Captura.");
+            VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+            campoEvaluado.ActivateInputField();
+            Siguiente(Comparacion, () =>
+            {
+                Exigir(campoEvaluado.isFocused, "No se reactivó la edición después de Escape.");
+                string editada = evaluado + ".editada.csv";
+                campoEvaluado.text = editada;
+                UnityEditor.EditorGUIUtility.QueueGameViewInputEvent(Event.KeyboardEvent("return"));
+                Siguiente(Comparacion, () =>
+                {
+                    Exigir(!campoEvaluado.isFocused && !campoEvaluado.wasCanceled &&
+                        campoEvaluado.text == editada && comparador.archivoComparar == editada,
+                        "Enter no confirmó la ruta editada.");
+                    VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Ruta escrita");
+                    ProbarRutasHomónimas();
+                });
+            });
+        }
+
+        void ProbarRutasHomónimas()
+        {
+            ElegirCsv("Elegir referencia", largaRef);
+            campoEvaluado.text = largaEval;
+            VerificarOrigenes("Archivo elegido", "Ruta escrita");
+            foreach (string nombre in new[] { "Referencia", "Sesión evaluada" })
+                VerificarTextoVisible(Rotulo("Archivo de " + nombre));
+            VerificarRuta(comparador.inputArchivoBase, largaRef);
+            VerificarRuta(campoEvaluado, largaEval);
+            Exigir(Rotulo("Archivo de Referencia").GetParsedText() == "Misma toma á.csv" &&
+                Rotulo("Archivo de Sesión evaluada").GetParsedText() == "Misma toma á.csv" &&
+                CarpetaVisible("Referencia").Contains("/u0041/tomas/") &&
+                CarpetaVisible("Sesión evaluada").Contains("/U00000041/tomas/") &&
+                comparador.archivoBase == largaRef && comparador.archivoComparar == largaEval,
+                "Las rutas largas ocultaron un nombre o la parte distinta de los directorios, o se alteró la selección.");
+            ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"archivos-homonimos-{TamanoOverlay}.png"));
+            Siguiente(Comparacion, ProbarArchivosInvalidos);
+        }
+
+        static void VerificarRuta(TMP_InputField campo, string original)
+        {
+            campo.textComponent.ForceMeshUpdate();
+            string rutaDibujada = campo.textComponent.GetParsedText().TrimEnd('\u200B');
+            Exigir(campo.text == original && campo.textComponent.textInfo.lineCount == 1 &&
+                rutaDibujada == original.Replace('\\', '/'),
+                $"El campo no conservó y mostró la ruta completa: «{rutaDibujada}».");
+            const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
+            campo.ProcessEvent(Event.KeyboardEvent("^a"));
+            string paraCopiar = (string)typeof(TMP_InputField).GetMethod("GetSelectedString", privado).Invoke(campo, null);
+            Exigir(paraCopiar == original, "La selección que usa Copiar no contiene la ruta original.");
+        }
+
+        void ProbarArchivosInvalidos()
+        {
+            comparador.inputArchivoBase.text = "";
+            ElegirCsv("Elegir referencia", null);
+            VerificarOrigenes("", "Ruta escrita");
+            Exigir(comparador.archivoBase == "" && Rotulo("Archivo de Referencia").text == "Sin archivo" &&
+                comparador.inputArchivoComparar.text == largaEval, "Vaciar la referencia alteró la fila evaluada.");
+            comparador.inputArchivoComparar.text = "";
+            Exigir(Rotulo("Archivo de Sesión evaluada").text == "Sin archivo", "No se vació el evaluado.");
+
+            File.Copy(Environment.GetEnvironmentVariable("MOCAP_H024_FIXTURE"), exe, true);
+            File.WriteAllText(modo, "lento");
+            File.WriteAllBytes(otraRef, perfil.referenciaCsv.bytes);
+            File.WriteAllText(sinDatos, "Tiempo(s),Codo_Izq(deg)\n");
+            comparador.inputArchivoComparar.text = evaluado + ".ausente.csv";
+            ElegirCsv("Elegir referencia", otraRef);
+            bloqueo = File.Open(otraRef, FileMode.Open, FileAccess.Read, FileShare.None);
+            SometerComparacion(iniciar);
+            EsperarAnalisis(ArchivosInvalidos);
+        }
 
         void ArchivosInvalidos()
         {
             bloqueo.Dispose();
-            var referenciaMarcada = Rotulo("Referencia");
-            var evaluadaMarcada = Rotulo("Sesión evaluada");
-            referenciaMarcada.ForceMeshUpdate();
-            evaluadaMarcada.ForceMeshUpdate();
+            var referenciaMarcada = Rotulo("Error de Referencia");
+            var evaluadaMarcada = Rotulo("Error de Sesión evaluada");
+            VerificarTextoVisible(referenciaMarcada);
+            VerificarTextoVisible(evaluadaMarcada);
             string refVisible = referenciaMarcada.GetParsedText();
             string evalVisible = evaluadaMarcada.GetParsedText();
             Exigir(refVisible.Contains("No se puede abrir") && evalVisible.Contains("No se encontró") &&
-                !refVisible.Contains("<color") && !evalVisible.Contains("<color") &&
-                referenciaMarcada.textBounds.size.x <= referenciaMarcada.rectTransform.rect.width &&
-                evaluadaMarcada.textBounds.size.x <= evaluadaMarcada.rectTransform.rect.width,
+                EventSystem.current.currentSelectedGameObject == comparador.inputArchivoBase.gameObject,
                 $"La UI no atribuyó cada error de archivo a su fila. Referencia: «{refVisible}»; evaluada: «{evalVisible}».");
             ElegirCsv("Elegir sesión evaluada", evaluado);
+            Exigir(referenciaMarcada.text == refVisible && evaluadaMarcada.text == "",
+                "Corregir una fila borró el diagnóstico de la otra.");
+            ElegirCsv("Elegir referencia", null);
+            Exigir(referenciaMarcada.text == refVisible &&
+                EventSystem.current.currentSelectedGameObject.name == "Elegir referencia",
+                "Cancelar no conservó el diagnóstico y el foco del selector.");
             comparador.inputArchivoBase.text = referencia;
             LanzarLento((padre, hijo, temporal) =>
             {
@@ -111,9 +209,8 @@ public static partial class VerificarPerfilEjercicio
                     EsperarAnalisis(() =>
                     {
                         VerificarCierre(padre, hijo, temporal);
+                        VerificarOrigenes("Ruta escrita · Demo del perfil: " + perfil.Nombre, "Archivo elegido");
                         Exigir(comparador.textResultados.text.Contains("Análisis cancelado") &&
-                            comparador.textResultados.text.Contains("CSV sintético") &&
-                            comparador.textResultados.text.Contains("CSV de origen:") &&
                             comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluado &&
                             EventSystem.current.currentSelectedGameObject.name == iniciar,
                             "Cancelar perdió selección, procedencia o foco.");
@@ -151,7 +248,8 @@ public static partial class VerificarPerfilEjercicio
             SometerComparacion(iniciar);
             EsperarAnalisis(() =>
             {
-                Exigir(Rotulo("Sesión evaluada").text.Contains("Revisa las muestras y los ángulos") &&
+                Exigir(Rotulo("Error de Sesión evaluada").text.Contains("Revisa las muestras y los ángulos") &&
+                    EventSystem.current.currentSelectedGameObject == comparador.inputArchivoComparar.gameObject &&
                     comparador.textResultados.text.Contains("elige otro CSV") &&
                     comparador.inputArchivoComparar.text == sinDatos,
                     $"El respaldo Python no explicó el error de datos: {comparador.textResultados.text}");
@@ -197,6 +295,7 @@ public static partial class VerificarPerfilEjercicio
             Siguiente(Comparacion, () =>
             {
                 SometerComparacion("Cambiar archivos");
+                VerificarOrigenes("Ruta escrita · Demo del perfil: " + perfil.Nombre, "Archivo elegido");
                 Exigir(comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluado &&
                     EventSystem.current.currentSelectedGameObject.name == iniciar, "Cambiar archivos perdió la selección o el foco.");
                 SalirConResultadoPendiente();
@@ -265,6 +364,7 @@ public static partial class VerificarPerfilEjercicio
                 VerificarCierre(padre, hijo, temporal);
                 File.Delete(exe);
                 Debug.Log($"[H-024] PASS Overlay {TamanoOverlay}: foco, respuesta, filas, cancelación, salida y reintento DTW");
+                Debug.Log($"[H-042] PASS archivos {TamanoOverlay}: homónimos, edición, procedencia, avisos y foco.");
                 Terminar(0);
             }
         }
@@ -302,6 +402,20 @@ public static partial class VerificarPerfilEjercicio
         }
 
         TMP_Text Rotulo(string nombre) => GameObject.Find(nombre).GetComponent<TMP_Text>();
+
+        string CarpetaVisible(string rol)
+        {
+            var carpeta = Rotulo("Carpeta de " + rol);
+            carpeta.ForceMeshUpdate();
+            return carpeta.GetParsedText();
+        }
+
+        void VerificarOrigenes(string referenciaEsperada, string evaluadaEsperada)
+        {
+            Exigir(Rotulo("Procedencia de Referencia").text == referenciaEsperada &&
+                Rotulo("Procedencia de Sesión evaluada").text == evaluadaEsperada,
+                "La procedencia no coincide con la forma de cargar los archivos.");
+        }
     }
 
     private static void VerificarCierre(Process padre, Process hijo, string temporal)

@@ -382,7 +382,8 @@ public static partial class VerificarPerfilEjercicio
                 {
                     var comparador = Buscar<ComparadorSesionesMoCap>();
                     Exigir(comparador.inputArchivoBase.text == referencia.name + ".csv" &&
-                        comparador.textResultados.text.Contains("CSV sintético"), "No se entregó o etiquetó la referencia.");
+                        TextoInicio("Procedencia de Referencia").text.StartsWith("Demo del perfil:"),
+                        "No se entregó o etiquetó la referencia.");
                     Pulsar("IrAlMenuPrincipal");
                     Siguiente(Menu, () => VerificarVariantes(indice + 1));
                 });
@@ -741,8 +742,9 @@ public static partial class VerificarPerfilEjercicio
         Exigir(comparador.archivoComparar == ruta && comparador.inputArchivoComparar.text == ruta &&
             comparador.inputArchivoBase.text == nombreReferencia &&
             ConfigurarEscenaEjercicio.LeerSeleccion() == seleccionGlobal &&
-            comparador.textResultados.text.Contains(perfil.Nombre) &&
-            comparador.textResultados.text.Contains("CSV sintético"),
+            TextoInicio("Archivo de Sesión evaluada").text == Path.GetFileName(ruta) &&
+            TextoInicio("Procedencia de Sesión evaluada").text == "Grabada en esta sesión" &&
+            TextoInicio("Procedencia de Referencia").text == "Demo del perfil: " + perfil.Nombre,
             "La comparación confundió la sesión capturada, su referencia o la selección global.");
         Exigir(!Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
             "El recorrido directo analizó automáticamente.");
@@ -762,8 +764,10 @@ public static partial class VerificarPerfilEjercicio
             Exigir(comparador.inputArchivoComparar.text == "" && comparador.archivoComparar == "" &&
                 comparador.inputArchivoBase.text == nombreReferencia &&
                 comparador.textResultados.text.Contains("Selecciona un CSV evaluado") &&
-                comparador.textResultados.text.Contains("CSV sintético") &&
-                !comparador.textResultados.text.Contains("CSV de origen:") &&
+                GameObject.Find("Aviso sintético") != null &&
+                TextoInicio("Procedencia de Sesión evaluada").text == "" &&
+                TextoInicio("Error de Sesión evaluada").text == "Selecciona un CSV." &&
+                EventSystem.current.currentSelectedGameObject == comparador.inputArchivoComparar.gameObject &&
                 !Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                 "Borrar el evaluado no detuvo el análisis o alteró la referencia.");
             ElegirCsv("Elegir sesión evaluada", ruta);
@@ -778,7 +782,10 @@ public static partial class VerificarPerfilEjercicio
             Exigir(string.IsNullOrWhiteSpace(comparador.inputArchivoBase.text) && comparador.archivoBase == "" &&
                 comparador.inputArchivoComparar.text == ruta && comparador.archivoComparar == ruta &&
                 comparador.textResultados.text.Contains("Selecciona un CSV de referencia") &&
-                !comparador.textResultados.text.Contains("CSV sintético") &&
+                GameObject.Find("Aviso sintético") == null &&
+                TextoInicio("Procedencia de Sesión evaluada").text == "Archivo elegido" &&
+                TextoInicio("Error de Referencia").text == "Selecciona un CSV." &&
+                EventSystem.current.currentSelectedGameObject == comparador.inputArchivoBase.gameObject &&
                 !Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                 "Borrar la referencia no detuvo el análisis, dejó su aviso sintético o cambió la ruta evaluada.");
             comparador.inputArchivoComparar.text = "";
@@ -787,7 +794,7 @@ public static partial class VerificarPerfilEjercicio
                 "Si faltan ambos archivos, deben identificarse ambos campos.");
             comparador.inputArchivoComparar.text = ruta;
             comparador.inputArchivoBase.text = nombreReferencia;
-            Exigir(comparador.textResultados.text.Contains("CSV sintético"), "No volvió el aviso al elegir el CSV del perfil.");
+            Exigir(GameObject.Find("Aviso sintético") != null, "No volvió el aviso al elegir el CSV del perfil.");
             SometerComparacion("Iniciar comparación");
             EsperarAnalisis(VerificarResultadoDirecto);
         }
@@ -819,7 +826,9 @@ public static partial class VerificarPerfilEjercicio
             ElegirCsv("Elegir referencia", null);
             ElegirCsv("Elegir sesión evaluada", null);
             Exigir(comparador.inputArchivoBase.text == otraReferencia && comparador.inputArchivoComparar.text == otroEvaluado &&
-                !comparador.textResultados.text.Contains("CSV sintético"),
+                GameObject.Find("Aviso sintético") == null &&
+                TextoInicio("Procedencia de Referencia").text == "Archivo elegido" &&
+                TextoInicio("Procedencia de Sesión evaluada").text == "Archivo elegido",
                 "El selector perdió una ruta absoluta o confundió la referencia real con el ejemplo de igual nombre.");
             Pulsar("ActivarAccionComparacion");
             EsperarAnalisis(VerificarSustitutos);
@@ -936,7 +945,10 @@ public static partial class VerificarPerfilEjercicio
                 GameObject.Find("Iniciar comparación").GetComponent<Button>() };
         var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Aviso sintético",
             "Grafico de similitud", "Panel del reporte" } :
-            new[] { "Identidad", "Título de la vista", "Aviso sintético", "Referencia", "Sesión evaluada", "Estado de la selección" };
+            new[] { "Identidad", "Título de la vista", "Aviso sintético", "Referencia", "Sesión evaluada",
+                "Archivo de Referencia", "Archivo de Sesión evaluada", "Carpeta de Referencia", "Carpeta de Sesión evaluada",
+                "Procedencia de Referencia", "Procedencia de Sesión evaluada", "Error de Referencia", "Error de Sesión evaluada",
+                "Estado de la selección" };
         var rotulos = etiquetas.Select(nombre => GameObject.Find(nombre).GetComponent<RectTransform>()).ToArray();
         var zonas = selectores.Select(c => (RectTransform)c.transform).Concat(rotulos).ToArray();
 

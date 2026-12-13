@@ -168,6 +168,7 @@ if ($VerificarOverlayCaptura) {
             -not (Select-String -Path $log -Pattern "[H-023] PASS Connection $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-038] PASS Captura $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-041] PASS tarjeta y detalle $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-042] PASS precarga desde Captura $size" -SimpleMatch -Quiet) -or
             (-not $OmitirMontaje -and -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet))) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
@@ -175,6 +176,7 @@ if ($VerificarOverlayCaptura) {
         Write-Host "[H-023] PASS Connection $size"
         Write-Host "[H-038] PASS Captura $size"
         Write-Host "[H-041] PASS tarjeta y detalle $size"
+        Write-Host "[H-042] PASS precarga desde Captura $size"
         if (-not $OmitirMontaje) { Write-Host "[H-025] PASS Captura $size" }
     }
 }
@@ -201,9 +203,11 @@ if ($VerificarOverlayComparacion) {
         $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
             $testArgs + @('-mocapComparacionOverlay', $size)
         $code = Invoke-OverlayUnity $arguments
-        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet)) {
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-042] PASS archivos $size" -SimpleMatch -Quiet)) {
             throw "Comparacion Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-024] PASS Overlay $size"
+        Write-Host "[H-042] PASS archivos $size"
     }
 }

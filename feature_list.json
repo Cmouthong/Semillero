@@ -581,8 +581,9 @@
       "title": "Mostrar nombre y procedencia de cada CSV en Comparación",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#análisis-y-recuperación-en-comparación-h-024"],
+      "status": "done",
+      "notes": "Revisión aprobada: rutas editables, origen por fila, homónimos, cancelación y precarga exacta en tres tamaños; ambos selectores verificados en Player Windows x64.",
+      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#análisis-y-recuperación-en-comparación-h-024", "progress/impl_H-042.md", "progress/review_H-042.md"],
       "acceptance": [
         "Cada fila distingue rol, nombre de archivo, procedencia, error y acción; las rutas largas no esconden el nombre y dos nombres iguales se distinguen por su ubicación.",
         "El usuario puede consultar la ruta completa y mantener la edición manual. Vaciar una fila solo borra ese archivo; cancelar selector o análisis conserva las dos rutas y su procedencia.",

@@ -71,6 +71,12 @@ Al iniciar, se lee **Analizando las sesiones…** junto a **Cancelar análisis**
 
 Si un archivo falta o no se puede abrir, la fila indica cuál debes corregir. Si el analizador rechaza los datos, revisa que los CSV tengan muestras con ángulos y columnas en común. Si falla el auxiliar autónomo y el script de respaldo está presente, SINCO prueba Python; un fallo de ambos deja disponibles las dos selecciones. Los detalles técnicos quedan en el log de Unity con la etiqueta `[COMPARADOR]`.
 
+## Archivos de Comparación (H-042)
+
+Cada fila muestra el rol, el nombre del CSV, la carpeta y cómo se cargó: desde el perfil, desde Captura, con el selector o mediante la edición del campo. Una referencia embebida de demostración se indica como **Demo del perfil**. Si dos CSV tienen el mismo nombre, la vista destaca la parte de la carpeta que los distingue, aunque esté en un directorio intermedio.
+
+El campo **Ruta** sigue editable. Muestra `/` como separador y se desplaza horizontalmente al mover el cursor. Para copiar la ruta original completa, enfoca el campo y usa **Ctrl+A** y **Ctrl+C**. **Enter** o salir del campo confirma la edición; **Escape** restaura la ruta y su procedencia. Al confirmar un campo vacío se quita solo ese archivo. Para una referencia incluida en el perfil, el campo contiene su nombre, ya que el CSV no tiene una ruta en disco para seleccionar. Cancelar el selector mantiene la fila y devuelve el foco a su botón. Cancelar el análisis o elegir **Cambiar archivos** en Resultados deja ambas selecciones y sus orígenes tal como estaban. Un error de CSV lleva el foco al campo de la primera fila afectada.
+
 ## Ayuda junto a la acción (H-025)
 
 Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás. En Resultados, la explicación breve está junto a las barras y el aviso de referencia sintética conserva su lugar.

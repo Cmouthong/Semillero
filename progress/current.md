@@ -1,12 +1,13 @@
 # Sesión actual
 
+- **H-042 cerrada:** Comparación muestra nombre, procedencia y ubicación de cada CSV. Pasaron edición, cancelación, foco y precarga exacta en tres tamaños, además de ambos selectores nativos en Player Windows x64. [Resultados](impl_H-042.md) · [Revisión](review_H-042.md).
 - **H-041 cerrada:** Captura muestra el nombre y estado de cada segmento; MAC, cuaterniones y temperatura están en **Detalles del sensor**. Pasaron foco, montaje y continuidad del CSV en tres tamaños. [Resultados](impl_H-041.md) · [Revisión](review_H-041.md).
 - **H-040 cerrada:** la política de intervalo y vigencia se prueba sin escena desde `Conexion`. La comparación con H-039 cumplió los presupuestos y el ensayo de sesiones largas caracterizó la pérdida de precisión del timestamp sin cambiar el protocolo. [Resultados](impl_H-040.md) · [Revisión](review_H-040.md).
 - **H-039 cerrada:** dos tomas de 60 s con seis nodos simulados en el Player guardaron sus CSV. Quedaron registrados latencia hasta la pose, p95 de fotograma, descartes observables, memoria y las tres cadencias del flujo. [Resultados y presupuestos](impl_H-039.md) · [Revisión](review_H-039.md).
 - **H-038 cerrada:** Preparación separa receptor y sensores y permite enfocar la primera fila sin señal. Captura distingue la señal actual de la última toma y destaca la acción disponible. Pasaron recuperación, guardado y foco en tres tamaños. [Revisión](review_H-038.md).
 - **H-037 cerrada:** la política de continuidad y corte se comprueba sin escena. Captura simulada conservó el tramo válido, el reintento y el traspaso a Comparación en tres tamaños. [Revisión](review_H-037.md).
 - **H-036 cerrada:** `829b1f4` queda como referencia de ambos planes. Pasaron captura nominal, pérdida de señal, reintento y comparación en el Editor; se conservaron capturas y navegación por flechas en tres tamaños. [Revisión](review_H-036.md).
-- **Plan de usabilidad y front end:** [secuencia](../docs/plan-usabilidad-frontend.md). Sigue H-042: mostrar el nombre y la procedencia de cada CSV en Comparación.
+- **Plan de usabilidad y front end:** [secuencia](../docs/plan-usabilidad-frontend.md). Sigue H-043: mostrar juntas similitud, cobertura y duraciones en Resultados.
 - **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). Con la etapa 2 cerrada, sigue la etapa 3: una variante de ejercicio definida por assets (H-047) y el trabajo visual de H-041–H-046.
 - **H-035 cerrada:** `calcular_dtw.py` devuelve resultados estructurados que el script usa para el informe y las gráficas. Pasaron cálculo directo, suite integral con Python y el auxiliar de Windows, y copia del respaldo desde el Editor. [Revisión](review_H-035.md).
 - **H-034 cerrada:** Captura reutiliza las asignaciones normalizadas y actualiza los textos cuando cambia su estado. La mediana del tramo de presentación bajó un 48–53 % con señal parcial simulada; pasaron tres resoluciones. [Revisión](review_H-034.md).

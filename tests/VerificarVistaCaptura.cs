@@ -1099,9 +1099,15 @@ public static partial class VerificarPerfilEjercicio
                 Siguiente(Comparacion, () =>
                 {
                     var destino = Buscar<ComparadorSesionesMoCap>();
-                    Exigir(destino.archivoComparar == ruta && contenido.SequenceEqual(File.ReadAllBytes(ruta)) &&
-                        destino.inputArchivoBase.text == ConfigurarEscenaEjercicio.LeerSeleccion().referenciaCsv.name + ".csv",
+                    var perfil = ConfigurarEscenaEjercicio.LeerSeleccion();
+                    Exigir(destino.archivoComparar == ruta && destino.inputArchivoComparar.text == ruta &&
+                        contenido.SequenceEqual(File.ReadAllBytes(ruta)) &&
+                        destino.inputArchivoBase.text == perfil.referenciaCsv.name + ".csv" &&
+                        TextoInicio("Archivo de Sesión evaluada").text == Path.GetFileName(ruta) &&
+                        TextoInicio("Procedencia de Sesión evaluada").text == "Grabada en esta sesión" &&
+                        TextoInicio("Procedencia de Referencia").text == "Demo del perfil: " + perfil.Nombre,
                         "Comparación recibió otro CSV u otro perfil.");
+                    Debug.Log($"[H-042] PASS precarga desde Captura {TamanoOverlay}: rutas, bytes y procedencia.");
                     Debug.Log($"[H-023] PASS Connection {TamanoOverlay}");
                     Debug.Log($"[H-038] PASS Captura {TamanoOverlay}: señal, foco, acción principal y CSV.");
                     Pulsar("IrAlMenuPrincipal");

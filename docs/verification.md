@@ -136,6 +136,10 @@ Para repetir Comparación en esos tres tamaños efectivos, añade `-VerificarOve
 
 En el resultado del análisis, el mismo recorrido verifica que la ayuda de similitud angular sea legible y no cubra el aviso de referencia sintética.
 
+Para H-042, `-VerificarOverlayComparacion` exige también `[H-042] PASS archivos` en los tres tamaños y guarda `archivos-homonimos-*.png`. El banco coteja el texto renderizado para las carpetas `u0041` y `U00000041` y la ruta original seleccionada por **Copiar**. Envía **Escape** y **Enter** a Game View con el campo activado para comprobar la restauración de la procedencia y la confirmación de otra ruta, además del borrado aislado, la cancelación y el retorno desde Resultados y los avisos por fila. El recorrido base comprueba la precarga exacta desde **Comparar esta sesión**; `-VerificarOverlayCaptura` exige además `[H-042] PASS precarga desde Captura` en los tres tamaños y coteja la ruta, los bytes del CSV y la procedencia mostrada.
+
+El selector se prueba aparte en un Player Windows x64 temporal, con los botones **Elegir referencia** y **Elegir sesión evaluada**. En cada diálogo cancela, selecciona un CSV y vuelve a cancelar; comprueba el foco de vuelta, la ruta exacta, el nombre y la procedencia de ambas filas. Usa dos copias de un CSV con el mismo nombre en carpetas distintas y una identidad de prueba para las preferencias. El banco del Editor sustituye únicamente el retorno del selector dentro de su copia aislada y no acredita esta prueba nativa.
+
 Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
 
 ### Línea base de Captura con seis nodos simulados (H-039)
