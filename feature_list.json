@@ -525,8 +525,9 @@
       "title": "Separar señal actual y última toma en Preparación y Captura",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/app_flow.md#recuperación-del-receptor-h-023"],
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron el acceso a la primera fila sin señal, la jerarquía de acciones, el reintento y el traspaso del CSV en tres tamaños.",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/app_flow.md#recuperación-del-receptor-h-023", "progress/impl_H-038.md", "progress/review_H-038.md"],
       "acceptance": [
         "Preparación distingue receptor, tráfico válido y sensores asignados; una MAC sin asignar puede producir Recibe tramas y 0 de 6 en línea a la vez. Ver sensores sin señal lleva y enfoca la primera fila afectada sin reordenar, cambiar asignaciones ni perder ediciones.",
         "Captura distingue señal actual y último intento en la misma vista. Destaca Grabar, Detener, Reintentar CSV o Comparar esta sesión según el estado, sin ocultar acciones de recuperación permitidas ni cambiar las reglas de grabación.",

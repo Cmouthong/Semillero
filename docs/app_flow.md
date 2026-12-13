@@ -55,9 +55,15 @@ Las tres entregas comparten la paleta del piloto, **Barlow Semi Condensed** para
 
 ## Recuperación del receptor (H-023)
 
-En Preparación puedes escribir el COM o elegirlo de la lista. **Reintentar puerto** prueba esa selección; **Guardar e iniciar** la guarda. Si el puerto falla, SINCO mantiene el nombre elegido. Un puerto abierto puede estar esperando tramas válidas o recibir tramas de un nodo sin asignar; ninguno de esos casos habilita la grabación.
+En Preparación puedes escribir el COM o elegirlo de la lista. **Reintentar puerto** prueba esa selección; **Guardar e iniciar** la guarda. Si el puerto falla, SINCO mantiene el nombre elegido. Un puerto abierto puede estar esperando tramas válidas o recibir tramas de un nodo sin asignar; en ambos casos, la toma solo puede empezar cuando hay señal de un sensor asignado.
 
 En Captura, **Reintentar puerto** vuelve a probar el mismo COM fuera de la grabación y del cierre de vídeo. El estado de señal cuenta los sensores asignados en línea. Si falta uno, indica su segmento; si faltan varios, sus tarjetas en la lista muestran **Sin señal**. Para elegir otro COM, usa **Reiniciar** y vuelve a Preparación.
+
+## Señal actual y última toma (H-038)
+
+En Preparación, **Receptor USB** indica el estado del COM y si llegan tramas válidas. **Sensores asignados** muestra cuántas asignaciones válidas tienen señal. Por ejemplo, «Recibe tramas» y «0 de 6 en línea» pueden aparecer juntos cuando transmite un nodo sin asignar. Con el puerto abierto, **Ver sensores sin señal** desplaza la lista y enfoca la primera MAC válida sin señal, en el orden actual y sin modificar las ediciones. Los errores de asignación aparecen junto al campo correspondiente.
+
+En Captura, **Señal actual** y **Última toma o intento** se leen por separado. Si vuelve la señal después de un intento fallido, el aviso sigue describiendo ese intento. La acción principal cambia entre **Grabar**, **Detener**, **Reintentar CSV** y **Comparar esta sesión**. Si se ofrece comparar el CSV guardado, **Grabar nueva** sigue disponible como acción secundaria. Si falla la escritura, también puedes **Descartar CSV**.
 
 ## Análisis y recuperación en Comparación (H-024)
 

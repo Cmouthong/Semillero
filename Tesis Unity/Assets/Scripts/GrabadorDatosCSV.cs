@@ -30,7 +30,8 @@ public class GrabadorDatosCSV : MonoBehaviour
     public bool SinCargaExterna { get; set; }
     public string RutaSesionGuardada { get; private set; }
     internal bool SesionGuardadaComparable => RutaSesionGuardada != null && columnasAngulosActivas.Count > 0;
-    public string EstadoGrabacion { get; private set; } = "Lista para grabar";
+    internal const string ListaParaGrabar = "Lista para grabar";
+    public string EstadoGrabacion { get; private set; } = ListaParaGrabar;
     public bool Guardando => guardado != null;
     public bool PuedeReintentarGuardado => !estaGrabando && !Guardando && toma != null;
     public bool Ocupado => estaGrabando || Guardando;

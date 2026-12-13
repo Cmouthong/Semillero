@@ -250,3 +250,7 @@
 ## 2026-12-12 — Continuidad y corte de la toma (H-037)
 
 - `ContinuidadToma` decide si se continúa o se recorta la toma con los relojes y lecturas que le entrega el grabador. Pasaron las pruebas sin escena del límite de 250 ms y las pérdidas de señal y orientación, y el banco de Captura en tres tamaños conservó las columnas, el tramo válido, el reintento y el traspaso exacto a Comparación. Evidencia: `progress/impl_H-037.md` y `progress/review_H-037.md`.
+
+## 2026-12-12 — Señal actual y última toma (H-038)
+
+- Preparación separa el receptor de los sensores y enfoca la primera asignación sin señal sin modificar el borrador. Captura separa la señal actual del estado de la toma y destaca la acción correspondiente. Pasó el banco en tres tamaños con 0, 1, 5 y 6 sensores, recuperación, reintento y traspaso exacto a Comparación. Evidencia: `progress/impl_H-038.md` y `progress/review_H-038.md`.

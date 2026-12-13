@@ -148,11 +148,13 @@ if ($VerificarOverlayCaptura) {
         $code = Invoke-OverlayUnity $arguments
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-023] PASS Connection $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-038] PASS Captura $size" -SimpleMatch -Quiet) -or
             (-not $OmitirMontaje -and -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet))) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-022] PASS Overlay $size"
         Write-Host "[H-023] PASS Connection $size"
+        Write-Host "[H-038] PASS Captura $size"
         if (-not $OmitirMontaje) { Write-Host "[H-025] PASS Captura $size" }
     }
 }

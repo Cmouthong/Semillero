@@ -220,6 +220,20 @@ public static partial class VerificarPerfilEjercicio
 
     private static void ProbarAsignacionesPerfil(GestorConfiguracionInicial gestor, Action continuar)
     {
+        PuertoSerieSimulado.Fragmentos.Enqueue(TramaICM("02:00:00:00:FF:11"));
+        EsperarEnCaptura(() => gestor.textoEstado.text.Contains("Recibe tramas"), () =>
+        {
+            Exigir(TextoInicio("Señal en preparación").text == "0 de 6 en línea",
+                "Preparación contó una MAC ajena entre las asignadas.");
+            VerificarTextoVisible(TextoInicio("Señal en preparación"));
+            VerificarTextoVisible(TextoInicio("Ayuda de señal en preparación"));
+            TomarPNG("preparacion-sin-senal");
+            Siguiente(Captura, () => ProbarDuplicadosPerfil(gestor, continuar));
+        }, "tráfico sin asignar en Preparación");
+    }
+
+    private static void ProbarDuplicadosPerfil(GestorConfiguracionInicial gestor, Action continuar)
+    {
         var filas = gestor.contenedorFilas.GetComponentsInChildren<FilaConfiguracionSensor>();
         string[] valores = filas.Select(fila => fila.inputFieldMac.text).ToArray();
         foreach (var fila in filas) fila.inputFieldMac.text = valores[0].Replace(":", "-").ToLowerInvariant();
@@ -227,7 +241,8 @@ public static partial class VerificarPerfilEjercicio
         EsperarEnCaptura(() => gestor.sistemaConexion.UltimaVezVisto.ContainsKey(valores[0]) &&
             filas.All(fila => EstadoFila(fila).text == "Duplicada"), () =>
         {
-            Exigir(!gestor.textoEstado.text.Contains("En línea") && gestor.textoEstado.text.Contains("Corrige"),
+            Exigir(TextoInicio("Señal en preparación").text == "0 de 0 en línea" &&
+                TextoInicio("Ayuda de señal en preparación").text.Contains("Corrige"),
                 "Un único nodo duplicado se presentó como señal del perfil completo.");
             VerificarTextoVisible(EstadoFila(filas[0]));
             Pulsar("GuardarCambiosEIniciar");
@@ -240,13 +255,73 @@ public static partial class VerificarPerfilEjercicio
             EsperarEnCaptura(() => EstadoFila(filas[0]).text == "En línea" &&
                 filas.Skip(1).All(fila => EstadoFila(fila).text == "Sin señal"), () =>
             {
-                Exigir(gestor.textoEstado.text.Contains("Señal parcial · 1/6"),
-                    "Preparación no distinguió las filas válidas de los segmentos faltantes.");
+                Exigir(TextoInicio("Señal en preparación").text == "1 de 6 en línea",
+                     "Preparación no distinguió las filas válidas de los segmentos faltantes.");
                 VerificarTextoVisible(EstadoFila(filas[1]));
-                gestor.inputPuertoCOM.Select();
-                continuar();
+                ProbarAtajoSenal(gestor, filas, continuar);
             }, "los segmentos faltantes de Preparación");
         }, "las seis filas del perfil marcadas como duplicadas");
+    }
+
+    private static void ProbarAtajoSenal(GestorConfiguracionInicial gestor, FilaConfiguracionSensor[] filas, Action continuar)
+    {
+        var atajo = GameObject.Find("Ver sensores sin señal").GetComponent<Button>();
+        var destino = filas.Last().inputFieldMac;
+        string anterior = destino.text;
+        destino.text = "02:00:00:00:00:37";
+        var valores = filas.Select(fila => fila.inputFieldMac.text).ToArray();
+        int intentos = PuertoSerieSimulado.Intentos.Count;
+        var lista = gestor.contenedorFilas.GetComponentInParent<ScrollRect>();
+        lista.verticalNormalizedPosition = 1f;
+        PuertoSerieSimulado.FlujoContinuo = string.Concat(valores.Take(5).Select(TramaICM));
+        EsperarEnCaptura(() => TextoInicio("Señal en preparación").text == "5 de 6 en línea", () =>
+        {
+            Canvas.ForceUpdateCanvases();
+            Exigir(!Contiene(RectEnPantalla(lista.viewport), RectEnPantalla((RectTransform)destino.transform)),
+                "La prueba no comenzó con la primera fila afectada fuera del viewport.");
+            VerificarPuntero(atajo);
+            VerificarTextoVisible(atajo.GetComponentInChildren<TMP_Text>());
+            GameObject.Find("Reintentar puerto").GetComponent<Button>().Select();
+            MoverFoco(MoveDirection.Down, atajo);
+            VerificarFocoVisible(atajo);
+            SometerFoco(atajo);
+            ComprobarDestino();
+            lista.verticalNormalizedPosition = 1f;
+            atajo.onClick.Invoke();
+            ComprobarDestino();
+            TomarPNG("preparacion-atajo");
+            Siguiente(Captura, () =>
+            {
+                atajo.Select();
+                PuertoSerieSimulado.FlujoContinuo = string.Concat(valores.Select(TramaICM));
+                EsperarEnCaptura(() => TextoInicio("Señal en preparación").text == "6 de 6 en línea", () =>
+                {
+                    VerificarFocoVisible(atajo);
+                    SometerFoco(atajo);
+                    VerificarFocoVisible(atajo);
+                    Exigir(PuertoSerieSimulado.Intentos.Count == intentos, "El atajo abrió un puerto.");
+                    TomarPNG("preparacion-completa");
+                    Siguiente(Captura, () =>
+                    {
+                        PuertoSerieSimulado.FlujoContinuo = null;
+                        destino.text = anterior;
+                        filas[0].inputFieldMac.Select();
+                        gestor.inputPuertoCOM.Select();
+                        continuar();
+                    });
+                }, "los seis sensores sin mover el foco");
+            });
+        }, "la última fila como única asignación sin señal");
+
+        void ComprobarDestino()
+        {
+            VerificarFocoVisible(destino);
+            Exigir(!destino.isFocused && Contiene(RectEnPantalla(lista.viewport), RectEnPantalla((RectTransform)destino.transform)) &&
+                gestor.contenedorFilas.GetComponentsInChildren<FilaConfiguracionSensor>().SequenceEqual(filas) &&
+                filas.Select(fila => fila.inputFieldMac.text).SequenceEqual(valores) &&
+                PlayerPrefs.GetString("MoCap_COM") == PuertoSerieSimulado.Ausente,
+                "El atajo dejó la fila recortada, abrió el editor, reordenó las filas o cambió las ediciones.");
+        }
     }
 
     private static TMP_Text EstadoFila(FilaConfiguracionSensor fila) =>
@@ -594,6 +669,7 @@ public static partial class VerificarPerfilEjercicio
         VerificarTextoVisible(TextoInicio("Paso Captura"));
         VerificarTextoVisible(GameObject.Find("Izquierda").GetComponentInChildren<TMP_Text>());
         VerificarFocoVisible(registro);
+        VerificarAccion(registro, "Grabar", new Color32(101, 216, 241, 255));
         Rect posicion = RectEnPantalla((RectTransform)registro.transform);
         Exigir(TextoInicio("Estado de señal").text == "Sin señal · 0/6", "Falta el aviso sin señal.");
         var estadoPuerto = TextoInicio("Estado del puerto en captura");
@@ -669,6 +745,10 @@ public static partial class VerificarPerfilEjercicio
                     var ayuda = TextoInicio("Ayuda de señal");
                     string faltante = slots[5].Nombre;
                     Exigir(ayuda.text.Contains(faltante), "La señal parcial no identificó el segmento faltante.");
+                    Exigir(TextoInicio("Título de toma").text == "Última toma o intento" &&
+                        TextoGuardado().Contains("Sin señal") && EventSystem.current.currentSelectedGameObject == registro.gameObject,
+                        "La recuperación borró el resultado anterior o cambió el foco.");
+                    VerificarTextoVisible(TextoInicio("Estado de guardado"));
                     VerificarTextoVisible(ayuda);
                     var lista = Buscar<GestorUI_MoCap>().contenedorPaneles.GetComponentInParent<ScrollRect>();
                     lista.verticalNormalizedPosition = 0f;
@@ -679,7 +759,7 @@ public static partial class VerificarPerfilEjercicio
                     VerificarTextoVisible(tarjeta.tituloTexto);
                     VerificarTextoVisible(tarjeta.datosTexto);
                     TomarPNG("parcial");
-                    ComprobarCambiosDeSenal(slots, ayuda, () =>
+                    Siguiente(Captura, () => ComprobarCambiosDeSenal(slots, ayuda, () =>
                     {
                         PuertoSerieSimulado.FlujoContinuo = string.Concat(slots.Take(5).Select(slot => TramaICM(slot.MacAddress)));
                         EsperarEnCaptura(() => slots.Take(5).All(slot =>
@@ -697,7 +777,7 @@ public static partial class VerificarPerfilEjercicio
                                     "señal completa tras una trama fragmentada");
                             });
                         }, "señal fresca de los cinco sensores al iniciar la toma");
-                    });
+                    }));
                 }, "cinco sensores asignados en línea");
             });
         }
@@ -752,6 +832,9 @@ public static partial class VerificarPerfilEjercicio
 
         void ComprobarCompleta()
         {
+            VerificarAccion(registro, "Detener", new Color32(255, 138, 120, 255));
+            VerificarTextoVisible(TextoInicio("Estado de guardado"));
+            TomarPNG("grabando");
             Exigir(!reintentar.interactable &&
                 grabador.textoBotonGrabacion.text == "Detener" &&
                 posicion == RectEnPantalla((RectTransform)registro.transform),
@@ -794,20 +877,51 @@ public static partial class VerificarPerfilEjercicio
             EsperarEnCaptura(() => conexion.SensoresActivos.ContainsKey(marca), () =>
             {
                 Exigir(conexion.UltimaVezVisto[mac] == ultima, "Una trama mal formada renovó una asignación activa.");
+                GuardadoCsvSimulado.FallarSiguiente = true;
                 PuertoSerieSimulado.FlujoContinuo = null;
                 PuertoSerieSimulado.Desconectado = true;
-                EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled && PuertoSerieSimulado.Abiertos == 0, CompararTramo,
-                    "guardado del tramo ante desconexión total");
+                EsperarEnCaptura(() => GuardadoCsvSimulado.Temporal != null, () =>
+                {
+                    string temporal = GuardadoCsvSimulado.Temporal;
+                    byte[] contenido;
+                    try { contenido = File.ReadAllBytes(temporal); }
+                    finally { GuardadoCsvSimulado.PermitirPublicacion.Set(); }
+                    EsperarEnCaptura(() => grabador.PuedeReintentarGuardado, () => ReintentarTramo(temporal, contenido),
+                        "la acción de reintento tras el fallo simulado");
+                }, "el CSV temporal del tramo ante desconexión total");
             }, "consumo de las tramas inválidas en un slot que ya tenía señal");
         }
 
-        void CompararTramo()
+        void ReintentarTramo(string temporal, byte[] contenido)
+        {
+            VerificarAccion(registro, "Reintentar CSV", new Color32(101, 216, 241, 255));
+            Exigir(!File.Exists(temporal) && grabador.RutaSesionGuardada == null &&
+                !CompararCaptura().isActiveAndEnabled, "Un CSV incompleto se ofreció para comparar.");
+            VerificarPuntero(GameObject.Find("Descartar CSV").GetComponent<Button>());
+            VerificarTextoVisible(TextoInicio("Estado de guardado"));
+            TomarPNG("reintentar-csv");
+            Siguiente(Captura, () =>
+            {
+                VerificarFocoVisible(registro);
+                SometerFoco(registro);
+                EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled && PuertoSerieSimulado.Abiertos == 0,
+                    () => CompararTramo(contenido), "el tramo publicado después de reintentar");
+            });
+        }
+
+        void CompararTramo(byte[] contenido)
         {
             var comparar = CompararCaptura();
             VerificarDisposicionCaptura(comparar);
             VerificarFocoVisible(comparar);
+            VerificarAccion(comparar, "Comparar esta sesión", new Color32(101, 216, 241, 255));
+            VerificarAccion(registro, "Grabar nueva", new Color32(16, 29, 43, 255));
+            MoverFoco(MoveDirection.Up, registro);
+            VerificarFocoVisible(registro);
+            MoverFoco(MoveDirection.Down, comparar);
             string ruta = grabador.RutaSesionGuardada;
-            Exigir(File.Exists(ruta) && TextoGuardado().Contains(Path.GetFileName(ruta)) &&
+            Exigir(File.Exists(ruta) && contenido.SequenceEqual(File.ReadAllBytes(ruta)) &&
+                TextoGuardado().Contains(Path.GetFileName(ruta)) &&
                 TextoGuardado().Contains("Tramo guardado") && !grabador.estaGrabando &&
                 TextoInicio("Estado de señal").text == "Sin señal · 0/6" && PuertoSerieSimulado.Abiertos == 0,
                 "La pérdida de puerto no guardó el tramo o dejó señal anterior visible.");
@@ -823,16 +937,26 @@ public static partial class VerificarPerfilEjercicio
                 Siguiente(Comparacion, () =>
                 {
                     var destino = Buscar<ComparadorSesionesMoCap>();
-                    Exigir(destino.archivoComparar == ruta &&
+                    Exigir(destino.archivoComparar == ruta && contenido.SequenceEqual(File.ReadAllBytes(ruta)) &&
                         destino.inputArchivoBase.text == ConfigurarEscenaEjercicio.LeerSeleccion().referenciaCsv.name + ".csv",
                         "Comparación recibió otro CSV u otro perfil.");
                     Debug.Log($"[H-023] PASS Connection {TamanoOverlay}");
+                    Debug.Log($"[H-038] PASS Captura {TamanoOverlay}: señal, foco, acción principal y CSV.");
                     Pulsar("IrAlMenuPrincipal");
                     Siguiente(Menu, ProbarManualOverlay);
                 });
             });
         }
 
+    }
+
+    private static void VerificarAccion(Button boton, string accion, Color color)
+    {
+        var rotulo = boton.GetComponentInChildren<TMP_Text>();
+        Exigir(boton.IsInteractable() && rotulo.text == accion && boton.image.color == color,
+            $"La acción {accion} no tiene la jerarquía esperada.");
+        VerificarTextoVisible(rotulo);
+        VerificarPuntero(boton);
     }
 
     private static string TramasInvalidas(string mac) =>
@@ -988,7 +1112,8 @@ public static partial class VerificarPerfilEjercicio
 
     private static void ValidarPNG()
     {
-        var estados = new[] { "preparacion", "ejes", "captura", "parcial", "guardada", "manual" };
+        var estados = new[] { "preparacion", "preparacion-sin-senal", "preparacion-atajo", "preparacion-completa",
+            "ejes", "captura", "parcial", "grabando", "reintentar-csv", "guardada", "manual" };
         var estadosMontaje = new[] { "montaje-sin-senal", "montaje-guardado", "montaje-movimiento" };
         foreach (string estado in OmitirMontaje ? estados : estados.Concat(estadosMontaje))
         {

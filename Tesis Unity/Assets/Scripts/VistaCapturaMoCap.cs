@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using EstadoAsignacion = GestorConfiguracionInicial.EstadoAsignacion;
 using EstadoMontaje = ControladorHuesosMoCap.EstadoMontaje;
@@ -34,6 +35,10 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
     private GestorConfiguracionInicial configuracion;
     private GrabadorDatosCSV grabador;
+    private TMP_Text resumenPreparacion;
+    private TMP_Text ayudaPreparacion;
+    private Button verSinSenal;
+    private TMP_Text etiquetaVerSinSenal;
     private TMP_Text senal;
     private TMP_Text estadoPuertoCaptura;
     private TMP_Text ayudaSenal;
@@ -47,6 +52,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private float siguienteListaPuertos;
     private Button grabar;
     private Button descartarCsv;
+    private TMP_Text tituloToma;
     private Button calibrar;
     private TMP_Text resultadoMontaje;
     private Button prepararEjes;
@@ -114,17 +120,17 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         var hoja = Caja(panel, "Preparación", 0.5f, 12, 560, 456, Superficie);
         Rotulo(hoja, "Paso Preparación", "Preparar captura", 20, 10, 440, 20, 14, Accion);
         BotonVentana(hoja, 0, 366, 9, 174);
-        Rotulo(hoja, "Ejercicio de preparación", ejercicio, 20, 36, 520, 47, 34, Texto, true);
-        Rotulo(hoja, "Condición de preparación", condicion, 20, 81, 520, 23, 14, Secundario);
-        Linea(hoja, 20, 106, 520, Accion);
+        Rotulo(hoja, "Ejercicio de preparación", ejercicio, 20, 31, 520, 39, 34, Texto, true);
+        Rotulo(hoja, "Condición de preparación", condicion, 20, 70, 520, 19, 14, Secundario);
+        Linea(hoja, 20, 93, 520, Accion);
 
-        Rotulo(hoja, "Rótulo de puerto", "Puerto del receptor", 20, 116, 146, 32, 16, Texto);
-        Mover(configuracion.inputPuertoCOM.transform, hoja, 297, 116, 104, 32);
+        Rotulo(hoja, "Rótulo de puerto", "Receptor USB", 20, 101, 136, 32, 19, Texto, true);
+        Mover(configuracion.inputPuertoCOM.transform, hoja, 297, 101, 104, 32);
         Campo(configuracion.inputPuertoCOM);
         puertos = Instantiate(configuracion.dropdownGlobalMapX, hoja);
         puertos.name = "Puertos detectados";
         puertos.onValueChanged = new TMP_Dropdown.DropdownEvent();
-        Mover(puertos.transform, hoja, 166, 116, 121, 32);
+        Mover(puertos.transform, hoja, 166, 101, 121, 32);
         Dropdown(puertos);
         puertos.captionText.fontSize = 12;
         puertos.onValueChanged.AddListener(indice =>
@@ -133,19 +139,27 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             configuracion.inputPuertoCOM.text = listaPuertos[indice - 1];
             puertos.SetValueWithoutNotify(0);
         });
-        var reintentar = NuevoBoton(hoja, "Reintentar puerto", 411, 116, 129, 32);
+        var reintentar = NuevoBoton(hoja, "Reintentar puerto", 411, 101, 129, 32, Tinta, Texto);
         reintentar.onClick.AddListener(configuracion.ReintentarEnPreparacion);
-        Rotulo(hoja, "Ayuda de puerto", "En Windows, busca CP210x (COM…) en Administrador de dispositivos → Puertos.",
-            20, 151, 520, 18, 13, Secundario);
-        configuracion.textoEstado = Rotulo(hoja, "Estado de preparación", "", 20, 172, 520, 62, 14, Secundario,
+        configuracion.textoEstado = Rotulo(hoja, "Estado de preparación", "", 20, 133, 520, 37, 14, Texto,
             alineacion: TextAlignmentOptions.TopLeft);
+        Rotulo(hoja, "Ayuda de puerto", "En Windows, busca CP210x (COM…) en Administrador de dispositivos → Puertos.",
+            20, 170, 520, 17, 13, Secundario);
+        Linea(hoja, 20, 192, 520, Secundario);
 
-        Rotulo(hoja, "Segmentos de preparación",
-            $"Sensores ({configuracion.configuracionSensores.sensores.Count} segmentos)", 20, 234, 260, 23, 16, Texto);
-        Rotulo(hoja, "Rótulo de MAC", "MAC o número del sensor", 297, 236, 240, 20, 14, Secundario);
+        Rotulo(hoja, "Segmentos de preparación", "Sensores asignados", 20, 195, 156, 25, 19, Texto, true);
+        resumenPreparacion = Rotulo(hoja, "Señal en preparación", "", 183, 196, 172, 24, 15, Texto);
+        ayudaPreparacion = Rotulo(hoja, "Ayuda de señal en preparación", "", 20, 221, 520, 21, 14, Secundario);
+        verSinSenal = NuevoBoton(hoja, "Ver sensores sin señal", 367, 196, 173, 26, Tinta);
+        etiquetaVerSinSenal = verSinSenal.GetComponentInChildren<TMP_Text>();
+        verSinSenal.onClick.AddListener(() =>
+        {
+            var fila = LeerPreparacion().primeraSinSenal;
+            if (fila != null) EnfocarAsignacion(fila);
+        });
         Rotulo(hoja, "Ayuda de sensor", "Introduce el número (#) de la etiqueta del nodo o su MAC.",
-            20, 257, 520, 18, 13, Secundario);
-        Lista(listaPreparacion, hoja, 20, 279, 520, 127, 3);
+            20, 242, 520, 18, 13, Secundario);
+        Lista(listaPreparacion, hoja, 20, 264, 520, 142, 3);
 
         Mover(inicio.transform, hoja, 20, 418, 102, 30);
         Boton(inicio, "Inicio", Tinta, Texto);
@@ -162,36 +176,49 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             siguienteListaPuertos = Time.unscaledTime + 1f;
             ActualizarPuertos();
         }
-        var conexion = configuracion.sistemaConexion;
-        string puerto = configuracion.PuertoEditado;
-        bool coincide = conexion != null && puerto == conexion.portName;
-        var estadoPuerto = coincide ? LeerPuerto(conexion) : default;
-        string estado = coincide ? DescribirPuerto(estadoPuerto, true) :
-            puerto.Length == 0 ? "Elige un puerto detectado o escribe su nombre." :
-            "Pulsa Reintentar puerto para probar el puerto editado.";
-        var asignaciones = configuracion.AsignacionesEnPreparacion().ToList();
-        var lecturas = new LecturasAsignadas();
-        foreach (var (fila, mac, estadoFila) in asignaciones)
-        {
-            MostrarEstadoFila(fila, mac, estadoFila, coincide ? conexion : null);
-            if (coincide && estadoFila == EstadoAsignacion.Valida)
-                lecturas.Agregar(conexion, fila.Extremidad.text, mac);
-        }
+        var (puerto, lecturas, primeraSinSenal, requiereCorreccion) = LeerPreparacion();
+        string estado = puerto.estado != Conexion.EstadoPuerto.SinSeleccion || configuracion.PuertoEditado.Length == 0
+            ? DescribirPuerto(puerto, true) : "Pulsa Reintentar puerto para probar el puerto editado.";
+        string error = configuracion.ErrorPreparacion;
+        configuracion.textoEstado.text = error ?? estado;
+        configuracion.textoEstado.color = error != null || PuertoConError(puerto.estado) ? Alerta : Texto;
 
-        var (resumen, ayuda, color) = coincide ? ResumirSenal(lecturas.Estado(estadoPuerto.estado)) : ("", "", Secundario);
-        if (coincide && estadoPuerto.estado == Conexion.EstadoPuerto.Abierto && ayuda.Length > 0)
-            resumen += "\n" + ayuda;
-        if (asignaciones.Any(fila => GestorConfiguracionInicial.RequiereCorreccion(fila.estado)))
-        {
-            resumen = "Corrige las asignaciones marcadas en la lista.";
-            color = Alerta;
-        }
-        string detalle = configuracion.ErrorPreparacion ?? resumen;
-        configuracion.textoEstado.text = detalle.Length == 0 ? estado : $"{estado}\n{detalle}";
-        configuracion.textoEstado.color = configuracion.ErrorPreparacion == null ? color : Alerta;
+        var (asignados, recientes, _, _) = lecturas.Estado(puerto.estado);
+        int faltan = asignados - recientes;
+        resumenPreparacion.text = $"{recientes} de {asignados} en línea";
+        resumenPreparacion.color = asignados > 0 && faltan == 0 ? Accion : Secundario;
+        ayudaPreparacion.text = requiereCorreccion ? "Corrige las asignaciones marcadas en la lista." :
+            primeraSinSenal != null ? (faltan == 1 ? "Falta 1 sensor asignado." : $"Faltan {faltan} sensores asignados.") :
+            asignados == 0 ? "Asigna los nodos que vas a usar." : "";
+        ayudaPreparacion.color = requiereCorreccion || primeraSinSenal != null ? Alerta : Secundario;
+        // Desactivar un Selectable enfocado borra la selección en uGUI.
+        bool hayDestino = primeraSinSenal != null;
+        verSinSenal.interactable = hayDestino || EventSystem.current?.currentSelectedGameObject == verSinSenal.gameObject;
+        etiquetaVerSinSenal.color = hayDestino ? Accion : Secundario;
     }
 
-    private static void MostrarEstadoFila(FilaConfiguracionSensor fila, string mac, EstadoAsignacion estado, Conexion conexion)
+    private ((string puerto, Conexion.EstadoPuerto estado, bool recibe) puerto, LecturasAsignadas lecturas,
+        FilaConfiguracionSensor primeraSinSenal, bool requiereCorreccion) LeerPreparacion()
+    {
+        var conexion = configuracion.sistemaConexion;
+        var puerto = conexion != null && configuracion.PuertoEditado == conexion.portName ? LeerPuerto(conexion) : default;
+        bool abierto = puerto.estado == Conexion.EstadoPuerto.Abierto;
+        var lecturas = new LecturasAsignadas();
+        FilaConfiguracionSensor primeraSinSenal = null;
+        bool requiereCorreccion = false;
+        foreach (var (fila, mac, estado) in configuracion.AsignacionesEnPreparacion())
+        {
+            bool enLinea = estado == EstadoAsignacion.Valida &&
+                lecturas.Agregar(abierto ? conexion : null, fila.Extremidad.text, mac);
+            if (abierto && estado == EstadoAsignacion.Valida && !enLinea && primeraSinSenal == null)
+                primeraSinSenal = fila;
+            requiereCorreccion |= GestorConfiguracionInicial.RequiereCorreccion(estado);
+            MostrarEstadoFila(fila, estado, abierto, enLinea);
+        }
+        return (puerto, lecturas, primeraSinSenal, requiereCorreccion);
+    }
+
+    private static void MostrarEstadoFila(FilaConfiguracionSensor fila, EstadoAsignacion estado, bool abierto, bool enLinea)
     {
         if (fila.EstadoAsignacion == null) return;
         var (texto, color) = estado switch
@@ -201,15 +228,20 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             EstadoAsignacion.NumeroDesconocido => ("N.º sin registro", Alerta),
             EstadoAsignacion.FaltaMac => ("Falta MAC", Alerta),
             EstadoAsignacion.SinAsignar => ("Sin asignar", Secundario),
-            _ => conexion?.Estado != Conexion.EstadoPuerto.Abierto ? ("Sin probar", Secundario) :
-                conexion.TryObtenerLecturaReciente(mac, Conexion.SegundosSensorEnLinea, out _)
-                    ? ("En línea", Accion) : ("Sin señal", Alerta)
+            _ => !abierto ? ("Sin probar", Secundario) : enLinea ? ("En línea", Accion) : ("Sin señal", Alerta)
         };
         fila.EstadoAsignacion.text = texto;
         fila.EstadoAsignacion.color = color;
     }
 
-    internal void EnfocarAsignacion(FilaConfiguracionSensor fila) => fila.inputFieldMac.Select();
+    internal void EnfocarAsignacion(FilaConfiguracionSensor fila)
+    {
+        var campo = fila.inputFieldMac;
+        if (EventSystem.current?.currentSelectedGameObject == campo.gameObject)
+            campo.GetComponent<FocoCapturaMoCap>()?.DesplazarHastaControl();
+        else
+            campo.Select();
+    }
 
     private void ActualizarPuertos()
     {
@@ -258,7 +290,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         BotonVentana(vistas, 1, 8, 146, 140);
 
         var montaje = Caja(controlesCaptura, "Montaje de sensores", 0, 200, 156, 196, Superficie, 12);
-        calibrar = NuevoBoton(montaje, "Calibrar montaje (C)", 8, 8, 140, 28, Accion);
+        calibrar = NuevoBoton(montaje, "Calibrar montaje (C)", 8, 8, 140, 28, Tinta, Texto);
         calibrar.onClick.AddListener(solicitarCalibracion);
         Rotulo(montaje, "Ayuda de montaje", "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.",
             8, 39, 140, 54, 12, Secundario, alineacion: TextAlignmentOptions.TopLeft);
@@ -268,64 +300,72 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
         var sesion = Caja(controlesCaptura, "Resumen de sesión", 1, 12, 200, 456, Superficie, -12);
         Rotulo(sesion, "Paso Captura", "Captura", 12, 8, 176, 22, 14, Accion);
-        Rotulo(sesion, "Ejercicio de captura", ejercicio, 12, 29, 176, 43, 28, Texto, true);
-        Rotulo(sesion, "Condición de captura", condicion, 12, 74, 176, 18, 13, Secundario);
-        Linea(sesion, 12, 94, 176, Accion);
-        estadoPuertoCaptura = Rotulo(sesion, "Estado del puerto en captura", "", 12, 97, 176, 42, 12, Secundario);
-        reintentarCaptura = NuevoBoton(sesion, "Reintentar puerto", 12, 140, 176, 26);
+        Rotulo(sesion, "Ejercicio de captura", ejercicio, 12, 27, 176, 37, 28, Texto, true);
+        Rotulo(sesion, "Condición de captura", condicion, 12, 64, 176, 18, 13, Secundario);
+        Linea(sesion, 12, 85, 176, Accion);
+        Rotulo(sesion, "Título de señal actual", "Señal actual", 12, 89, 176, 22, 19, Texto, true);
+        estadoPuertoCaptura = Rotulo(sesion, "Estado del puerto en captura", "", 12, 110, 176, 34, 12, Secundario);
+        reintentarCaptura = NuevoBoton(sesion, "Reintentar puerto", 12, 144, 176, 24, Tinta, Texto);
         reintentarCaptura.onClick.AddListener(() =>
         {
             var conexion = grabador.sistemaConexion;
             if (reintentarCaptura.interactable && !grabador.estaGrabando && conexion != null)
                 conexion.ReintentarPuerto(conexion.portName);
         });
-        senal = Rotulo(sesion, "Estado de señal", "", 12, 168, 176, 21, 14, Texto);
-        ayudaSenal = Rotulo(sesion, "Ayuda de señal", "", 12, 189, 176, 21, 12, Secundario);
-        Lista(listaCaptura, sesion, 12, 211, 176, 82, 4);
-        listaCaptura.viewport.offsetMin = new Vector2(4, 2);
+        senal = Rotulo(sesion, "Estado de señal", "", 12, 169, 176, 19, 14, Texto);
+        ayudaSenal = Rotulo(sesion, "Ayuda de señal", "", 12, 188, 176, 18, 12, Secundario);
+        Lista(listaCaptura, sesion, 12, 207, 176, 86, 4);
+        listaCaptura.viewport.offsetMin = new Vector2(4, 0);
+        listaCaptura.viewport.offsetMax = new Vector2(-13, 0);
 
-        grabar = grabador.textoBotonGrabacion.GetComponentInParent<Button>(true);
-        Mover(grabar.transform, sesion, 12, 296, 176, 28);
-        Boton(grabar, "Grabar", Accion, Tinta);
-        EstadoSesion = Rotulo(sesion, "Estado de guardado", "", 12, 327, 176, 67, 14, Secundario);
-        EstadoSesion.alignment = TextAlignmentOptions.TopLeft;
+        Linea(sesion, 12, 295, 176, Secundario);
+        tituloToma = Rotulo(sesion, "Título de toma", "Estado de la toma", 12, 296, 176, 21, 18, Texto, true);
+        EstadoSesion = Rotulo(sesion, "Estado de guardado", "", 12, 317, 176, 60, 14, Secundario,
+            alineacion: TextAlignmentOptions.TopLeft);
         EstadoSesion.enableAutoSizing = true;
         EstadoSesion.fontSizeMin = 11;
         EstadoSesion.fontSizeMax = 14;
-        Comparar = NuevoBoton(sesion, "Comparar esta sesión", 12, 395, 176, 23, Accion);
+        grabar = grabador.textoBotonGrabacion.GetComponentInParent<Button>(true);
+        Mover(grabar.transform, sesion, 12, 378, 176, 25);
+        Boton(grabar, "Grabar", Accion, Tinta);
+        Comparar = NuevoBoton(sesion, "Comparar esta sesión", 12, 404, 176, 23, Accion);
         Comparar.gameObject.SetActive(false);
-        descartarCsv = NuevoBoton(sesion, "Descartar CSV", 12, 395, 176, 23);
+        descartarCsv = NuevoBoton(sesion, "Descartar CSV", 12, 404, 176, 23, Tinta, Texto);
         descartarCsv.onClick.AddListener(() =>
         {
             grabador.DescartarCsvPendiente();
             grabar.Select();
         });
         descartarCsv.gameObject.SetActive(false);
-        Mover(ejesCaptura.transform, sesion, 12, 420, 84, 28);
+        Mover(ejesCaptura.transform, sesion, 12, 429, 84, 24);
         Boton(ejesCaptura, "Ajustar ejes", Tinta, Texto);
-        Mover(reiniciar.transform, sesion, 104, 420, 84, 28);
+        Mover(reiniciar.transform, sesion, 104, 429, 84, 24);
         Boton(reiniciar, "Reiniciar", Tinta, Texto);
     }
 
-    internal void MostrarCaptura(bool ocupada, bool videoOcupado, string estado, bool guardada)
+    internal void MostrarCaptura(bool ocupada, bool videoOcupado, string estado, bool guardada, bool mostrarComparar)
     {
         bool grabando = grabador.estaGrabando;
         bool reintentar = grabador.PuedeReintentarGuardado;
         grabador.textoBotonGrabacion.text = grabando ? "Detener" : grabador.Guardando ? "Guardando CSV…" :
-            reintentar ? "Reintentar CSV" : videoOcupado ? "Creando video..." : "Grabar";
+            reintentar ? "Reintentar CSV" : videoOcupado ? "Creando video..." : mostrarComparar ? "Grabar nueva" : "Grabar";
         grabar.interactable = grabando || !ocupada;
         if (reintentar != descartarCsv.gameObject.activeSelf)
         {
-            var foco = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+            var foco = EventSystem.current?.currentSelectedGameObject;
             if ((reintentar && foco == null) || (!reintentar && foco == descartarCsv.gameObject))
                 grabar.Select();
             descartarCsv.gameObject.SetActive(reintentar);
         }
-        grabar.image.color = grabando ? Alerta : Accion;
+        grabar.image.color = grabando ? Alerta : mostrarComparar ? Tinta : Accion;
+        grabador.textoBotonGrabacion.color = mostrarComparar ? Texto : Tinta;
         ejesCaptura.interactable = !ocupada;
         calibrar.interactable = !ocupada;
-        EstadoSesion.text = estado;
-        EstadoSesion.color = grabando || reintentar ? Alerta : guardada ? Texto : Secundario;
+        bool listaParaGrabar = grabador.EstadoGrabacion == GrabadorDatosCSV.ListaParaGrabar;
+        tituloToma.text = ocupada || listaParaGrabar ? "Estado de la toma" : "Última toma o intento";
+        EstadoSesion.text = listaParaGrabar && !ocupada ? "Aún no hay una toma." : estado;
+        EstadoSesion.color = grabando || reintentar || (!ocupada && !guardada && !listaParaGrabar)
+            ? Alerta : guardada ? Texto : Secundario;
 
         var conexion = grabador.sistemaConexion;
         var puerto = LeerPuerto(conexion);
@@ -333,6 +373,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         {
             puertoMostrado = puerto;
             estadoPuertoCaptura.text = DescribirPuerto(puerto, false);
+            estadoPuertoCaptura.color = PuertoConError(puerto.estado) ? Alerta : Secundario;
         }
         reintentarCaptura.interactable = !ocupada && puerto.estado != Conexion.EstadoPuerto.SinSeleccion;
         var estadoSenal = LeerSenalCaptura(conexion).Estado(puerto.estado);
@@ -413,6 +454,10 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             (conexion.portName, estado, estado == Conexion.EstadoPuerto.Abierto && conexion.HayTramasRecientes);
     }
 
+    private static bool PuertoConError(Conexion.EstadoPuerto estado) =>
+        estado == Conexion.EstadoPuerto.Ocupado || estado == Conexion.EstadoPuerto.NoAbierto ||
+        estado == Conexion.EstadoPuerto.NoDisponible;
+
     private static string DescribirPuerto((string puerto, Conexion.EstadoPuerto estado, bool recibe) lectura,
         bool preparacion)
     {
@@ -436,13 +481,16 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         private int recientes;
         private string faltante;
 
-        internal void Agregar(Conexion conexion, string nombre, string mac)
+        internal bool Agregar(Conexion conexion, string nombre, string mac)
         {
             asignados++;
             if (conexion != null && conexion.TryObtenerLecturaReciente(mac, Conexion.SegundosSensorEnLinea, out _))
+            {
                 recientes++;
-            else
-                faltante = nombre;
+                return true;
+            }
+            faltante = nombre;
+            return false;
         }
 
         internal (int asignados, int recientes, string faltante, bool sugerirRevision) Estado(Conexion.EstadoPuerto puerto) =>
@@ -597,13 +645,14 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Foco(selector, selector.targetGraphic, lista);
     }
 
-    private Button NuevoBoton(RectTransform padre, string nombre, float x, float y, float ancho, float alto, Color? fondo = null)
+    private Button NuevoBoton(RectTransform padre, string nombre, float x, float y, float ancho, float alto,
+        Color? fondo = null, Color? texto = null)
     {
         var boton = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
         boton.targetGraphic = boton.GetComponent<Image>();
         Mover(boton.transform, padre, x, y, ancho, alto);
         Rotulo((RectTransform)boton.transform, "Etiqueta", nombre, 0, 0, ancho, alto, 14, Texto);
-        Boton(boton, nombre, fondo ?? Superficie, fondo.HasValue ? Tinta : Texto);
+        Boton(boton, nombre, fondo ?? Superficie, texto ?? (fondo.HasValue ? Tinta : Texto));
         return boton;
     }
 

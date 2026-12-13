@@ -22,6 +22,11 @@ public sealed class FocoCapturaMoCap : MonoBehaviour, ISelectHandler, IDeselectH
     {
         if (contorno == null) return;
         contorno.enabled = true;
+        DesplazarHastaControl();
+    }
+
+    internal void DesplazarHastaControl()
+    {
         if (lista == null) return;
 
         Canvas.ForceUpdateCanvases();

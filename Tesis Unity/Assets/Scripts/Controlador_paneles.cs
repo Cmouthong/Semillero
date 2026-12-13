@@ -104,9 +104,8 @@ public class Controlador_paneles : MonoBehaviour
             if (estado.ruta != null) textoEstado += "\n" + Path.GetFileName(estado.ruta);
             if (estado.finalizandoVideo) textoEstado += "\nFinalizando vídeo…";
         }
-        Vista.MostrarCaptura(ocupada, videoOcupado, textoEstado, disponible);
-
         bool mostrar = disponible && grabador.SesionGuardadaComparable && !ocupada && !saliendo;
+        Vista.MostrarCaptura(ocupada, videoOcupado, textoEstado, disponible, mostrar);
         if (botonComparar.gameObject.activeSelf == mostrar) return;
 
         botonComparar.gameObject.SetActive(mostrar);
