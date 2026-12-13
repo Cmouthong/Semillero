@@ -116,6 +116,8 @@ El banco crea una copia de Unity con PlayerPrefs independientes. El simulador re
 
 En cada `captura-*.log`, los dos `PASS` de H-034 verifican el cambio del único segmento faltante y el vencimiento de la señal con el puerto abierto, y la actualización de las asignaciones al regresar de Ejes. `-OmitirMontaje` también omite el caso de pérdida de orientación con un montaje aplicado.
 
+`continuidad-toma.log` registra `VerificarContinuidadToma.Ejecutar`, que se ejecuta sin escena antes de perfiles. Verifica los límites de pausa y brecha, el avance de lecturas válidas, la pérdida de orientación, el punto de corte y el motivo ante pérdidas selectivas, simultáneas y empatadas.
+
 `trabajo-comparacion.log` registra la prueba de orquestación DTW sin abrir Comparación. Invoca `TrabajoComparacion` con rutas y bytes de CSV, fuerza el respaldo con el analizador Python real y verifica el reporte, las similitudes y los errores por fila. Comprueba además que un nombre embebido inválido no alcanza un archivo preexistente y que cancelar durante un diagnóstico descarta el resultado y limpia el temporal. El mismo banco ejecuta esta prueba antes de cargar las escenas, también sin `-VerificarOverlayComparacion`.
 
 Para H-029 el banco pausa y hace fallar el guardado después de cerrar el temporal. Verifica que Captura siga actualizándose sin exponer un CSV incompleto, que se recupere el mismo contenido al reintentar, que se respeten CSV y MP4 preexistentes y que el CSV publicado llegue a Comparación. Comprueba el ID entregado al grabador de vídeo sin generar un MP4.

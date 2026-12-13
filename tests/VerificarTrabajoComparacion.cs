@@ -24,7 +24,9 @@ public static class VerificarTrabajoComparacion
             File.WriteAllText(evaluado, csv);
 
             string py = TrabajoComparacion.NombreScript;
-            File.Copy(Path.Combine(Application.dataPath, "..", "codigos python", py), Path.Combine(auxiliares, py));
+            string fuente = Path.Combine(Application.dataPath, "..", "codigos python");
+            foreach (string archivo in new[] { py, "calcular_dtw.py" })
+                File.Copy(Path.Combine(fuente, archivo), Path.Combine(auxiliares, archivo));
             // Fuerza el respaldo real en CPython cuando el EXE existe pero no se puede lanzar.
             File.WriteAllText(Path.Combine(auxiliares, TrabajoComparacion.NombreEjecutable), "No es un ejecutable PE");
             string referenciaAbsoluta = Path.Combine(registros, referencia);
@@ -83,17 +85,21 @@ public static class VerificarTrabajoComparacion
         {
             string marcador = Path.Combine(carpeta, "Marcador.csv");
             const string original = "contenido preexistente";
-            File.WriteAllText(marcador, original);
             var nombresInvalidos = new[]
             {
                 marcador, @"..\..\Marcador.csv", "../../Marcador.csv", @"sub\referencia.csv",
                 "Marcador:flujo.csv", "referencia?.csv", "referencia\u0001.csv", ".", "..", ".csv",
                 "....csv", "referencia.csv. ", "NUL.v2.csv", "lpt¹.csv", "referencia.txt"
             };
+            using (var bloqueo = new FileStream(marcador, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(original);
+                bloqueo.Write(bytes, 0, bytes.Length);
+                bloqueo.Flush();
+                ExigirNombreRechazado(marcador);
+            }
             foreach (string nombre in nombresInvalidos)
                 ExigirNombreRechazado(nombre);
-            using (File.Open(marcador, FileMode.Open, FileAccess.Read, FileShare.None))
-                ExigirNombreRechazado(marcador);
             Exigir(File.ReadAllText(marcador) == original, "Una referencia embebida modificó el archivo marcador.");
 
             void ExigirNombreRechazado(string nombre)

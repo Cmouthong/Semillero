@@ -60,6 +60,7 @@ Una sesión equivale a una feature. Se abre al elegir la feature `pending` de me
 2. **Implementador** cambia a `in_progress`, implementa, corre `init.ps1`, escribe `progress/impl_<id>.md` y devuelve `done -> progress/impl_<id>.md`.
 3. **Revisor** lee el reporte, revisa el diff y los apartados aplicables de `CHECKPOINTS.md`, y registra un resultado por criterio en `progress/review_<id>.md`.
 4. **Líder** actualiza `feature_list.json` y añade el resumen a `progress/history.md`. En `progress/current.md` deja el estado de la sesión y los bloqueos que sigan vigentes, con enlaces a la evidencia.
+5. **Líder** publica cada feature al cerrarla como `done`: prepara solo los archivos de esa entrega, crea el commit y hace `push` a la rama remota de seguimiento. Informa el commit y el resultado del push. Los cambios locales ajenos a la feature quedan fuera.
 
 De Tailr se adopta la verificación automática en Windows y el cierre con evidencia por criterio. MoCap mantiene un solo backlog editable; el plan técnico se enlaza desde los criterios o desde `refs` cuando necesita más detalle.
 

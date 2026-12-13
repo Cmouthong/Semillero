@@ -1,7 +1,6 @@
 using UnityEngine;
 using System.IO;
 using System.Collections.Generic;
-using System.Linq;
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -36,7 +35,6 @@ public class GrabadorDatosCSV : MonoBehaviour
     public bool PuedeReintentarGuardado => !estaGrabando && !Guardando && toma != null;
     public bool Ocupado => estaGrabando || Guardando;
     private const string PrefijoCsv = "SesionMoCap_";
-    private const float MaxEdadMuestra = 0.25f;
     private float tiempoInicioGrabacion = 0f;
     private double ultimoFotograma;
     private string timestampSesionActual = "";
@@ -201,7 +199,7 @@ public class GrabadorDatosCSV : MonoBehaviour
     {
         datos = null;
         return sistemaConexion != null && sistemaConexion.isActiveAndEnabled &&
-            sistemaConexion.TryObtenerLecturaReciente(mac, MaxEdadMuestra, out datos);
+            sistemaConexion.TryObtenerLecturaReciente(mac, ContinuidadToma.MaxEdadMuestra, out datos);
     }
 
     public void IniciarGrabacion()
@@ -489,41 +487,32 @@ public class GrabadorDatosCSV : MonoBehaviour
 
         // Unity fecha la telemetría al procesarla. Una pausa del Editor puede
         // dejar un hueco en la pose aunque el receptor haya seguido enviando.
-        if (Time.realtimeSinceStartupAsDouble - ultimoFotograma >= MaxEdadMuestra)
+        var continuidad = new ContinuidadToma(Time.realtimeSinceStartupAsDouble, ultimoFotograma);
+        if (continuidad.HayPausa)
         {
-            motivoInterrupcion = "Pausa en la captura";
-            RecortarTramo(sensoresGrabados.Min(sensor => sensor.ultimaMuestra));
-            return false;
+            foreach (var sensor in sensoresGrabados)
+                continuidad.RegistrarUltimaMuestraEnPausa(sensor.ultimaMuestra);
         }
-
-        int perdidos = 0;
-        string primero = null;
-        float corte = float.PositiveInfinity;
-        foreach (var sensor in sensoresGrabados)
+        else
         {
-            bool conSenal = TryLeerSensor(sensor.mac, out IMUData datos);
-            float instante = conSenal ? sistemaConexion.UltimaVezVisto[sensor.mac] : sensor.ultimaMuestra;
-            bool brecha = conSenal && instante - sensor.ultimaMuestra >= MaxEdadMuestra;
-            bool sinOrientacion = conSenal && sensor.huesoMedido != HumanBodyBones.LastBone &&
-                (avatar == null || !avatar.PuedeAplicarOrientacion(sensor.huesoMedido, sensor.mac, datos));
-            if (conSenal && !brecha && !sinOrientacion)
+            foreach (var sensor in sensoresGrabados)
             {
+                bool conSenal = TryLeerSensor(sensor.mac, out IMUData datos);
+                float instante = conSenal ? sistemaConexion.UltimaVezVisto[sensor.mac] : sensor.ultimaMuestra;
+                bool sinOrientacion = conSenal && sensor.huesoMedido != HumanBodyBones.LastBone &&
+                    (avatar == null || !avatar.PuedeAplicarOrientacion(sensor.huesoMedido, sensor.mac, datos));
+                if (!continuidad.RevisarSensor(sensor.nombre, sensor.ultimaMuestra, conSenal, instante, sinOrientacion))
+                    continue;
+
                 sensor.datos = datos;
                 sensor.ultimaMuestra = instante;
-                continue;
-            }
-
-            perdidos++;
-            if (sensor.ultimaMuestra < corte)
-            {
-                corte = sensor.ultimaMuestra;
-                string razon = sinOrientacion && !brecha ? "Sin orientación" : "Falta";
-                primero = $"{razon}: {sensor.nombre}";
             }
         }
-        if (perdidos == 0) return true;
 
-        motivoInterrupcion = perdidos == 1 ? primero : $"{primero} y {perdidos - 1} más";
+        var (continuar, motivo, corte) = continuidad.ObtenerDecision();
+        if (continuar) return true;
+
+        motivoInterrupcion = motivo;
         RecortarTramo(corte);
         return false;
     }

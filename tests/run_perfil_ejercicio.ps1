@@ -33,6 +33,7 @@ $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
 # The fixture registers the test transport before scene load; Conexion.cs is used as copied.
 Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarDecodificadorTelemetria.cs') (Join-Path $project 'Assets\Scripts\VerificarDecodificadorTelemetria.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarContinuidadToma.cs') (Join-Path $project 'Assets\Scripts\VerificarContinuidadToma.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts\VerificarTrabajoComparacion.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
@@ -100,6 +101,11 @@ if (-not (Select-String -Path $log -Pattern '[H-032] PASS decodificacion' -Simpl
     throw "Missing H-032 PASS in $log"
 }
 Write-Host '[H-032] PASS decodificacion'
+$log = Invoke-Unity 'continuidad-toma' @('-executeMethod', 'VerificarContinuidadToma.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-037] PASS continuidad de la toma' -SimpleMatch -Quiet)) {
+    throw "Missing H-037 PASS in $log"
+}
+Write-Host '[H-037] PASS continuidad de la toma'
 $log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
 if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet)) {
     throw "Missing H-033 PASS in $log"

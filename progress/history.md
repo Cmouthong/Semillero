@@ -242,3 +242,11 @@
 ## 2026-12-12 — Cálculo DTW independiente en Python (H-035)
 
 - `calcular_dtw.py` recibe los datos de ambas sesiones y devuelve la similitud, el MAE, la cobertura y los datos para el informe, sin leer archivos ni cargar Matplotlib. La CLI conserva los mensajes, JSON y PNG. Pasaron la suite de fuente y el auxiliar autónomo; el callback de desarrollo Win64 copió los dos scripts y se comprobó el respaldo desde esa salida. Evidencia: `progress/impl_H-035.md` y `progress/review_H-035.md`.
+
+## 2026-12-12 — Línea base de calidad y usabilidad (H-036)
+
+- La referencia de ambos planes es `829b1f4`. Pasaron las pruebas directas y el banco de Unity: captura nominal, corte por pérdida, reintento byte a byte y comparación de 100 % con cobertura de 1 de 4. Se registraron 21 capturas y el foco en tres tamaños. Se corrigió la copia de módulos Python en la prueba sin escena y se retiraron los temporales. Evidencia: `progress/impl_H-036.md` y `progress/review_H-036.md`.
+
+## 2026-12-12 — Continuidad y corte de la toma (H-037)
+
+- `ContinuidadToma` decide si se continúa o se recorta la toma con los relojes y lecturas que le entrega el grabador. Pasaron las pruebas sin escena del límite de 250 ms y las pérdidas de señal y orientación, y el banco de Captura en tres tamaños conservó las columnas, el tramo válido, el reintento y el traspaso exacto a Comparación. Evidencia: `progress/impl_H-037.md` y `progress/review_H-037.md`.

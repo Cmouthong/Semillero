@@ -497,8 +497,9 @@
       "title": "Registrar una línea base de calidad y usabilidad",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/plan-usabilidad-frontend.md#orden-de-ejecución"],
+      "status": "done",
+      "notes": "Revisión aprobada. La base 829b1f4 quedó acreditada con pruebas directas y Unity en tres resoluciones. Pasó la corrección del banco que copia el módulo Python junto al analizador.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/plan-usabilidad-frontend.md#orden-de-ejecución", "progress/impl_H-036.md", "progress/review_H-036.md"],
       "acceptance": [
         "Se identifica la revisión o el conjunto de cambios que incluye H-032 a H-035, la versión de Unity, las dependencias y el entorno aislado; se distingue la base local de la beta publicada.",
         "Se conservan comandos y resultados repetibles para captura nominal, pérdida de señal, reintento de guardado y comparación conocida; la evidencia distingue pruebas directas, Editor, Player y hardware.",
@@ -510,8 +511,9 @@
       "title": "Aislar la política de continuidad y corte de la toma",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "progress/review_H-027.md", "progress/review_H-029.md"],
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron los límites de 250 ms sin escena y la captura simulada en tres tamaños, incluidos pérdida de orientación, tramo válido, nodo tardío y reintento de guardado.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "progress/review_H-027.md", "progress/review_H-029.md", "progress/impl_H-037.md", "progress/review_H-037.md"],
       "acceptance": [
         "La decisión de continuar o cortar se prueba sin escena con tiempos, lecturas y estado de orientación explícitos; devuelve motivo y punto de corte. Se conservan los relojes, los mensajes y el orden de muestreo respecto a la pose.",
         "Las pruebas cubren el límite justo por debajo y en 250 ms según la regla, la pérdida de orientación, un nodo perdido mientras otros transmiten y la pérdida simultánea con el punto de corte aplicable.",

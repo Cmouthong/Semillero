@@ -1,7 +1,9 @@
 # Sesión actual
 
+- **H-037 cerrada:** la política de continuidad y corte se comprueba sin escena. Captura simulada conservó el tramo válido, el reintento y el traspaso a Comparación en tres tamaños. [Revisión](review_H-037.md).
+- **H-036 cerrada:** `829b1f4` queda como referencia de ambos planes. Pasaron captura nominal, pérdida de señal, reintento y comparación en el Editor; se conservaron capturas y navegación por flechas en tres tamaños. [Revisión](review_H-036.md).
 - **Plan de usabilidad y front end:** [secuencia propuesta](../docs/plan-usabilidad-frontend.md). La primera entrega visual separará el estado actual de la conexión del resultado de la última toma; aún no se ha iniciado.
-- **Plan de calidad y arquitectura:** [secuencia propuesta](../docs/plan-calidad-arquitectura.md). La primera entrega de código será aislar la política de continuidad de la toma; aún no se ha iniciado.
+- **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). Con la continuidad de la toma aislada, el siguiente trabajo de arquitectura es medir recepción, pose y grabación con seis nodos simulados (H-039).
 - **H-035 cerrada:** `calcular_dtw.py` devuelve resultados estructurados que el script usa para el informe y las gráficas. Pasaron cálculo directo, suite integral con Python y el auxiliar de Windows, y copia del respaldo desde el Editor. [Revisión](review_H-035.md).
 - **H-034 cerrada:** Captura reutiliza las asignaciones normalizadas y actualiza los textos cuando cambia su estado. La mediana del tramo de presentación bajó un 48–53 % con señal parcial simulada; pasaron tres resoluciones. [Revisión](review_H-034.md).
 - **H-033 cerrada:** el trabajo DTW valida los CSV, ejecuta el analizador y devuelve un resultado estructurado a Comparación. Pasaron el banco sin escena, el ensayo .NET y Comparación a tres resoluciones. [Revisión](review_H-033.md).
