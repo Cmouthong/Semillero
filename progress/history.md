@@ -254,3 +254,7 @@
 ## 2026-12-12 — Señal actual y última toma (H-038)
 
 - Preparación separa el receptor de los sensores y enfoca la primera asignación sin señal sin modificar el borrador. Captura separa la señal actual del estado de la toma y destaca la acción correspondiente. Pasó el banco en tres tamaños con 0, 1, 5 y 6 sensores, recuperación, reintento y traspaso exacto a Comparación. Evidencia: `progress/impl_H-038.md` y `progress/review_H-038.md`.
+
+## 2026-12-13 — Línea base de Captura con seis nodos simulados (H-039)
+
+- Dos Players de ensayo guardaron tomas de 60 s y aceptaron 21.600 tramas cada uno tras el drenaje, sin descartes de cola ni rechazos. La latencia p95 de lectura a pose fue 15,77 y 16,15 ms; el p95 de fotograma fue 16,75 y 16,78 ms. Se documentaron memoria, sobrescrituras antes de pose y presupuestos para H-040. Evidencia: `progress/impl_H-039.md` y `progress/review_H-039.md`.

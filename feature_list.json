@@ -539,8 +539,9 @@
       "title": "Medir recepción, pose y grabación con seis nodos simulados",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-034.md"],
+      "status": "done",
+      "notes": "Revisión aprobada. Dos tomas de 60 s aceptaron 21.600 tramas cada una, guardaron sus CSV y fijaron presupuestos de comparación para H-040.",
+      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-034.md", "progress/impl_H-039.md", "progress/review_H-039.md"],
       "acceptance": [
         "El escenario de seis nodos documenta equipo, versión, perfil, duración, carga y puntos de medición; registra latencia recepción a pose, p95 de fotograma, descartes observables y crecimiento de memoria.",
         "Una repetición con la misma carga permite comparar resultados y fijar presupuestos a partir de la línea base. El informe distingue tasa de recepción, ritmo de fotograma y muestreo del CSV.",

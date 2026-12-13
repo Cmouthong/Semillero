@@ -1,10 +1,11 @@
 # Sesión actual
 
+- **H-039 cerrada:** dos tomas de 60 s con seis nodos simulados en el Player guardaron sus CSV. Quedaron registrados latencia hasta la pose, p95 de fotograma, descartes observables, memoria y las tres cadencias del flujo. [Resultados y presupuestos](impl_H-039.md) · [Revisión](review_H-039.md).
 - **H-038 cerrada:** Preparación separa receptor y sensores y permite enfocar la primera fila sin señal. Captura distingue la señal actual de la última toma y destaca la acción disponible. Pasaron recuperación, guardado y foco en tres tamaños. [Revisión](review_H-038.md).
 - **H-037 cerrada:** la política de continuidad y corte se comprueba sin escena. Captura simulada conservó el tramo válido, el reintento y el traspaso a Comparación en tres tamaños. [Revisión](review_H-037.md).
 - **H-036 cerrada:** `829b1f4` queda como referencia de ambos planes. Pasaron captura nominal, pérdida de señal, reintento y comparación en el Editor; se conservaron capturas y navegación por flechas en tres tamaños. [Revisión](review_H-036.md).
 - **Plan de usabilidad y front end:** [secuencia](../docs/plan-usabilidad-frontend.md). La primera entrega visual (H-038) está cerrada; los detalles de sensores quedan para H-041.
-- **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). Con la continuidad de la toma aislada, el siguiente trabajo de arquitectura es medir recepción, pose y grabación con seis nodos simulados (H-039).
+- **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). El siguiente trabajo es H-040: evaluar con la línea base si conviene separar un límite de `Conexion` y caracterizar aparte los intervalos del receptor en sesiones largas.
 - **H-035 cerrada:** `calcular_dtw.py` devuelve resultados estructurados que el script usa para el informe y las gráficas. Pasaron cálculo directo, suite integral con Python y el auxiliar de Windows, y copia del respaldo desde el Editor. [Revisión](review_H-035.md).
 - **H-034 cerrada:** Captura reutiliza las asignaciones normalizadas y actualiza los textos cuando cambia su estado. La mediana del tramo de presentación bajó un 48–53 % con señal parcial simulada; pasaron tres resoluciones. [Revisión](review_H-034.md).
 - **H-033 cerrada:** el trabajo DTW valida los CSV, ejecuta el analizador y devuelve un resultado estructurado a Comparación. Pasaron el banco sin escena, el ensayo .NET y Comparación a tres resoluciones. [Revisión](review_H-033.md).

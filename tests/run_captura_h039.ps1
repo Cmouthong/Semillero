@@ -1,0 +1,117 @@
+[CmdletBinding()]
+param(
+    [string]$Revision = 'HEAD',
+    [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe"
+)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$commit = & git -C $root rev-parse --verify "$Revision^{commit}"
+if ($LASTEXITCODE -ne 0) { throw "Revision invalida: $Revision" }
+$id = [Guid]::NewGuid().ToString('N')
+$scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\H039-$id"
+$temporary = Join-Path $scratch 'temporal'
+$project = Join-Path $temporary 'Tesis Unity'
+$player = Join-Path $temporary 'Player\CapturaH039.exe'
+$product = "SINCO_H039_$id"
+$prefs = "HKCU:\Software\MoCapHarness\$product"
+$data = Join-Path $env:USERPROFILE "AppData\LocalLow\MoCapHarness\$product"
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Invoke-Process([string]$path, [string[]]$arguments, [int]$timeout, [string]$log) {
+    $process = Start-Process $path -ArgumentList $arguments -PassThru
+    try {
+        if (-not $process.WaitForExit($timeout)) { throw "Tiempo agotado: $log" }
+        if ($process.ExitCode -ne 0) { throw "Salida $($process.ExitCode): $log" }
+    } finally {
+        if (-not $process.HasExited) {
+            $process.Kill()
+            $process.WaitForExit()
+        }
+        $process.Dispose()
+    }
+}
+
+function Editar-Copia([string]$archivo, [string]$patron, [string]$reemplazo, [int]$cantidad = 1) {
+    $contenido = [IO.File]::ReadAllText($archivo)
+    if ([regex]::Matches($contenido, $patron).Count -ne $cantidad) {
+        throw "Puntos de instrumentacion cambiaron: $archivo / $patron (se esperaban $cantidad)"
+    }
+    [IO.File]::WriteAllText($archivo, ($contenido -replace $patron, $reemplazo), $utf8)
+}
+
+New-Item $temporary -ItemType Directory | Out-Null
+Write-Host "[H-039] Evidencia: $scratch"
+try {
+    $zip = Join-Path $temporary 'fuentes.zip'
+    & git -C $root archive --format=zip "--output=$zip" $commit 'Tesis Unity/Assets' 'Tesis Unity/Packages' 'Tesis Unity/ProjectSettings'
+    if ($LASTEXITCODE -ne 0) { throw 'git archive fallo.' }
+    & tar.exe -xf $zip -C $temporary
+    if ($LASTEXITCODE -ne 0) { throw 'Extraccion de fuentes fallo.' }
+    $avatar = 'Assets\Kevin Iglesias\Human Animations\Models\HumanM_Model.fbx'
+    $avatarOrigen = Join-Path (Join-Path $root 'Tesis Unity') $avatar
+    $avatarDestino = Join-Path $project $avatar
+    New-Item (Split-Path $avatarDestino) -ItemType Directory -Force | Out-Null
+    Copy-Item -LiteralPath $avatarOrigen, "$avatarOrigen.meta" -Destination (Split-Path $avatarDestino)
+    $settings = Join-Path $project 'ProjectSettings\ProjectSettings.asset'
+    Editar-Copia $settings '(?m)^  companyName: [^\r\n]*' '  companyName: MoCapHarness'
+    Editar-Copia $settings '(?m)^  productName: [^\r\n]*' "  productName: $product"
+    $scripts = Join-Path $project 'Assets\Scripts'
+    Copy-Item "$PSScriptRoot\PuertoSerieSimulado.cs", "$PSScriptRoot\MedirCapturaH039.cs" -Destination $scripts
+    Copy-Item "$PSScriptRoot\CompilarCapturaH039.cs" -Destination (Join-Path $project 'Assets\Editor')
+    $conexion = Join-Path $scripts 'Conexion.cs'
+    Editar-Copia $conexion 'string chunk = leer\(\);' '$0
+                if (!string.IsNullOrEmpty(chunk)) MedirCapturaH039.Leida(chunk);'
+    Editar-Copia $conexion 'sesion\.lineas\.Enqueue\(lineas\[i\]\);' '{
+                            MedirCapturaH039.Encolada(lineas[i]);
+                            sesion.lineas.Enqueue(lineas[i]);
+                        }'
+    Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\) \{ \}' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out string descartada))
+                            MedirCapturaH039.DescartadaCola(descartada);'
+    Editar-Copia $conexion '(?m)^([ \t]*)ProcessData\(linea\);' '$1{
+            MedirCapturaH039.Procesada(linea);
+            ProcessData(linea);
+        }'
+    Editar-Copia $conexion 'if \(sensorData == null\) return;' 'if (sensorData == null) { MedirCapturaH039.Rechazada(1); return; }'
+    Editar-Copia $conexion 'if \(!float\.IsFinite\(norma\) \|\| norma <= 0f\) return;' 'if (!float.IsFinite(norma) || norma <= 0f) { MedirCapturaH039.Rechazada(2); return; }'
+    Editar-Copia $conexion '(?m)^( +ultimaTramaValida = Time\.time;)' '$1
+            MedirCapturaH039.Aceptada(sensorData.mac);'
+    Editar-Copia $conexion '(catch \(Exception ex\)\s*\{\s*)(if \(Time\.time - lastParseErrorTime)' '$1MedirCapturaH039.Rechazada(3);
+            $2'
+    $huesos = Join-Path $scripts 'ControladorHuesosMoCap.cs'
+    Editar-Copia $huesos '(?m)^(\s*tActual\.rotation = .*;)' '$1
+                MedirCapturaH039.Aplicada(datos.mac, bone);' 2
+    # Igual que la beta: sin MP4. El CSV y las escenas no se parchean.
+
+    $environment = [ordered]@{
+        revision = $commit
+        powershell = $PSVersionTable.PSVersion.ToString()
+        os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+        cpu = @(Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
+        ram_bytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+        video = @(Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate)
+        power = (& powercfg /getactivescheme | Out-String).Trim()
+        packages_lock_sha256 = (Get-FileHash (Join-Path $project 'Packages\packages-lock.json')).Hash
+        avatar_sha256 = (Get-FileHash $avatarDestino).Hash
+    }
+    $environment | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $scratch 'equipo.json')
+    Copy-Item (Join-Path $project 'Packages\packages-lock.json') $scratch
+    $buildLog = Join-Path $scratch 'compilar.log'
+    Invoke-Process $UnityEditorPath @('-batchmode', '-nographics', '-quit', '-projectPath', "`"$project`"",
+        '-logFile', "`"$buildLog`"", '-executeMethod', 'CompilarCapturaH039.Ejecutar', '-salidaH039', "`"$player`"") 600000 $buildLog
+    foreach ($numero in 1..2) {
+        $toma = Join-Path $scratch "toma-$numero"
+        New-Item $toma -ItemType Directory | Out-Null
+        $log = Join-Path $toma 'player.log'
+        Invoke-Process $player @('-force-d3d11', '-screen-fullscreen', '0', '-screen-width', '1536', '-screen-height', '864',
+            '-logFile', "`"$log`"", '-sincoH039', "`"$toma`"") 150000 $log
+        if (-not (Select-String -Path $log -SimpleMatch '[H-039] PASS' -Quiet)) { throw "Falta PASS: $log" }
+        Get-Content (Join-Path $toma 'resumen.txt')
+        Remove-Item -LiteralPath $prefs, $data -Recurse -Force -ErrorAction SilentlyContinue
+        if ((Test-Path $prefs) -or (Test-Path $data)) { throw 'No se pudo reiniciar la identidad de prueba.' }
+    }
+} finally {
+    if (Test-Path -LiteralPath $prefs) { Remove-Item -LiteralPath $prefs -Recurse -Force }
+    if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
+    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }
+}
