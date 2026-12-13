@@ -2,6 +2,7 @@
 param(
     [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe",
     [string]$PythonPath,
+    [string]$AuxiliarAnterior,
     [switch]$VerificarOverlayInicio,
     [switch]$VerificarOverlayCaptura,
     [switch]$VerificarOverlayComparacion,
@@ -125,8 +126,9 @@ if (-not (Select-String -Path $log -Pattern '[H-041] PASS estado y detalle sin e
 }
 Write-Host '[H-041] PASS estado y detalle sin escena'
 $log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
-if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet)) {
-    throw "Missing H-033 PASS in $log"
+if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet) -or
+    -not (Select-String -Path $log -Pattern '[H-043] PASS lector' -SimpleMatch -Quiet)) {
+    throw "Missing DTW or result reader PASS in $log"
 }
 Write-Host '[H-033] PASS orquestacion DTW'
 $testArgs = @('-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest')
@@ -185,6 +187,7 @@ if ($VerificarOverlayComparacion) {
     $fixture = Join-Path $scratch 'auxiliar'
     $env:MOCAP_H024_FIXTURE = Join-Path $fixture 'analizador_mocap_dtw.exe'
     $env:MOCAP_H024_EVIDENCIA = $scratch
+    $env:MOCAP_H043_AUXILIAR = if ($AuxiliarAnterior) { (Resolve-Path -LiteralPath $AuxiliarAnterior).Path }
     $logEmpaquetado = Join-Path $scratch 'auxiliar.log'
     $python = (Get-Command python.exe -CommandType Application).Source
     $empaquetador = Start-Process $python -WorkingDirectory $scratch -ArgumentList @('-m', 'PyInstaller', '--onefile',
@@ -204,10 +207,16 @@ if ($VerificarOverlayComparacion) {
             $testArgs + @('-mocapComparacionOverlay', $size)
         $code = Invoke-OverlayUnity $arguments
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet) -or
-            -not (Select-String -Path $log -Pattern "[H-042] PASS archivos $size" -SimpleMatch -Quiet)) {
+            -not (Select-String -Path $log -Pattern "[H-042] PASS archivos $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-043] PASS resumen $size" -SimpleMatch -Quiet) -or
+            ($size -eq '640x480' -and (
+                -not (Select-String -Path $log -Pattern '[H-043] PASS duraciones cortas' -SimpleMatch -Quiet) -or
+                ($AuxiliarAnterior -and
+                    -not (Select-String -Path $log -Pattern '[H-043] PASS auxiliar anterior' -SimpleMatch -Quiet))))) {
             throw "Comparacion Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-024] PASS Overlay $size"
         Write-Host "[H-042] PASS archivos $size"
+        Write-Host "[H-043] PASS resumen $size"
     }
 }

@@ -3,6 +3,7 @@ using TMPro;
 using System.IO;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -37,7 +38,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private static readonly Color Texto = new Color32(241, 246, 250, 255);
     private static readonly Color Secundario = new Color32(169, 186, 200, 255);
     private static readonly Color Alerta = new Color32(255, 138, 120, 255);
+    private const string AvisoDemostracion = "Referencia sintética de demostración";
     private ScrollRect desplazamiento;
+    private TMP_Text similitudResumen, coberturaResumen, duracionBaseResumen, duracionEvaluadaResumen;
+    private TMP_Text origenBaseResumen, origenEvaluadoResumen;
 
     [Header("Referencias de Inputs Opcionales")]
     [Tooltip("Campo de texto opcional para ingresar el nombre del archivo base")]
@@ -94,16 +98,17 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private sealed class ProcedenciaComparacion
     {
-        public readonly string Referencia, Evaluado, TipoReferencia, Perfil;
+        public readonly string Referencia, Evaluado, TipoReferencia, TipoEvaluado, Perfil;
         public readonly bool ReferenciaDelPerfil;
         public readonly string[] Articulaciones;
 
-        public ProcedenciaComparacion(string referencia, string evaluado, string tipo, bool referenciaDelPerfil,
+        public ProcedenciaComparacion(string referencia, string evaluado, string tipo, string tipoEvaluado, bool referenciaDelPerfil,
             string perfil, string[] articulaciones)
         {
             Referencia = referencia;
             Evaluado = evaluado;
             TipoReferencia = tipo;
+            TipoEvaluado = tipoEvaluado;
             ReferenciaDelPerfil = referenciaDelPerfil;
             Perfil = perfil;
             Articulaciones = articulaciones == null ? null : (string[])articulaciones.Clone();
@@ -259,7 +264,11 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         if (seleccion != null) seleccion.SetActive(!verResultados);
         if (titulo != null) titulo.text = verResultados ? "Resultados" : "Comparar sesiones";
         if (desplazamiento != null)
+        {
             desplazamiento.transform.SetParent(verResultados ? panelReporte : panelEstado, false);
+            if (graficoSimilitud != null) graficoSimilitud.gameObject.SetActive(verResultados);
+        }
+        if (verResultados && avisoSintetico != null) avisoSintetico.SetActive(false);
     }
 
     private void MostrarTexto(string mensaje, Color color)
@@ -269,7 +278,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         if (desplazamiento == null) return;
 
         desplazamiento.StopMovement();
-        LayoutRebuilder.ForceRebuildLayoutImmediate(desplazamiento.content);
+        LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)desplazamiento.transform);
         desplazamiento.verticalNormalizedPosition = 1f;
     }
 
@@ -416,6 +425,56 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         }
     }
 
+    private void CrearResumen()
+    {
+        var resumen = CrearRect("Resumen de comparación", (RectTransform)resultados.transform, typeof(Image));
+        resumen.anchorMin = new Vector2(0f, 1f);
+        resumen.offsetMin = new Vector2(0f, -215f);
+        resumen.offsetMax = new Vector2(0f, -78f);
+        resumen.GetComponent<Image>().color = new Color32(32, 52, 71, 255);
+        resumen.GetComponent<Image>().raycastTarget = false;
+
+        CrearRotulo("Etiqueta de similitud", "Similitud angular", 0f, .5f, 5f, 22f, 14f, Secundario);
+        CrearRotulo("Etiqueta de cobertura", "Series comparadas de la referencia", .5f, 1f, 5f, 22f, 14f, Secundario);
+        similitudResumen = CrearRotulo("Similitud del resultado", "", 0f, .5f, 28f, 35f, 28f, Texto);
+        coberturaResumen = CrearRotulo("Cobertura del resultado", "", .5f, 1f, 28f, 35f, 28f, Texto);
+        if (titulo != null)
+            similitudResumen.font = coberturaResumen.font = titulo.font;
+
+        duracionBaseResumen = CrearRotulo("Duración de la referencia", "", 0f, .5f, 64f, 23f, 15f, Texto);
+        duracionEvaluadaResumen = CrearRotulo("Duración de la evaluada", "", .5f, 1f, 64f, 23f, 15f, Texto);
+        origenBaseResumen = CrearRotulo("Origen de la referencia", "", 0f, .5f, 88f, 22f, 14f, Secundario);
+        origenEvaluadoResumen = CrearRotulo("Origen de la evaluada", "", .5f, 1f, 88f, 22f, 14f, Secundario);
+        CrearRotulo("Ayuda de similitud", "DTW compara ángulos alineados. No evalúa el ritmo, la técnica ni la seguridad.",
+            0f, 1f, 111f, 22f, 14f, Secundario);
+
+        var detalle = (RectTransform)panelReporte.parent;
+        detalle.offsetMin = Vector2.up * 92f;
+        detalle.offsetMax = Vector2.down * 225f;
+        // Dejar el reporte y las barras dentro de su propio visor.
+        panelReporte.offsetMax = new Vector2(-16f, -37f);
+
+        TMP_Text CrearRotulo(string nombre, string contenido, float izquierda, float derecha,
+            float arriba, float alto, float tamano, Color color)
+        {
+            var rect = CrearRect(nombre, resumen, typeof(TextMeshProUGUI));
+            rect.anchorMin = new Vector2(izquierda, 1f);
+            rect.anchorMax = new Vector2(derecha, 1f);
+            rect.offsetMin = new Vector2(16f, -arriba - alto);
+            rect.offsetMax = new Vector2(-16f, -arriba);
+            var texto = rect.GetComponent<TMP_Text>();
+            if (fuenteTexto != null) texto.font = fuenteTexto;
+            texto.text = contenido;
+            texto.fontSize = tamano;
+            texto.color = color;
+            texto.alignment = TextAlignmentOptions.MidlineLeft;
+            texto.textWrappingMode = TextWrappingModes.NoWrap;
+            texto.richText = false;
+            texto.raycastTarget = false;
+            return texto;
+        }
+    }
+
     private void CrearReporte()
     {
         var contenedor = CrearRect("Desplazamiento del reporte", panelEstado, typeof(ScrollRect));
@@ -423,12 +482,23 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         ventana.offsetMax = new Vector2(-20f, 0f);
         ventana.GetComponent<Image>().color = Color.clear;
 
-        var rect = CrearRect("Texto del reporte", ventana, typeof(TextMeshProUGUI), typeof(ContentSizeFitter));
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = Vector2.one;
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        rect.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var contenido = CrearRect("Contenido del reporte", ventana, typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        contenido.anchorMin = new Vector2(0f, 1f);
+        contenido.anchorMax = Vector2.one;
+        contenido.pivot = new Vector2(0.5f, 1f);
+        var lista = contenido.GetComponent<VerticalLayoutGroup>();
+        lista.spacing = 12f;
+        lista.childControlWidth = lista.childControlHeight = true;
+        lista.childForceExpandHeight = false;
+        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        if (graficoSimilitud != null)
+        {
+            graficoSimilitud.transform.SetParent(contenido, false);
+            graficoSimilitud.gameObject.AddComponent<LayoutElement>();
+            graficoSimilitud.gameObject.SetActive(false);
+        }
+        var rect = CrearRect("Texto del reporte", contenido, typeof(TextMeshProUGUI));
+        if (resultados != null && panelReporte != null) CrearResumen();
 
         textResultados = rect.GetComponent<TMP_Text>();
         if (fuenteTexto != null) textResultados.font = fuenteTexto;
@@ -457,7 +527,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         desplazamiento = contenedor.GetComponent<ScrollRect>();
         desplazamiento.viewport = ventana;
-        desplazamiento.content = rect;
+        desplazamiento.content = contenido;
         desplazamiento.horizontal = false;
         desplazamiento.movementType = ScrollRect.MovementType.Clamped;
         desplazamiento.scrollSensitivity = 26f;
@@ -619,10 +689,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         var perfil = perfilEjercicio;
         bool referenciaDelPerfil = EsReferenciaDelPerfil(refNombre);
-        string tipo = EsReferenciaSintetica(refNombre) ? "Referencia sintética de demostración"
-            : referenciaDelPerfil ? "Referencia del perfil" : "Referencia seleccionada";
+        string tipo = EsReferenciaSintetica(refNombre) ? AvisoDemostracion
+            : referenciaDelPerfil ? "Referencia del perfil" : DescribirOrigen(origenBase);
         byte[] csv = referenciaDelPerfil ? perfil.referenciaCsv.bytes : null;
-        procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, referenciaDelPerfil,
+        procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, DescribirOrigen(origenEvaluado), referenciaDelPerfil,
             perfil?.Nombre, perfil?.articulacionesDestacadas);
         string temporales = Path.Combine(Application.temporaryCachePath, "MoCap");
         ultimoTrabajo = trabajo = new TrabajoComparacion(refNombre, evalNombre, csv, rutaRegistrosMoCap,
@@ -744,19 +814,27 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string origen = origenAnalisis.ReferenciaDelPerfil
             ? $"{origenAnalisis.Perfil} · {origenAnalisis.Referencia}" : Path.GetFileName(resultado.RutaReferencia);
         string detalleOrigen = $"{origenAnalisis.TipoReferencia}\n{origen}\n\nSesión evaluada\n{Path.GetFileName(resultado.RutaEvaluado)}";
-        string contenido = resultado.Reporte;
-        int finResumen = contenido.IndexOf(Environment.NewLine + Environment.NewLine, StringComparison.Ordinal);
-        // Mantener el contexto del porcentaje arriba del visor. Los auxiliares
-        // anteriores no publican el bloque inicial y conservan su orden.
-        contenido = finResumen >= 0 && contenido.StartsWith("Similitud angular (DTW):", StringComparison.Ordinal)
-            ? contenido.Insert(finResumen, $"\n\n{detalleOrigen}")
-            : $"{detalleOrigen}\n\n{contenido}";
         string rutas = $"Ruta de la sesión evaluada\n{resultado.RutaEvaluado}";
         if (!origenAnalisis.ReferenciaDelPerfil) rutas = $"Ruta de la referencia\n{resultado.RutaReferencia}\n\n" + rutas;
         MostrarVista(true);
-        MostrarTexto($"{contenido}\n\n{rutas}", Texto);
         graficoSimilitud?.Mostrar(resultado.Importancias, origenAnalisis.Articulaciones);
+        MostrarResumen(resultado, origenAnalisis);
+        MostrarTexto($"{resultado.Reporte}\n\n{detalleOrigen}\n\n{rutas}", Texto);
         cambiarArchivos?.Select();
+    }
+
+    private void MostrarResumen(ResultadoComparacion resultado, ProcedenciaComparacion origen)
+    {
+        if (similitudResumen == null) return;
+        similitudResumen.text = resultado.SimilitudAngular is double porcentaje
+            ? $"{porcentaje.ToString("0.##", CultureInfo.InvariantCulture)} %" : "No disponible";
+        coberturaResumen.text = resultado.Cobertura is { } cobertura
+            ? $"{cobertura.comparadas} de {cobertura.total}" : "No disponible";
+        duracionBaseResumen.text = $"Referencia: {resultado.DuracionReferencia ?? "duración no disponible"}";
+        duracionEvaluadaResumen.text = $"Sesión evaluada: {resultado.DuracionEvaluada ?? "duración no disponible"}";
+        origenBaseResumen.text = origen.TipoReferencia;
+        origenBaseResumen.color = origen.TipoReferencia == AvisoDemostracion ? Alerta : Secundario;
+        origenEvaluadoResumen.text = origen.TipoEvaluado;
     }
 
     #region DIÁLOGO DE SELECCIÓN DE ARCHIVOS NATIVO (WIN32 P/INVOKE / EDITOR WINDOW)

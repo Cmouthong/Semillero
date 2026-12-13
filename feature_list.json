@@ -595,8 +595,9 @@
       "title": "Colocar similitud, cobertura y duraciones juntas en Resultados",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-028.md"],
+      "status": "done",
+      "notes": "Revisión aprobada. Resumen visible en tres tamaños, con 100 % y 1 de 4 a 640 × 480; duraciones cortas y ausentes, informe y PNG verificados con el auxiliar publicado en beta.2 y el respaldo Python.",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "progress/review_H-028.md", "progress/impl_H-043.md", "progress/review_H-043.md"],
       "acceptance": [
         "El resumen visible sin desplazarse muestra similitud angular, series comparadas sobre el total de referencia, duración de cada CSV y procedencia, incluido el aviso de demostración. El caso de 100 % con cobertura 1 de 4 se comprueba a 640 × 480.",
         "El informe completo y los PNG siguen disponibles; se nombran las series omitidas sin asignarles 0 % y se indica cuando una duración no está disponible. El texto distingue similitud de ritmo, técnica y seguridad del movimiento.",

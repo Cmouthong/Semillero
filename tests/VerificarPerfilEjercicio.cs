@@ -841,7 +841,7 @@ public static partial class VerificarPerfilEjercicio
             Exigir(grafico.Find("Codo Izq").gameObject.activeSelf &&
                 !grafico.Find("Hombro Izq").gameObject.activeSelf &&
                 comparador.textResultados.text.Contains("100.00% de parecido") &&
-                comparador.textResultados.text.Contains("Referencia seleccionada") &&
+                 TextoInicio("Origen de la referencia").text == "Archivo elegido" &&
                 !comparador.textResultados.text.Contains("Referencia sintética") && GameObject.Find("Aviso sintético") == null &&
                 porcentaje.text == $"{100f:F1}%" && porcentaje.alignment == TextAlignmentOptions.MidlineRight,
                 $"No se usaron las rutas sustitutas de igual nombre: {comparador.textResultados.text}");
@@ -934,8 +934,9 @@ public static partial class VerificarPerfilEjercicio
     private static void VerificarDisposicionComparacion(ComparadorSesionesMoCap comparador, bool resultados)
     {
         Canvas.ForceUpdateCanvases();
-        var aviso = GameObject.Find("Aviso sintético");
-        Exigir(aviso != null && aviso.GetComponentInChildren<TMP_Text>().text.Contains("Referencia sintética"),
+        var aviso = resultados ? TextoInicio("Origen de la referencia") :
+            GameObject.Find("Aviso sintético")?.GetComponentInChildren<TMP_Text>();
+        Exigir(aviso != null && aviso.text.Contains("Referencia sintética"),
             "No hay un aviso sintético visible en la vista actual.");
         var vuelta = GameObject.Find("Volver al inicio").GetComponent<Button>();
         var selectores = resultados ? new Selectable[] { vuelta, GameObject.Find("Cambiar archivos").GetComponent<Button>() } :
@@ -943,8 +944,7 @@ public static partial class VerificarPerfilEjercicio
                 GameObject.Find("Elegir referencia").GetComponent<Button>(),
                 GameObject.Find("Elegir sesión evaluada").GetComponent<Button>(),
                 GameObject.Find("Iniciar comparación").GetComponent<Button>() };
-        var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Aviso sintético",
-            "Grafico de similitud", "Panel del reporte" } :
+        var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Resumen de comparación", "Panel del reporte" } :
             new[] { "Identidad", "Título de la vista", "Aviso sintético", "Referencia", "Sesión evaluada",
                 "Archivo de Referencia", "Archivo de Sesión evaluada", "Carpeta de Referencia", "Carpeta de Sesión evaluada",
                 "Procedencia de Referencia", "Procedencia de Sesión evaluada", "Error de Referencia", "Error de Sesión evaluada",
@@ -981,8 +981,7 @@ public static partial class VerificarPerfilEjercicio
         {
             var ayuda = TextoInicio("Ayuda de similitud");
             VerificarTextoVisible(ayuda);
-            Exigir(ayuda.text.Contains("ángulos más parecidos") && ayuda.text.Contains("No mide fuerza") &&
-                ayuda.text.Contains("ritmo") &&
+            Exigir(ayuda.text.Contains("ángulos alineados") && ayuda.text.Contains("ritmo, la técnica ni la seguridad") &&
                 ayuda.textBounds.size.x <= ayuda.rectTransform.rect.width &&
                 !RectEnPantalla(ayuda.rectTransform).Overlaps(RectEnPantalla(aviso.GetComponent<RectTransform>())),
                 "La ayuda de resultados no cabe, omite el alcance o tapa el aviso sintético.");

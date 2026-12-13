@@ -15,7 +15,7 @@ Inicio → Comparar archivos existentes ─────────────�
 | Captura | Avatar, señal, ayuda y resultado de montaje, estado de grabación | Calibrar montaje (C) / Iniciar o detener grabación | La calibración usa la ventana de reposo de H-005 y conserva las referencias anteriores de los segmentos rechazados. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
 | Comparación | Referencia y sesión evaluada, estado del análisis y avisos por fila | Iniciar comparación / Cancelar análisis | Ambos CSV y su procedencia al cancelar, corregir un error o volver desde Resultados. |
-| Resultados | Parecido angular, articulaciones comparadas y procedencia de la referencia | Consultar resultados o comparar otra sesión | CSV originales y resultados ya generados. Una referencia sintética se identifica como demostración. |
+| Resultados | Similitud angular, cobertura, duraciones y procedencia de ambos CSV | Consultar el informe o cambiar archivos | CSV originales y PNG. Una referencia sintética se identifica como demostración. |
 
 ## Primera entrega H-013 (histórico)
 
@@ -77,9 +77,15 @@ Cada fila muestra el rol, el nombre del CSV, la carpeta y cómo se cargó: desde
 
 El campo **Ruta** sigue editable. Muestra `/` como separador y se desplaza horizontalmente al mover el cursor. Para copiar la ruta original completa, enfoca el campo y usa **Ctrl+A** y **Ctrl+C**. **Enter** o salir del campo confirma la edición; **Escape** restaura la ruta y su procedencia. Al confirmar un campo vacío se quita solo ese archivo. Para una referencia incluida en el perfil, el campo contiene su nombre, ya que el CSV no tiene una ruta en disco para seleccionar. Cancelar el selector mantiene la fila y devuelve el foco a su botón. Cancelar el análisis o elegir **Cambiar archivos** en Resultados deja ambas selecciones y sus orígenes tal como estaban. Un error de CSV lleva el foco al campo de la primera fila afectada.
 
+## Resumen de Resultados (H-043)
+
+El porcentaje y la cobertura quedan juntos arriba. **100 % y 1 de 4** significa que la única serie comparada coincide tras el alineamiento angular; las otras tres quedan fuera de la puntuación. El informe las identifica, sin añadir barras de 0 %. La similitud angular no evalúa el ritmo, la técnica ni la seguridad del movimiento.
+
+Debajo de las cifras se leen la duración y la procedencia de cada CSV. Si el analizador no publica una duración utilizable para uno de los archivos, ese campo dice **duración no disponible**. Las barras, el informe completo y las rutas están en el área desplazable; el analizador sigue guardando los PNG en `Graficos` dentro de la carpeta de registros.
+
 ## Ayuda junto a la acción (H-025)
 
-Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás. En Resultados, la explicación breve está junto a las barras y el aviso de referencia sintética conserva su lugar.
+Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás.
 
 ## Siguientes mejoras
 

@@ -54,7 +54,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
                 continue;
 
             valor = Mathf.Clamp(valor, 0f, 100f);
-            float superior = 61f + visibles * 20f;
+            float superior = 36f + visibles * 20f;
             filas[i].offsetMin = new Vector2(16f, -superior - 18f);
             filas[i].offsetMax = new Vector2(-16f, -superior);
             Posicionar(barras[i].rectTransform, 0f, 0f, valor / 100f, 1f);
@@ -70,18 +70,18 @@ public class GraficoSimilitudMoCap : MonoBehaviour
 
         estado.gameObject.SetActive(visibles == 0);
         leyenda.gameObject.SetActive(hayDestacadas);
+        if (TryGetComponent(out LayoutElement espacio))
+            espacio.preferredHeight = 42f + Mathf.Max(1, visibles) * 20f + (hayDestacadas ? 22f : 0f);
     }
 
     private void CrearGrafico()
     {
         RectTransform panel = (RectTransform)transform;
         CrearImagen(panel, "Fondo", Fondo, 0f, 0f, 1f, 1f);
-        var titulo = CrearCabecera(panel, "Similitud angular", 22f, Texto, 7f, 23f);
+        var titulo = CrearCabecera(panel, "Similitud por articulación", 22f, Texto, 7f, 23f);
         if (fuenteEncabezados != null) titulo.font = fuenteEncabezados;
         else titulo.fontStyle = FontStyles.Bold;
-        CrearCabecera(panel, "Más alto: ángulos más parecidos (DTW).\nNo mide fuerza, técnica ni ritmo.",
-            12f, Secundario, 30f, 29f).name = "Ayuda de similitud";
-        estado = CrearCabecera(panel, "Sin datos de similitud", 14f, Secundario, 67f, 20f);
+        estado = CrearCabecera(panel, "Sin datos de similitud", 14f, Secundario, 36f, 20f);
         leyenda = CrearTexto(panel, "Cian: destacada en el perfil", TextAlignmentOptions.MidlineLeft, 12f, Destacado,
             0f, 0f, 1f, 0f);
         leyenda.name = "Leyenda";

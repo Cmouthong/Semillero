@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Runtime.Serialization.Json;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 internal sealed class ResultadoComparacion
 {
@@ -13,11 +17,17 @@ internal sealed class ResultadoComparacion
     public string Error { get; }
     public string Reporte { get; }
     public IReadOnlyDictionary<string, float> Importancias { get; }
+    public double? SimilitudAngular { get; }
+    public (int comparadas, int total)? Cobertura { get; }
+    public string DuracionReferencia { get; }
+    public string DuracionEvaluada { get; }
     public bool Cancelado { get; }
 
     public ResultadoComparacion(string rutaReferencia = null, string rutaEvaluado = null, string error = null,
         string errorReferencia = null, string errorEvaluado = null, string reporte = null,
-        IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false)
+        IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false,
+        double? similitudAngular = null, (int comparadas, int total)? cobertura = null,
+        string duracionReferencia = null, string duracionEvaluada = null)
     {
         RutaReferencia = rutaReferencia;
         RutaEvaluado = rutaEvaluado;
@@ -26,6 +36,10 @@ internal sealed class ResultadoComparacion
         ErrorEvaluado = errorEvaluado;
         Reporte = reporte;
         Importancias = importancias;
+        SimilitudAngular = similitudAngular;
+        Cobertura = cobertura;
+        DuracionReferencia = duracionReferencia;
+        DuracionEvaluada = duracionEvaluada;
         Cancelado = cancelado;
     }
 }
@@ -33,6 +47,14 @@ internal sealed class ResultadoComparacion
 internal static class SalidaAnalizadorDtw
 {
     private const string PrefijoJson = "__JSON_DATA__:";
+    private const string Decimal = @"[0-9]+(?:\.[0-9]+)?";
+    private const string Duracion = "(" + Decimal + @" s|<0\.01 s|no disponible)";
+    private static readonly Regex SimilitudInforme = new Regex(
+        @"(?m)^Similitud angular \(DTW\): (" + Decimal + @")%\r?$");
+    private static readonly Regex CoberturaInforme = new Regex(
+        @"(?m)^Cobertura de la referencia: ([0-9]+) de ([0-9]+) series angulares\.\r?$");
+    private static readonly Regex DuracionesInforme = new Regex(
+        @"(?m)^Duración registrada: referencia " + Duracion + "; evaluada " + Duracion + @"\.\r?$");
 
     // Un auxiliar que declara un resultado pero entrega importancias inválidas
     // produce un error de reporte, igual que antes (sin volver a ejecutar en Python).
@@ -83,9 +105,45 @@ internal static class SalidaAnalizadorDtw
             return new ResultadoComparacion(referencia, evaluado,
                 "El analizador no devolvió resultados válidos. Comprueba el auxiliar y vuelve a intentar.");
         }
-        return new ResultadoComparacion(referencia, evaluado, reporte: reporte.ToString().Trim(),
-            importancias: new ReadOnlyDictionary<string, float>(importancias));
+        string informe = reporte.ToString().Trim();
+        // Los auxiliares sin similitud en JSON pueden anunciarla en el informe.
+        double? similitud = LeerSimilitudJson(json)
+            ?? Numero(SimilitudInforme.Match(informe).Groups[1].Value);
+        var recuento = CoberturaInforme.Match(informe);
+        (int, int)? cobertura = null;
+        if (int.TryParse(recuento.Groups[1].Value, out int comparadas) &&
+            int.TryParse(recuento.Groups[2].Value, out int total) && comparadas <= total && total > 0)
+            cobertura = (comparadas, total);
+
+        var duraciones = DuracionesInforme.Match(informe);
+        return new ResultadoComparacion(referencia, evaluado, reporte: informe,
+            importancias: new ReadOnlyDictionary<string, float>(importancias),
+            similitudAngular: similitud is >= 0d and <= 100d ? similitud : null, cobertura: cobertura,
+            duracionReferencia: DuracionPublicada(duraciones.Groups[1]),
+            duracionEvaluada: DuracionPublicada(duraciones.Groups[2]));
     }
+
+    private static string DuracionPublicada(Group campo) =>
+        campo.Success && campo.Value != "no disponible" ? campo.Value : null;
+
+    private static double? LeerSimilitudJson(string json)
+    {
+        try
+        {
+            using var lector = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(json), XmlDictionaryReaderQuotas.Max);
+            var propiedad = XElement.Load(lector).Element("similitud");
+            return (string)propiedad?.Attribute("type") == "number" ? Numero(propiedad.Value) : null;
+        }
+        catch (XmlException)
+        {
+            // El resumen es opcional: conservar el informe y la lectura legada de importancias.
+            return null;
+        }
+    }
+
+    private static double? Numero(string valor) =>
+        double.TryParse(valor, NumberStyles.Float, CultureInfo.InvariantCulture, out double numero) &&
+        double.IsFinite(numero) ? numero : null;
 
     private static Dictionary<string, float> ParsearImportancias(string json, Action<string> advertir)
     {

@@ -8,9 +8,16 @@ from time import sleep
 
 def main():
     carpeta = Path(sys.executable).parent
-    if (carpeta / "h024-modo.txt").read_text(encoding="utf-8") == "fallo":
+    modo = (carpeta / "h024-modo.txt").read_text(encoding="utf-8")
+    if modo == "fallo":
         print("Fallo controlado del auxiliar H-024", file=sys.stderr)
         return 23
+    if modo == "informe-legado":
+        sys.stdout.reconfigure(encoding="utf-8")
+        print("Similitud angular (DTW): 73.25%")
+        print("Detalle legado: se comparó el codo izquierdo.")
+        print('__JSON_DATA__:{"importancias":{"Codo_Izq(deg)":73.25}}')
+        return 0
 
     # Escribir más que la capacidad de ambos pipes. Si no se drenan en paralelo,
     # el marcador de PID no llega a aparecer.

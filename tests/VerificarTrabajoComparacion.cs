@@ -9,6 +9,7 @@ public static class VerificarTrabajoComparacion
 {
     public static void Ejecutar()
     {
+        VerificarResumenPublicado();
         string carpeta = Path.GetFullPath(Path.Combine(Application.temporaryCachePath, "H033-" + Guid.NewGuid().ToString("N")));
         string registros = Path.Combine(carpeta, "Registros MoCap");
         string temporales = Path.Combine(carpeta, "Temporal");
@@ -146,6 +147,49 @@ public static class VerificarTrabajoComparacion
             }
             return trabajo.Tarea.GetAwaiter().GetResult();
         }
+    }
+
+    private static void VerificarResumenPublicado()
+    {
+        const string detalle = "Detalle legado sin porcentaje global.";
+        const string importancias = "\"importancias\": {\"Codo_Izq(deg)\":80}";
+        const string corto = "<0.01 s";
+        foreach (string json in new[] { "{\"similitud\":80," + importancias + "}",
+                     "{" + importancias + ",\"similitud\":80}" })
+        {
+            var resultado = Leer(detalle, json);
+            Exigir(resultado.Error == null && resultado.SimilitudAngular == 80d &&
+                resultado.Importancias["Codo_Izq(deg)"] == 80f && resultado.Reporte == detalle &&
+                resultado.DuracionReferencia == null && resultado.DuracionEvaluada == null,
+                "La similitud global depende del orden de JSON o se inventó un campo ausente.");
+        }
+        foreach (string propiedades in new[] { "", ",\"similitud\":null", ",\"similitud\":\"80\"",
+                     ",\"otro\":{\"similitud\":99}", ",", ",\"otro\":\"texto con \\\"similitud\\\":99\"" })
+        {
+            string json = "{" + importancias + propiedades + "}";
+            var resultado = Leer(detalle, json);
+            Exigir(resultado.Error == null && resultado.SimilitudAngular == null && resultado.Reporte == detalle,
+                "Se atribuyó una similitud global inexistente o se perdió el reporte legado.");
+            resultado = Leer("Similitud angular (DTW): 73.25%\n" + detalle, json);
+            Exigir(resultado.SimilitudAngular == 73.25d, "Se perdió el porcentaje legado del informe.");
+        }
+        Exigir(Leer(detalle, "{" + importancias + ",\"similitud\":0}").SimilitudAngular == 0d,
+            "Se confundió un cero publicado con un campo ausente.");
+
+        foreach (var (referencia, evaluada) in new (string, string)[] {
+            (corto, "2.00 s"), ("2.00 s", corto), (corto, corto), (corto, null), (null, corto) })
+        {
+            string informe = $"Duración registrada: referencia {referencia ?? "no disponible"}; evaluada {evaluada ?? "no disponible"}.";
+            var resultado = Leer(informe, "{" + importancias + "}");
+            Exigir(resultado.Error == null && resultado.DuracionReferencia == referencia &&
+                resultado.DuracionEvaluada == evaluada && resultado.Reporte == informe,
+                $"Se alteró la duración publicada: {informe}");
+        }
+        Debug.Log("[H-043] PASS lector: orden JSON, clave raíz, legado y duraciones cortas");
+
+        static ResultadoComparacion Leer(string informe, string json) =>
+            SalidaAnalizadorDtw.Interpretar(0, informe + "\n__JSON_DATA__:" + json, "",
+                "auxiliar", "ref.csv", "eval.csv", Debug.LogWarning);
     }
 
     private static void Exigir(bool condicion, string error)

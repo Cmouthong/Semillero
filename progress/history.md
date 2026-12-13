@@ -269,3 +269,7 @@
 ## 2026-12-13 — Nombre y procedencia de los CSV (H-042)
 
 - Comparación separa el nombre y la ubicación de cada CSV, muestra su procedencia y conserva el valor original al copiar. Escape recupera la ruta y su procedencia. Pasaron la edición, los avisos por fila, el foco y la precarga exacta desde Captura en tres tamaños. Se verificaron selección y cancelación con ambos diálogos nativos en Player Windows x64. Evidencia: `progress/impl_H-042.md` y `progress/review_H-042.md`.
+
+## 2026-12-13 — Resumen fijo de Resultados (H-043)
+
+- Resultados muestra similitud angular, cobertura, ambas duraciones y procedencia sin desplazar. A 640 × 480 se verificaron 100 % con 1 de 4 series y las duraciones inferiores a 0,01 s. El informe conserva las series omitidas y los PNG siguen disponibles. Pasaron los tres tamaños y el auxiliar publicado en beta.2 sin cambios al contrato DTW. Evidencia: `progress/impl_H-043.md` y `progress/review_H-043.md`.
