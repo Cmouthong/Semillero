@@ -36,6 +36,7 @@ Copy-Item (Join-Path $PSScriptRoot 'VerificarDecodificadorTelemetria.cs') (Join-
 Copy-Item (Join-Path $PSScriptRoot 'VerificarContinuidadToma.cs') (Join-Path $project 'Assets\Scripts\VerificarContinuidadToma.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarPoliticaIntervaloMuestra.cs') (Join-Path $project 'Assets\Scripts\VerificarPoliticaIntervaloMuestra.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarIntervalosSesionesLargas.cs') (Join-Path $project 'Assets\Scripts\VerificarIntervalosSesionesLargas.cs')
+Copy-Item (Join-Path $PSScriptRoot 'VerificarPresentacionSensores.cs') (Join-Path $project 'Assets\Scripts\VerificarPresentacionSensores.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts\VerificarTrabajoComparacion.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
@@ -118,6 +119,11 @@ if (-not (Select-String -Path $log -Pattern '[H-040] PASS intervalos de sesiones
     throw "Missing H-040 intervalos PASS in $log"
 }
 Write-Host '[H-040] PASS intervalos de sesiones largas'
+$log = Invoke-Unity 'presentacion-sensores' @('-executeMethod', 'VerificarPresentacionSensores.Ejecutar', '-quit')
+if (-not (Select-String -Path $log -Pattern '[H-041] PASS estado y detalle sin escena' -SimpleMatch -Quiet)) {
+    throw "Missing H-041 PASS in $log"
+}
+Write-Host '[H-041] PASS estado y detalle sin escena'
 $log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
 if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet)) {
     throw "Missing H-033 PASS in $log"
@@ -161,12 +167,14 @@ if ($VerificarOverlayCaptura) {
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-022] PASS Overlay $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-023] PASS Connection $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-038] PASS Captura $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-041] PASS tarjeta y detalle $size" -SimpleMatch -Quiet) -or
             (-not $OmitirMontaje -and -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet))) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-022] PASS Overlay $size"
         Write-Host "[H-023] PASS Connection $size"
         Write-Host "[H-038] PASS Captura $size"
+        Write-Host "[H-041] PASS tarjeta y detalle $size"
         if (-not $OmitirMontaje) { Write-Host "[H-025] PASS Captura $size" }
     }
 }

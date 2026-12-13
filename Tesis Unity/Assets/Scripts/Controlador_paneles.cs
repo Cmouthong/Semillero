@@ -205,6 +205,7 @@ public class Controlador_paneles : MonoBehaviour
         if (panelDeCambioEjes == null || panelDeCambioEjes.activeSelf) return;
 
         calibracionSolicitada = false;
+        Vista?.CerrarDetalleSensor(false);
 
         // Guardar cuál panel estaba activo de fondo antes de abrir los ejes
         if (panelCapturaDatos != null && panelCapturaDatos.activeSelf)

@@ -567,8 +567,9 @@
       "title": "Dar prioridad al estado del segmento en las tarjetas de sensores",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-usabilidad-frontend.md#dirección-visual"],
+      "status": "done",
+      "notes": "Revisión aprobada. Estado textual, detalle y foco verificados en tres tamaños, con continuidad del CSV durante la interacción.",
+      "refs": ["docs/plan-usabilidad-frontend.md#mejoras-prioritarias", "docs/plan-usabilidad-frontend.md#dirección-visual", "progress/impl_H-041.md", "progress/review_H-041.md"],
       "acceptance": [
         "La lista compacta muestra primero el nombre y estado de cada segmento. MAC, cuaterniones y temperatura se conservan en Detalles del sensor.",
         "El detalle se abre y cierra con teclado, devuelve el foco al control de origen y sus controles plegados quedan fuera del recorrido. El estado se entiende sin depender del color.",

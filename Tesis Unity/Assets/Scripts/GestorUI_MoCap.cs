@@ -26,14 +26,18 @@ public class GestorUI_MoCap : MonoBehaviour
             return;
         }
 
-        // 1. Limpiar paneles antiguos
+        var vista = GetComponent<VistaCapturaMoCap>();
+
+        // 1. Cerrar el detalle antes de destruir su tarjeta de origen.
+        vista?.CerrarDetalleSensor(false);
+
+        // 2. Limpiar paneles antiguos
         foreach (Transform child in contenedorPaneles)
         {
             Destroy(child.gameObject);
         }
 
-        // 2. Leer cada sensor del archivo de configuración y crear un panel para él si tiene MAC
-        var vista = GetComponent<VistaCapturaMoCap>();
+        // 3. Leer cada sensor del archivo de configuración y crear un panel para él si tiene MAC
         foreach (var slot in configuracionSensores.sensores)
         {
             if (!string.IsNullOrEmpty(slot.MacAddress))
@@ -47,6 +51,7 @@ public class GestorUI_MoCap : MonoBehaviour
                 if (scriptMostrar != null)
                 {
                     scriptMostrar.MAC_Asignada = macLimpia;
+                    scriptMostrar.vista = vista;
                     if (vista != null)
                     {
                         scriptMostrar.PresentacionCompacta = true;

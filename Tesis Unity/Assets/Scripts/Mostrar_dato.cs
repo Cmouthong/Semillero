@@ -1,5 +1,6 @@
-using UnityEngine;
 using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 
 public class Mostrar_dato : MonoBehaviour
 {
@@ -13,6 +14,17 @@ public class Mostrar_dato : MonoBehaviour
     public TMP_Text tituloTexto; // Ej: [Muslo Derecho] - MAC
     public TMP_Text datosTexto;  // Ej: Acel: X:0, Y:0...
     internal bool PresentacionCompacta { get; set; }
+    internal VistaCapturaMoCap vista;
+    internal Button botonDetalles;
+
+    internal struct LecturaDetalle
+    {
+        public string titulo;
+        public string estado;
+        public string mac;
+        public string cuaterniones;
+        public string temperatura;
+    }
 
     void Start()
     {
@@ -21,6 +33,11 @@ public class Mostrar_dato : MonoBehaviour
     }
 
     void Update()
+    {
+        ActualizarLectura();
+    }
+
+    internal void ActualizarLectura()
     {
         if (scriptConexion == null || string.IsNullOrEmpty(MAC_Asignada)) return;
 
@@ -36,45 +53,70 @@ public class Mostrar_dato : MonoBehaviour
             numeroSensor = scriptConexion.configuracionSensores.ObtenerNumeroSensor(macLimpia);
         }
 
-        // 2. Verificar estado de conexión
+        // 2. Verificar estado de conexión con la misma regla de frescura de siempre.
         bool estaConectado = scriptConexion.TryObtenerLecturaReciente(
             macLimpia, Conexion.SegundosSensorEnLinea, out IMUData data);
+        string titulo = EstadoSegmentoMoCap.Titulo(numeroSensor, nombreSensor);
 
         // 3. Actualizar UI del Título (Se ejecuta SIEMPRE para evitar el "New Text")
         if (tituloTexto != null)
         {
-            string etiqueta = numeroSensor > 0 ? $"#{numeroSensor} · {nombreSensor}" : nombreSensor;
-            tituloTexto.text = PresentacionCompacta ? $"{etiqueta}\n{macLimpia}" : $"[{etiqueta}] - {macLimpia}";
+            tituloTexto.text = PresentacionCompacta ? titulo : $"[{titulo}] - {macLimpia}";
             tituloTexto.color = PresentacionCompacta
-                ? (estaConectado ? VistaCapturaMoCap.Accion : VistaCapturaMoCap.Texto)
+                ? VistaCapturaMoCap.Texto
                 : (estaConectado ? new Color(0.2f, 0.8f, 0.2f) : Color.red);
         }
 
-        // 4. Actualizar UI de Datos (Solo muestra cuaterniones y MAC de forma simplificada)
+        string estado = null;
+        if (PresentacionCompacta)
+        {
+            estado = EstadoSegmentoMoCap.DescribirEstado(estaConectado,
+                estaConectado || (scriptConexion.SensoresActivos.TryGetValue(macLimpia, out IMUData anterior) &&
+                    anterior != null));
+            datosTexto.text = estado;
+            datosTexto.color = estaConectado ? VistaCapturaMoCap.Accion : VistaCapturaMoCap.Alerta;
+            if (vista == null || !vista.MuestraDetalleDe(this)) return;
+        }
+
+        // Solo se formatean datos técnicos para la hoja abierta o el panel legado.
+        float? referencia = null;
+        if (scriptConexion.filtrosMadgwick != null &&
+            scriptConexion.filtrosMadgwick.TryGetValue(macLimpia, out MadgwickAHRS filtro) && filtro != null)
+            referencia = filtro.TemperaturaReferencia;
+        bool conDatos = estaConectado && data != null;
+        if (PresentacionCompacta)
+        {
+            vista.ActualizarDetalleSensor(new LecturaDetalle
+            {
+                titulo = titulo,
+                estado = estado,
+                mac = macLimpia,
+                cuaterniones = conDatos
+                    ? EstadoSegmentoMoCap.DescribirCuaterniones(data.qw, data.qx, data.qy, data.qz)
+                    : "Cuaterniones sin datos",
+                temperatura = EstadoSegmentoMoCap.DescribirTemperatura(conDatos ? data.temp : 0f,
+                    referencia, out _)
+            });
+            return;
+        }
+
         if (datosTexto != null)
         {
-            if (estaConectado && data != null)
+            if (conDatos)
             {
                 string infoTemp = "N/A";
                 if (data.temp > 0f)
                 {
                     infoTemp = $"{data.temp:F1} °C";
-                    MadgwickAHRS f = null;
-                    if (scriptConexion.filtrosMadgwick != null && scriptConexion.filtrosMadgwick.TryGetValue(macLimpia, out f) && f != null)
+                    if (referencia.HasValue)
                     {
-                        float deltaT = data.temp - f.TemperaturaReferencia;
+                        float deltaT = data.temp - referencia.Value;
                         if (Mathf.Abs(deltaT) >= 4.0f)
-                        {
-                            infoTemp += PresentacionCompacta
-                                ? $" <color=#FF8A78>(Δ{deltaT:+0.0;-0.0}°C)</color>"
-                                : $" <color=yellow>(Δ{deltaT:+0.0;-0.0}°C)</color>";
-                        }
+                            infoTemp += $" <color=yellow>(Δ{deltaT:+0.0;-0.0}°C)</color>";
                     }
                 }
 
-                datosTexto.text = PresentacionCompacta
-                    ? $"En línea\nQW {data.qw:F1}  QX {data.qx:F1}\nQY {data.qy:F1}  QZ {data.qz:F1}\nTemp. {infoTemp}"
-                    : $"<b>CUATERNIONES:</b>\n" +
+                datosTexto.text = $"<b>CUATERNIONES:</b>\n" +
                                   $"QW: {data.qw:F1}\n" +
                                   $"QX: {data.qx:F1}\n" +
                                   $"QY: {data.qy:F1}\n" +
@@ -84,9 +126,9 @@ public class Mostrar_dato : MonoBehaviour
             else
             {
                 // Si no está en el diccionario o pasó el timeout
-                datosTexto.text = PresentacionCompacta ? "<color=#FF8A78>Sin señal</color>"
-                    : "<color=red><i>SENSOR FUERA DE LÍNEA</i></color>";
+                datosTexto.text = "<color=red><i>SENSOR FUERA DE LÍNEA</i></color>";
             }
         }
+
     }
 }

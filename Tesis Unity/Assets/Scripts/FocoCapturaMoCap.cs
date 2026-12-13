@@ -7,10 +7,12 @@ public sealed class FocoCapturaMoCap : MonoBehaviour, ISelectHandler, IDeselectH
 {
     private Outline contorno;
     private ScrollRect lista;
+    private RectTransform elementoVisible;
 
-    public void Configurar(Graphic grafico, Color color, ScrollRect scroll = null)
+    public void Configurar(Graphic grafico, Color color, ScrollRect scroll = null, RectTransform elemento = null)
     {
         lista = scroll;
+        elementoVisible = elemento;
         contorno = grafico.GetComponent<Outline>() ?? grafico.gameObject.AddComponent<Outline>();
         contorno.effectColor = color;
         contorno.effectDistance = new Vector2(2f, 2f);
@@ -31,11 +33,12 @@ public sealed class FocoCapturaMoCap : MonoBehaviour, ISelectHandler, IDeselectH
 
         Canvas.ForceUpdateCanvases();
         var visible = lista.viewport.rect;
-        var control = RectTransformUtility.CalculateRelativeRectTransformBounds(lista.viewport, transform);
+        var control = RectTransformUtility.CalculateRelativeRectTransformBounds(
+            lista.viewport, elementoVisible != null ? elementoVisible : transform);
         float recorrido = lista.content.rect.height - visible.height;
         if (recorrido <= 0f) return;
 
-        const float margen = 4f;
+        float margen = Mathf.Clamp((visible.height - control.size.y) / 2f, 0f, 4f);
         float ajuste = Mathf.Max(0f, control.max.y - visible.yMax + margen)
                      + Mathf.Min(0f, control.min.y - visible.yMin - margen);
         lista.StopMovement();

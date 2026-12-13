@@ -60,6 +60,17 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private ControladorModoVentana modoVentana;
     private bool botonVentanaAnterior;
     private readonly TMP_Text[] botonesVentana = new TMP_Text[3];
+    private RectTransform hojaDetalle;
+    private TMP_Text detalleNombre;
+    private TMP_Text detalleEstado;
+    private TMP_Text detalleMac;
+    private TMP_Text detalleCuaterniones;
+    private TMP_Text detalleTemperatura;
+    private Button cerrarDetalle;
+    private Mostrar_dato sensorDetallado;
+    private Button origenDetalle;
+    private CanvasGroup navegacionLista;
+    private CanvasGroup navegacionReintento;
 
     internal TMP_Text EstadoSesion { get; private set; }
     internal Button Comparar { get; private set; }
@@ -93,6 +104,17 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private void Update()
     {
         if (modoVentana != null) ActualizarModoVentana();
+        if (sensorDetallado != null && EscapePulsado()) CerrarDetalleSensor();
+    }
+
+    private static bool EscapePulsado()
+    {
+#if ENABLE_INPUT_SYSTEM
+        var teclado = UnityEngine.InputSystem.Keyboard.current;
+        return teclado != null && teclado.escapeKey.wasPressedThisFrame;
+#else
+        return Input.GetKeyDown(KeyCode.Escape);
+#endif
     }
 
     private void OnDestroy()
@@ -317,6 +339,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Lista(listaCaptura, sesion, 12, 207, 176, 86, 4);
         listaCaptura.viewport.offsetMin = new Vector2(4, 0);
         listaCaptura.viewport.offsetMax = new Vector2(-13, 0);
+        navegacionLista = listaCaptura.gameObject.AddComponent<CanvasGroup>();
+        navegacionReintento = reintentarCaptura.gameObject.AddComponent<CanvasGroup>();
 
         Linea(sesion, 12, 295, 176, Secundario);
         tituloToma = Rotulo(sesion, "Título de toma", "Estado de la toma", 12, 296, 176, 21, 18, Texto, true);
@@ -341,6 +365,72 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Boton(ejesCaptura, "Ajustar ejes", Tinta, Texto);
         Mover(reiniciar.transform, sesion, 104, 429, 84, 24);
         Boton(reiniciar, "Reiniciar", Tinta, Texto);
+
+        DetalleSensor(sesion);
+    }
+
+    private void DetalleSensor(RectTransform sesion)
+    {
+        // La hoja usa el ancho de la columna y deja visibles avatar, montaje y grabación.
+        hojaDetalle = Caja(sesion, "Detalle del sensor", 0, 89, 200, 202, Tinta);
+        Pintar(hojaDetalle.GetComponent<Image>(), Tinta, true);
+        Linea(hojaDetalle, 12, 0, 176, Accion);
+        Rotulo(hojaDetalle, "Título del detalle", "Detalles del sensor", 12, 8, 176, 18, 12, Accion);
+        detalleNombre = Rotulo(hojaDetalle, "Nombre del detalle", "", 12, 26, 176, 32, 15, Texto, true);
+        detalleNombre.enableAutoSizing = true;
+        detalleNombre.fontSizeMin = 11;
+        detalleNombre.fontSizeMax = 15;
+        detalleEstado = Rotulo(hojaDetalle, "Estado del detalle", "", 12, 60, 176, 18, 13, Texto);
+        Linea(hojaDetalle, 12, 80, 176, Secundario);
+        detalleMac = Rotulo(hojaDetalle, "MAC del detalle", "", 12, 86, 176, 16, 11, Secundario);
+        detalleCuaterniones = Rotulo(hojaDetalle, "Cuaterniones del detalle", "", 12, 104, 176, 32, 11,
+            Secundario, alineacion: TextAlignmentOptions.TopLeft);
+        detalleCuaterniones.lineSpacing = -2;
+        detalleTemperatura = Rotulo(hojaDetalle, "Temperatura del detalle", "", 12, 138, 176, 18, 11, Secundario);
+        Linea(hojaDetalle, 12, 160, 176, Secundario);
+        cerrarDetalle = NuevoBoton(hojaDetalle, "Cerrar", 12, 168, 176, 28, Tinta, Texto);
+        cerrarDetalle.onClick.AddListener(() => CerrarDetalleSensor());
+        hojaDetalle.gameObject.SetActive(false);
+    }
+
+    private void AbrirDetalleSensor(Mostrar_dato sensor, Button origen)
+    {
+        if (sensor == null || hojaDetalle == null) return;
+        sensorDetallado = sensor;
+        origenDetalle = origen;
+        hojaDetalle.gameObject.SetActive(true);
+        navegacionLista.interactable = false;
+        navegacionReintento.interactable = false;
+        sensor.ActualizarLectura();
+        cerrarDetalle.Select();
+    }
+
+    internal bool MuestraDetalleDe(Mostrar_dato sensor) => sensor == sensorDetallado;
+
+    internal void ActualizarDetalleSensor(Mostrar_dato.LecturaDetalle detalle)
+    {
+        detalleNombre.text = detalle.titulo ?? "";
+        detalleEstado.text = "Estado: " + (detalle.estado ?? EstadoSegmentoMoCap.FueraDeLinea);
+        detalleEstado.color = detalle.estado == EstadoSegmentoMoCap.EnLinea ? Accion : Alerta;
+        detalleMac.text = "MAC " + (detalle.mac ?? "");
+        detalleCuaterniones.text = detalle.cuaterniones ?? "";
+        detalleTemperatura.text = detalle.temperatura ?? "";
+    }
+
+    internal void CerrarDetalleSensor(bool restaurarFoco = true)
+    {
+        if (hojaDetalle == null) return;
+        var origen = origenDetalle;
+        bool estabaAbierto = sensorDetallado != null || hojaDetalle.gameObject.activeSelf;
+        sensorDetallado = null;
+        origenDetalle = null;
+        if (hojaDetalle.gameObject.activeSelf) hojaDetalle.gameObject.SetActive(false);
+        navegacionLista.interactable = true;
+        navegacionReintento.interactable = true;
+        // Desactivar un Selectable enfocado borra la selección en uGUI: el foco
+        // regresa al botón de origen después de plegar la hoja.
+        if (!estabaAbierto || !restaurarFoco || origen == null) return;
+        if (origen.isActiveAndEnabled && origen.IsInteractable()) origen.Select();
     }
 
     internal void MostrarCaptura(bool ocupada, bool videoOcupado, string estado, bool guardada, bool mostrarComparar)
@@ -584,20 +674,35 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         if (sensor.TryGetComponent(out LayoutGroup grupo)) grupo.enabled = false;
         if (sensor.TryGetComponent(out ContentSizeFitter ajuste)) ajuste.enabled = false;
         var layout = sensor.GetComponent<LayoutElement>() ?? sensor.gameObject.AddComponent<LayoutElement>();
-        layout.minHeight = layout.preferredHeight = 90;
+        layout.minHeight = layout.preferredHeight = 80;
         if (sensor.TryGetComponent(out Image imagen)) Pintar(imagen, Superficie, true);
-        Mover(sensor.tituloTexto.transform, rect, 5, 1, 148, 31);
-        Tipografia(sensor.tituloTexto, 12, Texto);
+
+        // La tarjeta compacta prioriza #N · Nombre y el estado textual. MAC,
+        // cuaterniones y temperatura viven en Detalles del sensor.
+        Mover(sensor.tituloTexto.transform, rect, 6, 1, 148, 28);
+        Tipografia(sensor.tituloTexto, 14, Texto, TextAlignmentOptions.MidlineLeft, true);
         sensor.tituloTexto.enableAutoSizing = true;
         sensor.tituloTexto.fontSizeMin = 10;
-        sensor.tituloTexto.fontSizeMax = 12;
+        sensor.tituloTexto.fontSizeMax = 14;
         sensor.tituloTexto.lineSpacing = -3;
-        Mover(sensor.datosTexto.transform, rect, 5, 32, 148, 58);
-        Tipografia(sensor.datosTexto, 11, Secundario, TextAlignmentOptions.TopLeft);
+        Mover(sensor.datosTexto.transform, rect, 6, 30, 148, 18);
+        Tipografia(sensor.datosTexto, 12, Texto);
         sensor.datosTexto.enableAutoSizing = true;
         sensor.datosTexto.fontSizeMin = 10;
-        sensor.datosTexto.fontSizeMax = 11;
-        sensor.datosTexto.lineSpacing = -3;
+        sensor.datosTexto.fontSizeMax = 12;
+        sensor.datosTexto.lineSpacing = -2;
+        sensor.datosTexto.overflowMode = TextOverflowModes.Overflow;
+
+        if (sensor.botonDetalles == null)
+        {
+            var boton = NuevoBoton(rect, "Detalles del sensor", 6, 51, 148, 26, Tinta, Texto);
+            boton.onClick.AddListener(() => AbrirDetalleSensor(sensor, boton));
+            sensor.botonDetalles = boton;
+        }
+        Mover(sensor.botonDetalles.transform, rect, 6, 51, 148, 26);
+        Boton(sensor.botonDetalles, "Detalles del sensor", Tinta, Texto);
+        sensor.botonDetalles.GetComponentInChildren<TMP_Text>().fontSize = 12;
+        Foco(sensor.botonDetalles, sensor.botonDetalles.image, listaCaptura, rect);
     }
 
     private void Campo(TMP_InputField campo, ScrollRect lista = null)
@@ -687,11 +792,11 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Foco(boton, boton.image);
     }
 
-    private static void Foco(Selectable control, Graphic grafico, ScrollRect lista = null)
+    private static void Foco(Selectable control, Graphic grafico, ScrollRect lista = null, RectTransform elemento = null)
     {
         Estados(control);
         var foco = control.GetComponent<FocoCapturaMoCap>() ?? control.gameObject.AddComponent<FocoCapturaMoCap>();
-        foco.Configurar(grafico, Accion, lista);
+        foco.Configurar(grafico, Accion, lista, elemento);
     }
 
     private static void Estados(Selectable control)

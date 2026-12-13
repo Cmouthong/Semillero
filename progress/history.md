@@ -262,3 +262,6 @@
 ## 2026-12-13 — Frontera de intervalo y vigencia (H-040)
 
 - `PoliticaIntervaloMuestra` concentra la regla de timestamp y llegada sin dependencias de Unity; `Conexion` conserva el estado por MAC. La equivalencia con la regla anterior no mostró diferencias en 200.000 eventos, las cinco pruebas de puerto y tres tamaños siguieron verdes, y dos tomas con la carga de H-039 cumplieron los presupuestos. El ensayo de sesiones largas caracterizó la pérdida de precisión del timestamp desde unas 4,66 h y el escalón del cruce de `uint`, sin cambiar el protocolo. Evidencia: `progress/impl_H-040.md` y `progress/review_H-040.md`.
+## 2026-12-13 — Tarjetas de sensores y detalle (H-041)
+
+- Captura antepone nombre y estado de cada segmento. Detalles del sensor muestra MAC, cuaterniones y temperatura, se abre con Enter y devuelve el foco a la tarjeta al cerrarse. Pasaron el montaje, el foco, la continuidad y el traspaso del CSV a Comparación en tres tamaños con telemetría simulada. Evidencia: `progress/impl_H-041.md` y `progress/review_H-041.md`.

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using TMPro;
 using UnityEngine;
@@ -663,6 +664,8 @@ public static partial class VerificarPerfilEjercicio
         var grabador = Buscar<GrabadorDatosCSV>();
         var registro = grabador.textoBotonGrabacion.GetComponentInParent<Button>();
         var conexion = Buscar<Conexion>();
+        float desdeDetalle = 0f;
+        float hastaDetalle = 0f;
         VerificarAvatarCaptura();
         VerificarPuntero(registro);
         VerificarBotonVentana();
@@ -754,8 +757,9 @@ public static partial class VerificarPerfilEjercicio
                     lista.verticalNormalizedPosition = 0f;
                     Canvas.ForceUpdateCanvases();
                     var tarjeta = lista.content.GetComponentsInChildren<Mostrar_dato>().Last();
-                    Exigir(tarjeta.tituloTexto.text.Contains(faltante) && tarjeta.datosTexto.text.Contains("Sin señal"),
-                        "No se encontró la tarjeta del segmento que falta.");
+                    Exigir(tarjeta.tituloTexto.text.Contains(faltante) &&
+                        tarjeta.datosTexto.text == EstadoSegmentoMoCap.FueraDeLinea,
+                        "No se encontró la tarjeta del segmento que falta con su estado textual.");
                     VerificarTextoVisible(tarjeta.tituloTexto);
                     VerificarTextoVisible(tarjeta.datosTexto);
                     TomarPNG("parcial");
@@ -789,8 +793,12 @@ public static partial class VerificarPerfilEjercicio
             EsperarEnCaptura(() => senal.text == "En línea · 6/6", () =>
             {
                 conexion.UltimaVezVisto[slots[5].MacAddress] = float.NegativeInfinity;
-                EsperarEnCaptura(() => senal.text == "Señal parcial · 5/6" && ayuda.text == "Falta: " + slots[5].Nombre, () =>
-                {
+                 EsperarEnCaptura(() => senal.text == "Señal parcial · 5/6" && ayuda.text == "Falta: " + slots[5].Nombre, () =>
+                 {
+                    var tarjetaVencida = Buscar<GestorUI_MoCap>().contenedorPaneles
+                        .GetComponentsInChildren<Mostrar_dato>().Last();
+                    Exigir(tarjetaVencida.datosTexto.text == EstadoSegmentoMoCap.SinSenal,
+                        "La tarjeta no indicó que venció la señal de un sensor ya recibido.");
                     conexion.UltimaVezVisto[slots[0].MacAddress] = float.NegativeInfinity;
                     conexion.UltimaVezVisto[slots[5].MacAddress] = Time.time;
                     EsperarEnCaptura(() => senal.text == "Señal parcial · 5/6" && ayuda.text == "Falta: " + slots[0].Nombre, () =>
@@ -841,7 +849,7 @@ public static partial class VerificarPerfilEjercicio
                 "La grabación permitió reabrir el puerto, movió el botón o no mostró Detener.");
             if (OmitirMontaje)
             {
-                ContinuarSinTeclado();
+                ProbarDetalleSensor(ContinuarSinTeclado);
                 return;
             }
             var calibrar = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
@@ -853,8 +861,141 @@ public static partial class VerificarPerfilEjercicio
             {
                 Exigir(resultado.text == anterior && grabador.estaGrabando,
                     "Calibrar mediante botón o C interrumpió la grabación.");
-                ContinuarSinTeclado();
+                ProbarDetalleSensor(ContinuarSinTeclado);
             });
+        }
+
+        void ProbarDetalleSensor(Action continuar)
+        {
+            var gestorUI = Buscar<GestorUI_MoCap>();
+            var tarjetas = gestorUI.contenedorPaneles.GetComponentsInChildren<Mostrar_dato>();
+            Exigir(tarjetas.Length == 6, "La lista compacta no conservó las seis tarjetas.");
+            var tarjeta = tarjetas.Last();
+            string mac = tarjeta.MAC_Asignada.Trim().ToUpper();
+            var slot = conexion.configuracionSensores.ObtenerSensorPorMac(mac);
+            Exigir(slot != null, "La tarjeta compacta no corresponde a ningún slot configurado.");
+            int numero = conexion.configuracionSensores.ObtenerNumeroSensor(mac);
+            string flujoAnterior = PuertoSerieSimulado.FlujoContinuo;
+            PuertoSerieSimulado.FlujoContinuo = (flujoAnterior ?? "") + TramaICM(mac);
+            var boton = tarjeta.GetComponentInChildren<Button>();
+            Exigir(boton != null && boton.name == "Detalles del sensor",
+                "La tarjeta compacta no ofrece Detalles del sensor.");
+            boton.Select();
+            var anterior = tarjetas[tarjetas.Length - 2];
+            var botonAnterior = anterior.GetComponentInChildren<Button>();
+            MoverFoco(MoveDirection.Up, botonAnterior);
+            var viewport = gestorUI.contenedorPaneles.GetComponentInParent<ScrollRect>().viewport;
+            Rect areaVisible = RectEnPantalla(viewport);
+            foreach (var elemento in new[] { anterior.tituloTexto.rectTransform, anterior.datosTexto.rectTransform,
+                (RectTransform)botonAnterior.transform })
+                Exigir(Contiene(areaVisible, RectEnPantalla(elemento)),
+                    "Al subir el foco, la tarjeta perdió el nombre, estado o botón bajo la máscara.");
+            MoverFoco(MoveDirection.Down, boton);
+            VerificarFocoVisible(boton);
+            VerificarPuntero(boton);
+            Exigir(tarjeta.tituloTexto.text == EstadoSegmentoMoCap.Titulo(numero, slot.Nombre) &&
+                !tarjeta.tituloTexto.text.Contains(":") && !tarjeta.tituloTexto.text.Contains(mac) &&
+                tarjeta.datosTexto.text == EstadoSegmentoMoCap.EnLinea,
+                $"La tarjeta compacta no prioriza #N · Nombre y el estado textual: " +
+                $"{tarjeta.tituloTexto.text} / {tarjeta.datosTexto.text}.");
+            VerificarTextoVisible(tarjeta.tituloTexto);
+            VerificarTextoVisible(tarjeta.datosTexto);
+
+            var sesion = GameObject.Find("Resumen de sesión").transform;
+            var hoja = sesion.Find("Detalle del sensor");
+            Exigir(hoja != null && !hoja.gameObject.activeSelf, "El detalle del sensor no empezó plegado.");
+            var cerrar = hoja.Find("Cerrar").GetComponent<Button>();
+            Exigir(hoja.GetComponentsInChildren<Selectable>(true).All(control => !control.isActiveAndEnabled),
+                "Los controles del detalle plegado siguen en el recorrido de navegación.");
+
+            var inicioGrabacion = typeof(GrabadorDatosCSV).GetField("tiempoInicioGrabacion",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            float inicioToma = (float)inicioGrabacion.GetValue(grabador);
+            desdeDetalle = Time.time - inicioToma;
+            EnviarTeclas(new[] { Key.Enter }, ComprobarDetalleAbierto);
+
+            void ComprobarDetalleAbierto()
+            {
+                Exigir(hoja.gameObject.activeSelf && EventSystem.current.currentSelectedGameObject == cerrar.gameObject,
+                    "Detalles del sensor no abrió con el control o no enfocó Cerrar.");
+                Exigir(!boton.IsInteractable(),
+                    "Una tarjeta tapada por la hoja sigue en el recorrido de navegación.");
+                VerificarPuntero(registro);
+
+                var nombreDetalle = hoja.Find("Nombre del detalle").GetComponent<TMP_Text>();
+                var estadoDetalle = hoja.Find("Estado del detalle").GetComponent<TMP_Text>();
+                var macDetalle = hoja.Find("MAC del detalle").GetComponent<TMP_Text>();
+                var cuaternionesDetalle = hoja.Find("Cuaterniones del detalle").GetComponent<TMP_Text>();
+                var temperaturaDetalle = hoja.Find("Temperatura del detalle").GetComponent<TMP_Text>();
+                var datos = conexion.SensoresActivos[mac];
+                Exigir(nombreDetalle.text == tarjeta.tituloTexto.text &&
+                    estadoDetalle.text == "Estado: " + EstadoSegmentoMoCap.EnLinea &&
+                    macDetalle.text == "MAC " + mac &&
+                    cuaternionesDetalle.text == $"QW {datos.qw:F1}  QX {datos.qx:F1}\nQY {datos.qy:F1}  QZ {datos.qz:F1}" &&
+                    temperaturaDetalle.text == $"Temperatura {datos.temp:F1} °C",
+                    "El detalle no conserva nombre, estado, MAC, cuaterniones o temperatura.");
+                foreach (var texto in new[] { nombreDetalle, estadoDetalle, macDetalle,
+                    cuaternionesDetalle, temperaturaDetalle })
+                    VerificarTextoVisible(texto);
+
+                Canvas.ForceUpdateCanvases();
+                Rect pantalla = new Rect(0, 0, Screen.width, Screen.height);
+                Rect rectHoja = RectEnPantalla(hoja.GetComponent<RectTransform>());
+                Exigir(Contiene(pantalla, rectHoja) &&
+                    !rectHoja.Overlaps(RectEnPantalla((RectTransform)registro.transform)) &&
+                    !rectHoja.Overlaps(RectEnPantalla((RectTransform)GameObject.Find("Montaje de sensores").transform)) &&
+                    !rectHoja.Overlaps(ProyectarAvatar(Camera.main)),
+                    "El detalle del sensor se sale de pantalla o cubre grabación, montaje o avatar.");
+                TomarPNG("detalle-sensor");
+                Siguiente(Captura, ComprobarAlertaTermica);
+            }
+
+            void ComprobarAlertaTermica()
+            {
+                var temperaturaDetalle = hoja.Find("Temperatura del detalle").GetComponent<TMP_Text>();
+                string alerta = $"(Δ{5f:+0.0;-0.0} °C)";
+                PuertoSerieSimulado.FlujoContinuo = (flujoAnterior ?? "") +
+                    $"{{{mac},500,0,0,1,0,0,0,20,10,30,30}}\n";
+                float observarHasta = Time.time + 0.3f;
+                EsperarEnCaptura(() => Time.time >= observarHasta && temperaturaDetalle.text.Contains(alerta), () =>
+                {
+                    Exigir(temperaturaDetalle.text.Contains(EstadoSegmentoMoCap.ColorAlertaHtml) &&
+                        temperaturaDetalle.GetParsedText().Contains(alerta) && grabador.estaGrabando &&
+                        TextoInicio("Estado de señal").text == "En línea · 6/6" &&
+                        tarjeta.datosTexto.text == EstadoSegmentoMoCap.EnLinea,
+                        "El Δ de temperatura no es coral y textual o la toma cambió.");
+                    VerificarTextoVisible(temperaturaDetalle);
+                    TomarPNG("detalle-sensor-temperatura");
+                    Siguiente(Captura, () => EnviarTeclas(new[] { Key.Escape }, ComprobarCierre));
+                }, "temperatura con Δ de 5 °C en el detalle");
+            }
+
+            void ComprobarCierre()
+            {
+                Exigir(!hoja.gameObject.activeSelf &&
+                    EventSystem.current.currentSelectedGameObject == boton.gameObject,
+                    "Escape no plegó el detalle o no devolvió el foco al botón de origen.");
+                VerificarFocoVisible(boton);
+                Exigir(hoja.GetComponentsInChildren<Selectable>(true).All(control => !control.isActiveAndEnabled) &&
+                    gestorUI.contenedorPaneles.GetComponentsInChildren<Mostrar_dato>().SequenceEqual(tarjetas),
+                    "El detalle plegado dejó controles en el recorrido o regeneró la lista.");
+                TomarPNG("detalle-sensor-cerrado");
+                Siguiente(Captura, ComprobarBotonCerrar);
+            }
+
+            void ComprobarBotonCerrar()
+            {
+                SometerFoco(boton);
+                SometerFoco(cerrar);
+                Exigir(!hoja.gameObject.activeSelf &&
+                    EventSystem.current.currentSelectedGameObject == boton.gameObject,
+                    "Cerrar no plegó el detalle o no devolvió el foco al botón de origen.");
+                hastaDetalle = Time.time - inicioToma;
+                PuertoSerieSimulado.FlujoContinuo = flujoAnterior;
+                MoverFoco(MoveDirection.Down, registro);
+                Debug.Log($"[H-041] PASS tarjeta y detalle {TamanoOverlay}: estado textual, teclado, foco y temperatura.");
+                continuar();
+            }
         }
 
         void ContinuarSinTeclado()
@@ -868,8 +1009,11 @@ public static partial class VerificarPerfilEjercicio
         {
             var sensor = Buscar<GestorUI_MoCap>().contenedorPaneles.GetComponentInChildren<Mostrar_dato>();
             VerificarTextoVisible(sensor.datosTexto);
-            Exigir(sensor.datosTexto.textInfo.characterInfo.Take(sensor.datosTexto.textInfo.characterCount)
-                .Any(caracter => caracter.character == '°' && caracter.isVisible), "La tarjeta de señal recortó la temperatura.");
+            string estado = sensor.datosTexto.text;
+            Exigir((estado == EstadoSegmentoMoCap.EnLinea || estado == EstadoSegmentoMoCap.SinSenal ||
+                estado == EstadoSegmentoMoCap.FueraDeLinea) && !sensor.tituloTexto.text.Contains(":") &&
+                !sensor.datosTexto.text.Contains("QW") && !sensor.datosTexto.text.Contains("°C"),
+                "La tarjeta compacta no muestra un estado textual o conserva datos técnicos.");
             string mac = conexion.configuracionSensores.sensores[5].MacAddress;
             float ultima = conexion.UltimaVezVisto[mac];
             const string marca = "02:00:00:00:FF:10";
@@ -894,6 +1038,24 @@ public static partial class VerificarPerfilEjercicio
 
         void ReintentarTramo(string temporal, byte[] contenido)
         {
+            using (var csv = new StreamReader(new MemoryStream(contenido)))
+            {
+                csv.ReadLine();
+                var tiempos = new List<float>();
+                string fila;
+                while ((fila = csv.ReadLine()) != null)
+                    tiempos.Add(float.Parse(fila.Split(',')[0], CultureInfo.InvariantCulture));
+                int antes = tiempos.FindLastIndex(t => t <= desdeDetalle);
+                int despues = tiempos.FindIndex(t => t >= hastaDetalle);
+                Exigir(antes >= 0 && despues > antes + 1,
+                    "El CSV no conserva muestras antes, durante y después del detalle.");
+                float brechaMaxima = 0f;
+                for (int i = antes + 1; i <= despues; i++)
+                    brechaMaxima = Mathf.Max(brechaMaxima, tiempos[i] - tiempos[i - 1]);
+                Exigir(brechaMaxima < 0.25f, "El CSV contiene una pausa durante la prueba del detalle.");
+                Debug.Log($"[H-041] CSV {TamanoOverlay}: {despues - antes + 1} filas en el recorrido, " +
+                    $"brecha máxima {brechaMaxima * 1000f:F1} ms.");
+            }
             VerificarAccion(registro, "Reintentar CSV", new Color32(101, 216, 241, 255));
             Exigir(!File.Exists(temporal) && grabador.RutaSesionGuardada == null &&
                 !CompararCaptura().isActiveAndEnabled, "Un CSV incompleto se ofreció para comparar.");
@@ -1113,7 +1275,8 @@ public static partial class VerificarPerfilEjercicio
     private static void ValidarPNG()
     {
         var estados = new[] { "preparacion", "preparacion-sin-senal", "preparacion-atajo", "preparacion-completa",
-            "ejes", "captura", "parcial", "grabando", "reintentar-csv", "guardada", "manual" };
+            "ejes", "captura", "parcial", "grabando", "detalle-sensor", "detalle-sensor-temperatura",
+            "detalle-sensor-cerrado", "reintentar-csv", "guardada", "manual" };
         var estadosMontaje = new[] { "montaje-sin-senal", "montaje-guardado", "montaje-movimiento" };
         foreach (string estado in OmitirMontaje ? estados : estados.Concat(estadosMontaje))
         {
