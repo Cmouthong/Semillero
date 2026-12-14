@@ -150,6 +150,20 @@ En el Player Windows x64, repite el selector nativo y pulsa F11 dos veces, compr
 
 Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
 
+### Variante de ejercicio por datos (H-045)
+
+Con el avatar preparado, `.\init.ps1 -RequireUnity` aprobado y las dependencias de DTW disponibles para `python.exe`, ejecuta:
+
+```powershell
+.\tests\run_perfil_ejercicio.ps1 -VerificarVariante
+```
+
+El banco copia [el asset y el CSV de ensayo](../tests/fixtures/h045/) al catálogo de una copia aislada. El perfil **Descenso con apoyo** combina seis slots de tronco y extremidades, MAC sintéticas y su propio encuadre. Esta modalidad no aplica los parches de prueba de grabación o selector: usa las escenas y los scripts copiados, con un puerto simulado para no abrir hardware. La sesión evaluada se genera como CSV sintético aparte y se indica en el campo de Comparación; el analizador Python real ejecuta DTW. `-PythonPath` permite especificar módulos adicionales.
+
+Busca los `PASS` de H-045 en `variante.log` y `variante-reinicio.log`. El banco comprueba **Inicio → Preparación → Captura → Inicio → Comparación → Resultados → Inicio**, con referencia del perfil precargada, **100 %**, **2 de 3** series y **Tobillo Izq** destacado. Comprueba también la configuración manual independiente, que **Sin carga externa** se conserva al navegar con el perfil y se reinicia al cambiar de perfil o de proceso, y que la MAC editada sigue aplicada después de reiniciar Unity. Esta prueba usa Captura para aplicar slots y guardar asignaciones; no mide señal, montaje ni grabación.
+
+La carpeta temporal anunciada conserva `importar.log`, los dos logs del recorrido, `resultados.txt`, el CSV evaluado y las gráficas PNG de DTW. Al cerrar se eliminan la copia con sus cachés, los assets importados y las preferencias de ensayo. Los datos de ensayo del repositorio permanecen fuera del catálogo.
+
 ### Línea base de Captura con seis nodos simulados (H-039)
 
 Con el avatar restaurado, el preflight de Unity aprobado, el escritorio Windows desbloqueado y el Player en primer plano, ejecuta:

@@ -6,33 +6,99 @@ param(
     [switch]$VerificarOverlayInicio,
     [switch]$VerificarOverlayCaptura,
     [switch]$VerificarOverlayComparacion,
-    [switch]$OmitirMontaje
+    [switch]$OmitirMontaje,
+    [switch]$VerificarVariante
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\H009-$id"
+$banco = if ($VerificarVariante) { 'H045' } else { 'H009' }
+$scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\$banco-$id"
 $project = Join-Path $scratch 'Proyecto MoCap'
 $product = "MoCapHarnessH009_$id"
 New-Item $project -ItemType Directory | Out-Null
-Write-Host "[H-009] Working copy and logs: $scratch"
-
-# Preserve ignored third-party assets needed by the Avatar and import from scratch.
-$source = Join-Path $root 'Tesis Unity'
-foreach ($directory in @('Assets', 'Packages', 'ProjectSettings', 'codigos python')) {
-    & robocopy (Join-Path $source $directory) (Join-Path $project $directory) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF analizador_mocap_dtw.exe BorradorSesion.unity BorradorSesion.unity.meta Untitled.unity Untitled.unity.meta
-    if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE ($directory)" }
-}
+Write-Host "[$banco] Working copy and logs: $scratch"
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-$settings = Join-Path $project 'ProjectSettings\ProjectSettings.asset'
-$yaml = [IO.File]::ReadAllText($settings) -replace '(?m)^  companyName: .*$', '  companyName: MoCapHarness'
-$yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
-[IO.File]::WriteAllText($settings, $yaml, $utf8)
 
-# The fixture registers the test transport before scene load; Conexion.cs is used as copied.
-Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
+function Initialize-Banco {
+    # Preserve ignored third-party assets needed by the Avatar and import from scratch.
+    $source = Join-Path $root 'Tesis Unity'
+    foreach ($directory in @('Assets', 'Packages', 'ProjectSettings', 'codigos python')) {
+        & robocopy (Join-Path $source $directory) (Join-Path $project $directory) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF analizador_mocap_dtw.exe BorradorSesion.unity BorradorSesion.unity.meta Untitled.unity Untitled.unity.meta
+        if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE ($directory)" }
+    }
+
+    $settings = Join-Path $project 'ProjectSettings\ProjectSettings.asset'
+    $yaml = [IO.File]::ReadAllText($settings) -replace '(?m)^  companyName: .*$', '  companyName: MoCapHarness'
+    $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
+    [IO.File]::WriteAllText($settings, $yaml, $utf8)
+
+    Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
+    foreach ($script in @('VerificarPerfilEjercicio.cs', 'VerificarVarianteH045.cs',
+            'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs')) {
+        Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $project "Assets\Editor\$script")
+    }
+}
+
+function Invoke-Unity([string]$name, [string[]]$extra) {
+    $log = Join-Path $scratch "$name.log"
+    $arguments = @('-batchmode', '-nographics', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") + $extra
+    $process = Start-Process $UnityEditorPath -ArgumentList $arguments -PassThru
+    if (-not $process.WaitForExit(600000)) {
+        $process.Kill()
+        $process.WaitForExit()
+        throw "Unity timed out. See $log"
+    }
+    if ($process.ExitCode -ne 0) { throw "Unity exit $($process.ExitCode). See $log" }
+    return $log
+}
+
+$previousPythonPath = $env:PYTHONPATH
+$previousBackend = $env:MPLBACKEND
+if ($PythonPath) { $env:PYTHONPATH = (@($PythonPath, $env:PYTHONPATH) | Where-Object { $_ }) -join ';' }
+$env:MPLBACKEND = 'Agg'
+
+if ($VerificarVariante) {
+    $previousMplConfig = $env:MPLCONFIGDIR
+    try {
+        if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion) {
+            throw '-VerificarVariante runs a separate batch scenario. Run overlays separately.'
+        }
+        Initialize-Banco
+        $env:MPLCONFIGDIR = Join-Path $project '.matplotlib'
+        Copy-Item (Join-Path $PSScriptRoot 'fixtures\h045\*') (Join-Path $project 'Assets\Resources\PerfilesEjercicio')
+        $null = Invoke-Unity 'importar' @('-quit')
+        $argsH045 = @('-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', '-mocapVarianteH045')
+        $log = Invoke-Unity 'variante' $argsH045
+        foreach ($marker in @('[H-045] PASS Inicio y Captura', '[H-045] PASS Resultados DTW', '[H-045] PASS manual y navegacion')) {
+            if (-not (Select-String -LiteralPath $log -Pattern $marker -SimpleMatch -Quiet -Encoding UTF8)) {
+                throw "Missing $marker in $log"
+            }
+        }
+        $log = Invoke-Unity 'variante-reinicio' ($argsH045 + '-mocapReabrirH045')
+        if (-not (Select-String -LiteralPath $log -Pattern '[H-045] PASS reinicio' -SimpleMatch -Quiet)) {
+            throw "Missing H-045 restart PASS in $log"
+        }
+        Write-Host '[H-045] PASS variante, DTW, manual y reinicio'
+    }
+    finally {
+        $env:PYTHONPATH = $previousPythonPath
+        $env:MPLBACKEND = $previousBackend
+        $env:MPLCONFIGDIR = $previousMplConfig
+        foreach ($path in @($project, "HKCU:\Software\MoCapHarness\$product",
+                "HKCU:\Software\Unity\UnityEditor\MoCapHarness\$product",
+                "$env:USERPROFILE\AppData\LocalLow\MoCapHarness\$product",
+                "$env:LOCALAPPDATA\Temp\MoCapHarness\$product")) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
+        Write-Host "[H-045] Isolated project and preferences removed. Evidence: $scratch"
+    }
+    return
+}
+
+Initialize-Banco
 Copy-Item (Join-Path $PSScriptRoot 'VerificarDecodificadorTelemetria.cs') (Join-Path $project 'Assets\Scripts\VerificarDecodificadorTelemetria.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarContinuidadToma.cs') (Join-Path $project 'Assets\Scripts\VerificarContinuidadToma.cs')
 Copy-Item (Join-Path $PSScriptRoot 'VerificarPoliticaIntervaloMuestra.cs') (Join-Path $project 'Assets\Scripts\VerificarPoliticaIntervaloMuestra.cs')
@@ -71,24 +137,6 @@ $content = $content -replace $pattern, '$0
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0)
             return System.Environment.GetEnvironmentVariable("MOCAP_TEST_CSV");'
 [IO.File]::WriteAllText($comparator, $content, $utf8)
-
-Copy-Item (Join-Path $PSScriptRoot 'VerificarPerfilEjercicio.cs') (Join-Path $project 'Assets\Editor\VerificarPerfilEjercicio.cs')
-Copy-Item (Join-Path $PSScriptRoot 'VerificarVistaCaptura.cs') (Join-Path $project 'Assets\Editor\VerificarVistaCaptura.cs')
-Copy-Item (Join-Path $PSScriptRoot 'VerificarVistaComparacion.cs') (Join-Path $project 'Assets\Editor\VerificarVistaComparacion.cs')
-if ($PythonPath) { $env:PYTHONPATH = (@($PythonPath, $env:PYTHONPATH) | Where-Object { $_ }) -join ';' }
-$env:MPLBACKEND = 'Agg'
-
-function Invoke-Unity([string]$name, [string[]]$extra) {
-    $log = Join-Path $scratch "$name.log"
-    $arguments = @('-batchmode', '-nographics', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") + $extra
-    $process = Start-Process $UnityEditorPath -ArgumentList $arguments -PassThru
-    if (-not $process.WaitForExit(600000)) {
-        $process.Kill()
-        throw "Unity timed out. See $log"
-    }
-    if ($process.ExitCode -ne 0) { throw "Unity exit $($process.ExitCode). See $log" }
-    return $log
-}
 
 function Invoke-OverlayUnity([string[]]$arguments) {
     # A closed editor can leave scene-recovery state that opens a modal on the next inactive desktop.

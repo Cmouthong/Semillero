@@ -277,3 +277,7 @@
 ## 2026-12-13 — Disposición compacta, teclado y contraste (H-044)
 
 - Modo de pantalla queda fuera del informe desplazable. Inicio, Preparación, Captura y Comparación pasaron el banco de disposición, foco y contraste en tres tamaños. El detalle devuelve el foco a su tarjeta. El Player Windows x64 pasó F11 y ambos selectores nativos al 125 % de escalado efectivo. Evidencia: `progress/impl_H-044.md` y `progress/review_H-044.md`.
+
+## 2026-12-14 — Variante de ejercicio por datos (H-045)
+
+- **Descenso con apoyo** apareció en Inicio, aplicó sus seis slots en Captura y precargó su CSV sintético en Comparación. Resultados mostró 100 % de similitud angular con 2 de 3 series. Pasaron la navegación, la configuración manual y la persistencia de asignaciones; **Sin carga externa** siguió siendo una condición de sesión. El perfil quedó fuera del catálogo y sus fixtures se conservan únicamente para pruebas. Evidencia: `progress/impl_H-045.md` y `progress/review_H-045.md`.

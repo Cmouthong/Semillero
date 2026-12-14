@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-045 cerrada:** **Descenso con apoyo** se probó en el banco aislado desde Inicio hasta Resultados, sin cambios en producción. Pasaron la configuración manual, la recuperación de asignaciones y **Sin carga externa** como condición de sesión. [Resultados](impl_H-045.md) · [Revisión](review_H-045.md).
 - **H-044 cerrada:** Modo de pantalla queda fuera del informe. Pasaron disposición, teclado, retorno del foco y contraste en tres tamaños; también F11 y ambos selectores en Player Windows x64 al 125 %. [Resultados](impl_H-044.md) · [Revisión](review_H-044.md).
 - **H-043 cerrada:** Resultados muestra similitud angular, cobertura, duraciones y procedencia sin desplazar. El banco verificó 100 % con 1 de 4 series, duraciones cortas y ausentes, informe y PNG, y compatibilidad con el auxiliar de beta.2. [Resultados](impl_H-043.md) · [Revisión](review_H-043.md).
 - **H-042 cerrada:** Comparación muestra nombre, procedencia y ubicación de cada CSV. Pasaron edición, cancelación, foco y precarga exacta en tres tamaños, además de ambos selectores nativos en Player Windows x64. [Resultados](impl_H-042.md) · [Revisión](review_H-042.md).
@@ -9,8 +10,8 @@
 - **H-038 cerrada:** Preparación separa receptor y sensores y permite enfocar la primera fila sin señal. Captura distingue la señal actual de la última toma y destaca la acción disponible. Pasaron recuperación, guardado y foco en tres tamaños. [Revisión](review_H-038.md).
 - **H-037 cerrada:** la política de continuidad y corte se comprueba sin escena. Captura simulada conservó el tramo válido, el reintento y el traspaso a Comparación en tres tamaños. [Revisión](review_H-037.md).
 - **H-036 cerrada:** `829b1f4` queda como referencia de ambos planes. Pasaron captura nominal, pérdida de señal, reintento y comparación en el Editor; se conservaron capturas y navegación por flechas en tres tamaños. [Revisión](review_H-036.md).
-- **Plan de usabilidad y front end:** [secuencia](../docs/plan-usabilidad-frontend.md). Disposición compacta y teclado verificados en H-044. La siguiente tarea del backlog es H-045, variante de ejercicio definida por datos.
-- **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). Con la etapa 2 cerrada, sigue la etapa 3: una variante de ejercicio definida por assets (H-047) y el trabajo visual de H-041–H-046.
+- **Plan de usabilidad y front end:** [secuencia](../docs/plan-usabilidad-frontend.md). Disposición compacta y teclado verificados en H-044. Sigue la demostración desde Inicio (H-046).
+- **Plan de calidad y arquitectura:** [secuencia](../docs/plan-calidad-arquitectura.md). H-045 verificó la extensión del catálogo por datos y documentó sus límites.
 - **H-035 cerrada:** `calcular_dtw.py` devuelve resultados estructurados que el script usa para el informe y las gráficas. Pasaron cálculo directo, suite integral con Python y el auxiliar de Windows, y copia del respaldo desde el Editor. [Revisión](review_H-035.md).
 - **H-034 cerrada:** Captura reutiliza las asignaciones normalizadas y actualiza los textos cuando cambia su estado. La mediana del tramo de presentación bajó un 48–53 % con señal parcial simulada; pasaron tres resoluciones. [Revisión](review_H-034.md).
 - **H-033 cerrada:** el trabajo DTW valida los CSV, ejecuta el analizador y devuelve un resultado estructurado a Comparación. Pasaron el banco sin escena, el ensayo .NET y Comparación a tres resoluciones. [Revisión](review_H-033.md).

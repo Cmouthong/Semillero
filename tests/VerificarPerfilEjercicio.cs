@@ -62,7 +62,8 @@ public static partial class VerificarPerfilEjercicio
                 return;
             }
             if (estado != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool("H009", false)) return;
-            Siguiente(Menu, TamanoOverlay != null ? PrepararOverlay :
+            Siguiente(Menu, VarianteH045 ? (ReabrirH045 ? VerificarReinicioH045 : IniciarH045) :
+                TamanoOverlay != null ? PrepararOverlay :
                 Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir") ? Reabrir : Inicio);
             EditorApplication.update += Avanzar;
         };
@@ -72,7 +73,11 @@ public static partial class VerificarPerfilEjercicio
     {
         Exigir(Application.productName.StartsWith("MoCapHarnessH009", StringComparison.Ordinal) &&
             Environment.GetCommandLineArgs().Contains("-mocapPerfilTest"), "La prueba requiere una copia aislada sin puerto serie.");
-        if (!Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir"))
+        if (VarianteH045)
+        {
+            if (!ReabrirH045) PrepararPreferenciasH045();
+        }
+        else if (!Environment.GetCommandLineArgs().Contains("-mocapPerfilReabrir"))
         {
             PlayerPrefs.DeleteAll();
             PlayerPrefs.SetString("MoCap_COM", OverlayCaptura ? PuertoSerieSimulado.Ausente : PuertoSerieSimulado.Alternativo);

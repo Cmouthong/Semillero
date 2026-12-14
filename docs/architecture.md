@@ -109,6 +109,10 @@ La gravedad da una referencia de inclinación, pero no fija el rumbo en 6-DoF. E
 3. Define vista, distancia y altura de la cámara; habilita **Admite Sin Carga Externa** si es útil ensayar el mismo gesto sin peso añadido. Asigna un CSV de referencia sin datos personales y marca **Referencia Sintética** si es un ejemplo. Identifica las articulaciones a destacar por sus encabezados exactos.
 4. Comprueba el menú y prueba la comparación. El menú omite un perfil si falla la resolución de slots o el CSV no tiene filas de datos; consulta `[MoCap Perfil]` en la consola. La comprobación de columnas y ángulos finitos ocurre al comparar. Solo se destacan articulaciones presentes en ambos CSV.
 
+El perfil permite combinar los slots que ya existen, elegir sus asignaciones y mapas iniciales, elegir una de las cuatro vistas de cámara con su distancia y altura, y proporcionar una referencia. El asset va directamente bajo `Resources/PerfilesEjercicio/`: el nombre de archivo sin extensión es el identificador utilizado para recuperar la selección y sus ajustes. Renombrarlo cambia la clave; los valores guardados conservan precedencia sobre los valores iniciales del asset mientras se mantenga su identificador. El modo manual usa sus propias claves. **Sin carga externa** se ofrece si el perfil lo habilita, se conserva al navegar con ese perfil y se reinicia si se cambia de perfil o se vuelve a abrir la aplicación.
+
+Un asset no puede variar el número de seis slots, añadir un slot o hueso fuera de la configuración existente, ni definir nuevas fórmulas de ángulo o columnas de análisis. Captura decide qué ángulos puede escribir según sus segmentos con señal; DTW usa las columnas admitidas comunes a ambos CSV. Comprueba que el montaje y la toma puedan producir las series de la referencia. El [ensayo H-045](verification.md#variante-de-ejercicio-por-datos-h-045) muestra cómo validar la extensión con datos sintéticos antes de incorporarla al catálogo.
+
 ## Referencias de trabajo
 
 - [Plan incremental de calidad y arquitectura](plan-calidad-arquitectura.md): prioridades ISO/IEC 25010, secuencia de cambios y criterios para proteger el flujo de captura y comparación.

@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b2fb91b941c41329cd02a9ebc9e843c, type: 3}
+  m_Name: Variante H045
+  m_EditorClassIdentifier: Assembly-CSharp::PerfilEjercicio
+  nombre: Descenso con apoyo
+  familia: Ensayo H-045
+  admiteSinCargaExterna: 1
+  slots:
+  - slot: Cadera
+    mac: 02:45:00:00:00:01
+    mapX: -z
+    mapY: y
+    mapZ: x
+  - slot: Muslo Izquierdo
+    mac: 02:45:00:00:00:02
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Pierna Izquierda
+    mac: 02:45:00:00:00:03
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Pie Izquierdo
+    mac: 02:45:00:00:00:04
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Brazo Derecho
+    mac: 02:45:00:00:00:05
+    mapX: x
+    mapY: z
+    mapZ: -y
+  - slot: Antebrazo Derecho
+    mac: 02:45:00:00:00:06
+    mapX: x
+    mapY: z
+    mapZ: -y
+  referenciaCsv: {fileID: 4900000, guid: cdf33ee80d8f42e99064795df949c605, type: 3}
+  referenciaSintetica: 1
+  articulacionesDestacadas:
+  - Tobillo_Izq(deg)
+  vistaInicial: 0
+  distanciaCamara: 7.35
+  alturaCamara: 2.35

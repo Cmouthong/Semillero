@@ -623,8 +623,9 @@
       "title": "Validar una variante de ejercicio definida solo por datos",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/architecture.md#añadir-un-perfil"],
+      "status": "done",
+      "notes": "Revisión aprobada. Descenso con apoyo llegó de Inicio a Resultados en el Editor con un perfil y un CSV sintético aislados. Pasaron seis slots, configuración manual, persistencia y Sin carga externa. La variante quedó fuera del catálogo.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/architecture.md#añadir-un-perfil", "progress/impl_H-045.md", "progress/review_H-045.md"],
       "acceptance": [
         "Una variante de ensayo aparece en Inicio, aplica sus slots en Captura y preselecciona su referencia en Comparación mediante un asset PerfilEjercicio y un CSV sintético, sin editar la lógica de las escenas.",
         "Se conservan la configuración manual, las asignaciones guardadas, la navegación y Sin carga externa como condición de sesión. Se documenta cualquier límite que impida extender por datos.",
