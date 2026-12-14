@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-048 cerrada:** en Windows 10 LTSC limpio con cuenta estándar pasaron la actualización beta.2 → beta.3, Captura sin sensores, ambos selectores nativos, el análisis legado sin Python y la desinstalación con datos conservados. [Resultados](impl_H-048.md) · [Revisión](review_H-048.md). H-047 queda pendiente de participantes.
 - **H-046 cerrada:** **Probar sin sensores** abrió los dos CSV incluidos en un Player Windows x64. Se conservaron el perfil, los ajustes y las grabaciones al volver a Comparación manual. Pasaron Inicio y teclado en tres tamaños y el banco general en copia nueva. [Resultados](impl_H-046.md) · [Revisión](review_H-046.md).
 - **H-045 cerrada:** **Descenso con apoyo** se probó en el banco aislado desde Inicio hasta Resultados, sin cambios en producción. Pasaron la configuración manual, la recuperación de asignaciones y **Sin carga externa** como condición de sesión. [Resultados](impl_H-045.md) · [Revisión](review_H-045.md).
 - **H-044 cerrada:** Modo de pantalla queda fuera del informe. Pasaron disposición, teclado, retorno del foco y contraste en tres tamaños; también F11 y ambos selectores en Player Windows x64 al 125 %. [Resultados](impl_H-044.md) · [Revisión](review_H-044.md).
@@ -38,7 +39,7 @@
 
 ## Pendientes
 
-- **Validación de la beta de Windows:** falta probar el instalador en Windows limpio con una cuenta estándar y comprobar el recorrido real con el receptor y nodos. La versión preliminar no está firmada.
+- **Validación de la beta de Windows:** H-048 verificó la instalación y los datos en Windows 10 limpio con cuenta estándar. Queda el recorrido real con receptor y nodos. La candidata de H-048 no está firmada ni publicada.
 - **Manuales DOCX:** conservan el alcance histórico de artes marciales y menciones a ciclismo. No hay Word ni LibreOffice en el equipo para verificar paginación e índices; editar el XML sin esa verificación puede desalinear los índices.
 
 ## H-005 cerrada: evidencia de calibración

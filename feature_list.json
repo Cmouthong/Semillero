@@ -665,9 +665,9 @@
       "title": "Validar instalación y datos de usuario en Windows limpio",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "notes": "Ejecutar en la próxima candidata de Windows con una cuenta estándar; continúa la validación pendiente de H-031.",
-      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/distribucion-windows.md"],
+      "status": "done",
+      "notes": "Revisión aprobada. VM Windows 10 LTSC x64 limpia, cuenta estándar, beta.2 → beta.3, selector nativo, CSV legado sin Python y conservación verificada tras desinstalar. No se publicó la candidata.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/distribucion-windows.md", "progress/impl_H-048.md", "progress/review_H-048.md"],
       "acceptance": [
         "Con una cuenta estándar en Windows limpio se instala y abre la candidata, se recorre Inicio, Captura y Comparación y se analiza un CSV legado con el auxiliar autónomo sin instalar Python.",
         "La actualización y desinstalación conservan preferencias, grabaciones y gráficas de la identidad del usuario. Se registra la versión de origen y destino y se comprueba que los datos siguen accesibles.",

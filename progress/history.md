@@ -285,3 +285,7 @@
 ## 2026-12-14 — Demostración sin sensores desde Inicio (H-046)
 
 - **Probar sin sensores** abre dos CSV sintéticos de banca incluidos en el Player Windows x64 e identifica ambos como demostración. Resultados mostró 76,60 % con 4 de 4 series. **Comparar archivos** vuelve a usar la selección vigente; el perfil, las preferencias y los CSV existentes se conservaron. Pasaron Inicio y teclado en tres tamaños y el banco general en copia nueva. La revisión reprodujo en la base el falso positivo de Captura cuando el banco se ejecuta con registros previos. Evidencia: `progress/impl_H-046.md` y `progress/review_H-046.md`.
+
+## 2026-12-14 — Instalación y datos en Windows limpio (H-048)
+
+- En una VM Windows 10 LTSC x64 con cuenta estándar, beta.2 se actualizó a la candidata beta.3 sin elevación. El Player abrió Inicio, Captura y Comparación, seleccionó los CSV homónimos con ambos diálogos nativos y analizó el CSV legado sin Python: 100 % en 2 de 2 series. Al desinstalar se conservaron los ajustes testigo y siguieron legibles el CSV y los seis PNG. La candidata no se publicó. Evidencia: `progress/impl_H-048.md` y `progress/review_H-048.md`.
