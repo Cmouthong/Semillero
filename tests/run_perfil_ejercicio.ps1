@@ -202,10 +202,12 @@ if ($VerificarOverlayInicio) {
             $testArgs + @('-mocapInicioOverlay', $size)
         $code = Invoke-OverlayUnity $arguments
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-021] PASS Overlay $size" -SimpleMatch -Quiet) -or
-            -not (Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch -Quiet)) {
+            -not (Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-046] PASS Inicio" -SimpleMatch -Quiet)) {
             throw "Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-021] PASS Overlay $size"
+        Write-Host "[H-046] PASS Inicio y seleccion $size"
     }
 }
 

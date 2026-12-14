@@ -5,17 +5,18 @@ Mapa de navegación y registro de diseño. Las instrucciones de operación, demo
 ```text
 Inicio → Preparar captura → Grabar → Sesión guardada → Comparar → Resultados
 Inicio → Comparar archivos existentes ────────────────────┘
+Inicio → Probar sin sensores → Comparación con dos CSV de demostración → Resultados
 ```
 
 | Vista | Qué muestra | Acción principal | Qué se conserva |
 |---|---|---|---|
-| Inicio | Ejercicio seleccionado, su familia y la condición de carga si corresponde | Preparar captura | Último perfil y su configuración. La comparación de archivos existentes queda accesible desde aquí. |
+| Inicio | Ejercicio, familia y condición de carga si corresponde | Preparar captura | Último perfil y su configuración. **Comparar archivos** y **Probar sin sensores** también están disponibles. |
 | Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
 | Ajustar ejes | Mapas por segmento y mapa global, desde Preparación o Captura | Guardar ejes y volver / Cancelar | Cancelar descarta el borrador local; ambas acciones devuelven el foco a Ajustar ejes en la vista de origen. |
 | Captura | Avatar, señal, ayuda y resultado de montaje, estado de grabación | Calibrar montaje (C) / Iniciar o detener grabación | La calibración usa la ventana de reposo de H-005 y conserva las referencias anteriores de los segmentos rechazados. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
 | Comparación | Referencia y sesión evaluada, estado del análisis y avisos por fila | Iniciar comparación / Cancelar análisis | Ambos CSV y su procedencia al cancelar, corregir un error o volver desde Resultados. |
-| Resultados | Similitud angular, cobertura, duraciones y procedencia de ambos CSV | Consultar el informe o cambiar archivos | CSV originales y PNG. Una referencia sintética se identifica como demostración. |
+| Resultados | Similitud angular, cobertura, duraciones y procedencia de ambos CSV | Consultar el informe o cambiar archivos | CSV originales y PNG. Los ejemplos de **Probar sin sensores** se identifican como demostración. |
 
 ## Primera entrega H-013 (histórico)
 
@@ -90,6 +91,12 @@ Debajo de las cifras se leen la duración y la procedencia de cada CSV. Si el an
 ## Ayuda junto a la acción (H-025)
 
 Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás.
+
+## Probar sin sensores (H-046)
+
+Desde Inicio, **Probar sin sensores** carga la referencia sintética existente y una toma evaluada sintética, ambas de press banca plano. Los dos CSV vienen con SINCO y se identifican como demostración antes y después del análisis. Se puede sustituir cualquier fila con el selector o escribiendo otra ruta; cancelar conserva los orígenes. Al volver a Inicio, **Comparar archivos** abre con la referencia del perfil seleccionado, si la hay, y el evaluado vacío.
+
+**Sin carga externa** describe el mismo gesto sin peso añadido. Es una condición de la sesión y la demostración no la modifica.
 
 ## Siguientes mejoras
 

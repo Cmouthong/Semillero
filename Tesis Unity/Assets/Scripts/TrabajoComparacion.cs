@@ -16,17 +16,19 @@ internal sealed class TrabajoComparacion
     public Task<ResultadoComparacion> Tarea { get; }
 
     public TrabajoComparacion(string referencia, string evaluado, byte[] csvPerfil,
-        string registros, string temporales, string auxiliares, Action<string> advertir = null)
+        string registros, string temporales, string auxiliares, Action<string> advertir = null,
+        byte[] csvEvaluado = null)
     {
         this.advertir = advertir;
         byte[] copiaCsv = csvPerfil == null ? null : (byte[])csvPerfil.Clone();
+        byte[] copiaEvaluado = csvEvaluado == null ? null : (byte[])csvEvaluado.Clone();
         var fin = new TaskCompletionSource<ResultadoComparacion>(TaskCreationOptions.RunContinuationsAsynchronously);
         Tarea = fin.Task;
         _ = Task.Run(() =>
         {
             ResultadoComparacion resultado = null;
             Exception error = null;
-            try { resultado = Ejecutar(referencia, evaluado, copiaCsv, registros, temporales, auxiliares); }
+            try { resultado = Ejecutar(referencia, evaluado, copiaCsv, copiaEvaluado, registros, temporales, auxiliares); }
             catch (Exception e) { error = e; }
 
             // Ejecutar ya terminó la limpieza. La cancelación y la publicación
@@ -47,7 +49,7 @@ internal sealed class TrabajoComparacion
         lock (publicacion) cancelado = true;
     }
 
-    private ResultadoComparacion Ejecutar(string referencia, string evaluado, byte[] csvPerfil,
+    private ResultadoComparacion Ejecutar(string referencia, string evaluado, byte[] csvPerfil, byte[] csvEvaluado,
         string registros, string temporales, string auxiliares)
     {
         string temporal = null;
@@ -56,27 +58,16 @@ internal sealed class TrabajoComparacion
         try
         {
             if (Cancelado) return null;
-            var invalido = ValidarArchivos(registros, referencia, evaluado, csvPerfil != null, ref rutaReferencia, out rutaEvaluado);
+            var invalido = ValidarArchivos();
             if (invalido != null) return invalido;
 
             temporal = Path.Combine(temporales, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporal);
-            if (csvPerfil != null)
-            {
-                rutaReferencia = Path.Combine(temporal, referencia);
-                try
-                {
-                    using var archivo = File.Open(rutaReferencia, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                    archivo.Write(csvPerfil, 0, csvPerfil.Length);
-                }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-                {
-                    advertir?.Invoke($"[COMPARADOR] No se pudo extraer la referencia del perfil: {e}");
-                    return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
-                        "Selecciona otro CSV de referencia o comprueba el acceso a la carpeta temporal.",
-                        errorReferencia: "No se pudo preparar el CSV.");
-                }
-            }
+            string errorReferencia = ExtraerCsv(temporal, referencia, csvPerfil, ref rutaReferencia);
+            string errorEvaluado = ExtraerCsv(temporal, evaluado, csvEvaluado, ref rutaEvaluado);
+            if (errorReferencia != null || errorEvaluado != null)
+                return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
+                    "Selecciona otro CSV o comprueba el acceso a la carpeta temporal.", errorReferencia, errorEvaluado);
 
             string exe = Path.Combine(auxiliares, NombreEjecutable);
             string py = Path.Combine(auxiliares, NombreScript);
@@ -101,7 +92,7 @@ internal sealed class TrabajoComparacion
             }
 
             if (Cancelado) return new ResultadoComparacion(rutaReferencia, rutaEvaluado);
-            invalido = ValidarArchivos(registros, referencia, evaluado, csvPerfil != null, ref rutaReferencia, out rutaEvaluado);
+            invalido = ValidarArchivos();
             if (invalido != null) return invalido;
 
             if (!tieneExe) advertir?.Invoke($"[COMPARADOR] Ausente o inaccesible: {exe}");
@@ -129,20 +120,35 @@ internal sealed class TrabajoComparacion
                 advertir?.Invoke($"[COMPARADOR] No se pudo retirar la carpeta temporal {temporal}: {e}");
             }
         }
+        ResultadoComparacion ValidarArchivos()
+        {
+            string errorReferencia = csvPerfil != null
+                ? (EsNombreCsvEmbebidoValido(referencia) ? null : "Nombre de CSV del perfil no válido.")
+                : RevisarCsv(registros, referencia, out rutaReferencia);
+            string errorEvaluado = csvEvaluado != null
+                ? (EsNombreCsvEmbebidoValido(evaluado) ? null : "Nombre de CSV de demostración no válido.")
+                : RevisarCsv(registros, evaluado, out rutaEvaluado);
+            if (errorReferencia == null && errorEvaluado == null) return null;
+            return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
+                "Revisa las filas marcadas y vuelve a iniciar la comparación.", errorReferencia, errorEvaluado);
+        }
     }
 
-    private ResultadoComparacion ValidarArchivos(string registros, string referencia, string evaluado, bool referenciaDelPerfil,
-        ref string rutaReferencia, out string rutaEvaluado)
+    private string ExtraerCsv(string temporal, string nombre, byte[] bytes, ref string ruta)
     {
-        string errorReferencia;
-        if (referenciaDelPerfil)
-            errorReferencia = EsNombreCsvEmbebidoValido(referencia) ? null : "Nombre de CSV del perfil no válido.";
-        else
-            errorReferencia = RevisarCsv(registros, referencia, out rutaReferencia);
-        string errorEvaluado = RevisarCsv(registros, evaluado, out rutaEvaluado);
-        if (errorReferencia == null && errorEvaluado == null) return null;
-        return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
-            "Revisa las filas marcadas y vuelve a iniciar la comparación.", errorReferencia, errorEvaluado);
+        if (bytes == null) return null;
+        ruta = Path.Combine(temporal, nombre);
+        try
+        {
+            using var archivo = File.Open(ruta, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            archivo.Write(bytes, 0, bytes.Length);
+            return null;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            advertir?.Invoke($"[COMPARADOR] No se pudo extraer «{nombre}»: {e}");
+            return "No se pudo preparar el CSV.";
+        }
     }
 
     private static bool EsNombreCsvEmbebidoValido(string nombre)

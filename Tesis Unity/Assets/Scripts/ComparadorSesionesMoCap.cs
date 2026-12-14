@@ -39,6 +39,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private static readonly Color Secundario = new Color32(169, 186, 200, 255);
     private static readonly Color Alerta = new Color32(255, 138, 120, 255);
     private const string AvisoDemostracion = "Referencia sintética de demostración";
+    private const string AvisoEvaluadaDemo = "Sesión sintética de demostración";
     private ScrollRect desplazamiento;
     private Button modoPantalla;
     private TMP_Text similitudResumen, coberturaResumen, duracionBaseResumen, duracionEvaluadaResumen;
@@ -65,6 +66,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private string rutaCodigosPython;
     private PerfilEjercicio perfilEjercicio;
     private string rutaSesionCapturada;
+    private TextAsset evaluadoDemo;
     private TMP_Text etiquetaAccion;
     private string metodo;
     private Navigation navegacionIniciar;
@@ -81,7 +83,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     // También reserva el turno mientras se cierra una ejecución de la escena anterior.
     private static TrabajoComparacion ultimoTrabajo;
 
-    private enum OrigenCsv { Manual, Perfil, Captura, Selector }
+    private enum OrigenCsv { Manual, Perfil, Captura, Selector, Demostracion }
 
     private sealed class RutaVisible : ITextPreprocessor
     {
@@ -121,6 +123,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         InvalidarAnalisis();
         perfilEjercicio = perfil;
         rutaSesionCapturada = rutaSesion;
+        evaluadoDemo = null;
+    }
+
+    internal void ConfigurarDemostracion(PerfilEjercicio perfil, TextAsset demo)
+    {
+        ConfigurarEjercicio(perfil);
+        evaluadoDemo = demo;
     }
 
     void Awake()
@@ -152,7 +161,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             FocoCapturaMoCap.Instalar(control);
         if (iniciar != null) navegacionIniciar = iniciar.navigation;
         if (volver != null) navegacionVolver = volver.navigation;
-        if (rutaSesionCapturada != null)
+        if (evaluadoDemo != null)
+        {
+            archivoComparar = evaluadoDemo.name + ".csv";
+            inputArchivoComparar?.SetTextWithoutNotify(archivoComparar);
+            origenEvaluado = OrigenCsv.Demostracion;
+        }
+        else if (rutaSesionCapturada != null)
         {
             archivoComparar = rutaSesionCapturada;
             inputArchivoComparar?.SetTextWithoutNotify(archivoComparar);
@@ -171,7 +186,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         {
             archivoBase = perfilEjercicio == null ? "" : perfilEjercicio.referenciaCsv.name + ".csv";
             inputArchivoBase?.SetTextWithoutNotify(archivoBase);
-            if (perfilEjercicio != null) origenBase = OrigenCsv.Perfil;
+            if (perfilEjercicio != null)
+                origenBase = evaluadoDemo != null ? OrigenCsv.Demostracion : OrigenCsv.Perfil;
         }
 
         entradaBaseConfirmada = inputArchivoBase?.text;
@@ -197,10 +213,11 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     }
 
     private bool EsReferenciaDelPerfil(string nombre) =>
-        perfilEjercicio?.referenciaCsv != null && nombre == perfilEjercicio.referenciaCsv.name + ".csv";
+        perfilEjercicio?.referenciaCsv != null && nombre == perfilEjercicio.referenciaCsv.name + ".csv" &&
+        (evaluadoDemo == null || origenBase == OrigenCsv.Demostracion);
 
     private bool EsReferenciaSintetica(string nombre) =>
-        EsReferenciaDelPerfil(nombre) && perfilEjercicio.referenciaSintetica;
+        EsReferenciaDelPerfil(nombre) && (origenBase == OrigenCsv.Demostracion || perfilEjercicio.referenciaSintetica);
 
     private void VincularEdicion(TMP_InputField campo, bool referencia)
     {
@@ -258,8 +275,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     {
         if (textResultados == null) return;
 
-        bool sintetica = EsReferenciaSintetica(archivoBase);
-        if (avisoSintetico != null) avisoSintetico.SetActive(sintetica);
+        if (avisoSintetico != null)
+            avisoSintetico.SetActive(EsReferenciaSintetica(archivoBase) && origenBase != OrigenCsv.Demostracion);
 
         MostrarTexto(mensaje, alerta ? Alerta : Secundario);
     }
@@ -388,8 +405,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string nombreBase = NombreCsv(archivoBase);
         string nombreEvaluado = NombreCsv(archivoComparar);
         bool embebida = EsReferenciaDelPerfil(archivoBase);
-        string carpetaBase = embebida ? "Incluida en el perfil" : CarpetaCsv(archivoBase);
-        string carpetaEvaluada = CarpetaCsv(archivoComparar);
+        const string incluida = "Incluida en SINCO";
+        string carpetaBase = origenBase == OrigenCsv.Demostracion ? incluida
+            : embebida ? "Incluida en el perfil" : CarpetaCsv(archivoBase);
+        string carpetaEvaluada = origenEvaluado == OrigenCsv.Demostracion ? incluida : CarpetaCsv(archivoComparar);
         int diferencia = -1;
         if (nombreBase.Equals(nombreEvaluado, StringComparison.OrdinalIgnoreCase) && carpetaBase != carpetaEvaluada)
         {
@@ -401,7 +420,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
                 diferencia++;
         }
 
-        string origenReferencia = embebida
+        string origenReferencia = origenBase == OrigenCsv.Demostracion ? AvisoDemostracion : embebida
             ? $"{(EsReferenciaSintetica(archivoBase) ? "Demo del perfil" : "Referencia del perfil")}: {perfilEjercicio.Nombre}"
             : DescribirOrigen(origenBase);
         if (embebida && origenBase == OrigenCsv.Manual)
@@ -423,6 +442,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private static string DescribirOrigen(OrigenCsv origen) =>
         origen == OrigenCsv.Captura ? "Grabada en esta sesión" :
+        origen == OrigenCsv.Demostracion ? AvisoEvaluadaDemo :
         origen == OrigenCsv.Selector ? "Archivo elegido" : "Ruta escrita";
 
     private static string NombreCsv(string ruta) =>
@@ -711,11 +731,12 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string tipo = EsReferenciaSintetica(refNombre) ? AvisoDemostracion
             : referenciaDelPerfil ? "Referencia del perfil" : DescribirOrigen(origenBase);
         byte[] csv = referenciaDelPerfil ? perfil.referenciaCsv.bytes : null;
+        byte[] csvEvaluado = origenEvaluado == OrigenCsv.Demostracion ? evaluadoDemo.bytes : null;
         procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, DescribirOrigen(origenEvaluado), referenciaDelPerfil,
             perfil?.Nombre, perfil?.articulacionesDestacadas);
         string temporales = Path.Combine(Application.temporaryCachePath, "MoCap");
         ultimoTrabajo = trabajo = new TrabajoComparacion(refNombre, evalNombre, csv, rutaRegistrosMoCap,
-            temporales, rutaCodigosPython, Debug.LogWarning);
+            temporales, rutaCodigosPython, Debug.LogWarning, csvEvaluado);
         ActualizarAccion(true);
         MostrarSeleccion("Puedes cancelar el análisis o volver al inicio.");
         iniciar?.Select();
@@ -832,13 +853,15 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         string origen = origenAnalisis.ReferenciaDelPerfil
             ? $"{origenAnalisis.Perfil} · {origenAnalisis.Referencia}" : Path.GetFileName(resultado.RutaReferencia);
-        string detalleOrigen = $"{origenAnalisis.TipoReferencia}\n{origen}\n\nSesión evaluada\n{Path.GetFileName(resultado.RutaEvaluado)}";
-        string rutas = $"Ruta de la sesión evaluada\n{resultado.RutaEvaluado}";
-        if (!origenAnalisis.ReferenciaDelPerfil) rutas = $"Ruta de la referencia\n{resultado.RutaReferencia}\n\n" + rutas;
+        string detalleOrigen = $"{origenAnalisis.TipoReferencia}\n{origen}\n\nSesión evaluada\n" +
+            $"{origenAnalisis.TipoEvaluado}\n{Path.GetFileName(resultado.RutaEvaluado)}";
+        string rutas = origenAnalisis.TipoEvaluado == AvisoEvaluadaDemo ? ""
+            : $"\n\nRuta de la sesión evaluada\n{resultado.RutaEvaluado}";
+        if (!origenAnalisis.ReferenciaDelPerfil) rutas = $"\n\nRuta de la referencia\n{resultado.RutaReferencia}" + rutas;
         MostrarVista(true);
         graficoSimilitud?.Mostrar(resultado.Importancias, origenAnalisis.Articulaciones);
         MostrarResumen(resultado, origenAnalisis);
-        MostrarTexto($"{resultado.Reporte}\n\n{detalleOrigen}\n\n{rutas}", Texto);
+        MostrarTexto($"{resultado.Reporte}\n\n{detalleOrigen}{rutas}", Texto);
         cambiarArchivos?.Select();
     }
 
@@ -854,6 +877,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         origenBaseResumen.text = origen.TipoReferencia;
         origenBaseResumen.color = origen.TipoReferencia == AvisoDemostracion ? Alerta : Secundario;
         origenEvaluadoResumen.text = origen.TipoEvaluado;
+        origenEvaluadoResumen.color = origen.TipoEvaluado == AvisoEvaluadaDemo ? Alerta : Secundario;
     }
 
     #region DIÁLOGO DE SELECCIÓN DE ARCHIVOS NATIVO (WIN32 P/INVOKE / EDITOR WINDOW)

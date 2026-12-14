@@ -41,7 +41,7 @@ Si usas un entorno virtual, haz accesible su `python.exe` mediante el `PATH` que
 
 ## Probar el analizador sin sensores
 
-La [demostración en Unity](Perfiles%20de%20ejercicio.md#demostración-sin-sensores) usa un CSV incluido. Para generar dos señales sintéticas distintas desde la consola, abre PowerShell en una **copia de trabajo** y, desde la raíz del repositorio, ejecuta:
+La [demostración en Unity](Perfiles%20de%20ejercicio.md#demostración-sin-sensores) abre dos CSV incluidos de press banca plano. Para generar otros ejemplos y compararlos desde la consola, abre PowerShell en una **copia de trabajo** y, desde la raíz del repositorio, ejecuta:
 
 ```powershell
 Set-Location '.\Tesis Unity'

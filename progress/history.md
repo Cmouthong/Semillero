@@ -281,3 +281,7 @@
 ## 2026-12-14 — Variante de ejercicio por datos (H-045)
 
 - **Descenso con apoyo** apareció en Inicio, aplicó sus seis slots en Captura y precargó su CSV sintético en Comparación. Resultados mostró 100 % de similitud angular con 2 de 3 series. Pasaron la navegación, la configuración manual y la persistencia de asignaciones; **Sin carga externa** siguió siendo una condición de sesión. El perfil quedó fuera del catálogo y sus fixtures se conservan únicamente para pruebas. Evidencia: `progress/impl_H-045.md` y `progress/review_H-045.md`.
+
+## 2026-12-14 — Demostración sin sensores desde Inicio (H-046)
+
+- **Probar sin sensores** abre dos CSV sintéticos de banca incluidos en el Player Windows x64 e identifica ambos como demostración. Resultados mostró 76,60 % con 4 de 4 series. **Comparar archivos** vuelve a usar la selección vigente; el perfil, las preferencias y los CSV existentes se conservaron. Pasaron Inicio y teclado en tres tamaños y el banco general en copia nueva. La revisión reprodujo en la base el falso positivo de Captura cuando el banco se ejecuta con registros previos. Evidencia: `progress/impl_H-046.md` y `progress/review_H-046.md`.

@@ -23,9 +23,9 @@ Incluye cinco perfiles: **Press banca plano**, **Press banca inclinado**, **Pres
 
 ## Demostración rápida sin sensores
 
-1. En `Tesis Unity/`, abre `Assets/Scenes/MenuPrincipal.unity`, pulsa **Play** y ve a la pestaña **Game**.
-2. En **Cambiar perfil de ejercicio**, selecciona **Empuje · Press banca plano** y pulsa **Comparar archivos**. La fila **Referencia** queda precargada con el aviso de demostración.
-3. En **Sesión evaluada**, pulsa **Elegir CSV** y abre el mismo [Ejemplo sintetico - Press banca.csv](Tesis%20Unity/Assets/Resources/PerfilesEjercicio/Ejemplo%20sintetico%20-%20Press%20banca.csv), en `Assets/Resources/PerfilesEjercicio/`. Pulsa **Iniciar comparación**. Debes ver **100 % de similitud**, barras para ambos hombros y codos, y un reporte: comparaste la señal sintética consigo misma.
+1. Abre SINCO. Si usas el Editor, abre `Assets/Scenes/MenuPrincipal.unity` en `Tesis Unity/`, pulsa **Play** y ve a **Game**.
+2. Desde Inicio, pulsa **Probar sin sensores**. SINCO carga dos CSV sintéticos distintos de press banca plano: una referencia y una sesión evaluada.
+3. Pulsa **Iniciar comparación** para ver la similitud angular, las cuatro series de hombros y codos y el informe. Ambos archivos se identifican como demostración. Para usar tus CSV, vuelve a Inicio y elige **Comparar archivos**.
 
 Sigue la [demostración en la guía de usuario](Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#demostración-sin-sensores) para repetirla o encontrar las gráficas. Con las dependencias de Python listas, puedes comprobar el análisis de los ejemplos sin abrir Unity, desde la raíz:
 

@@ -637,8 +637,9 @@
       "title": "Ofrecer la demostración sin sensores desde Inicio",
       "area": "unity",
       "priority": 3,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#dirección-visual-estudio-de-movimiento"],
+      "status": "done",
+      "notes": "Revisión aprobada. Player Windows x64 abrió ambos CSV incluidos, preservó grabaciones y preferencias y volvió a Comparar archivos sin el evaluado de demostración. Pasaron Inicio en tres tamaños y el banco general en copia nueva.",
+      "refs": ["docs/plan-usabilidad-frontend.md#orden-de-ejecución", "docs/app_flow.md#dirección-visual-estudio-de-movimiento", "progress/impl_H-046.md", "progress/review_H-046.md"],
       "acceptance": [
         "Probar sin sensores indica qué abre y lleva a una comparación sintética con referencia y sesión evaluada identificadas como demostración.",
         "El Player abre los ejemplos sin archivos de desarrollo y sin sobrescribir grabaciones. Comparar archivos permanece disponible de forma manual y no arrastra la selección de una demo anterior.",

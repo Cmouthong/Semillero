@@ -17,9 +17,9 @@ Un perfil precarga los segmentos, asignaciones, ejes, vista del avatar y referen
 
 ## Demostración sin sensores
 
-1. Con el [analizador preparado](manual_calculo_angulos_y_ia.md#preparar-el-analizador) y la escena de Inicio en **Play**, elige **Empuje · Press banca plano** y pulsa **Comparar archivos**. La fila **Referencia** queda precargada y aparece el aviso de demostración.
-2. En **Sesión evaluada**, pulsa **Elegir CSV** y abre [Ejemplo sintetico - Press banca.csv](../Assets/Resources/PerfilesEjercicio/Ejemplo%20sintetico%20-%20Press%20banca.csv) desde `Assets/Resources/PerfilesEjercicio/` dentro del proyecto.
-3. Pulsa **Iniciar comparación**. Debes ver 100 % porque comparaste la misma señal sintética consigo misma, con barras de hombros y codos y un reporte desplazable. Las gráficas quedan en `Registros_MoCap/Graficos/`, junto a `Assets` en el proyecto. Pulsa **Cambiar archivos** para repetir o **Volver al inicio** para regresar. Si quieres probar dos señales distintas sin abrir Unity, usa la [receta por consola](manual_calculo_angulos_y_ia.md#probar-el-analizador-sin-sensores).
+1. En Inicio, pulsa **Probar sin sensores**. Se cargan una referencia y una sesión evaluada sintéticas de press banca plano. El perfil, sus asignaciones y la condición de carga se conservan. Para usar el Editor, prepara primero [el analizador](manual_calculo_angulos_y_ia.md#preparar-el-analizador).
+2. Pulsa **Iniciar comparación** para ver la similitud angular de dos señales distintas, las barras de hombros y codos y el informe. Ambos CSV llevan la etiqueta de demostración en la selección y en Resultados. Los ejemplos vienen con SINCO; las gráficas se guardan en `Graficos`, dentro de la carpeta de registros.
+3. Con **Cambiar archivos** puedes sustituir cualquiera de los dos CSV. Para empezar con la referencia de tu perfil (o sin referencia si trabajas en modo manual), vuelve a Inicio y elige **Comparar archivos**.
 
 ## Preparar y comprobar los sensores
 

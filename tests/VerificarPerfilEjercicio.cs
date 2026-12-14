@@ -159,6 +159,7 @@ public static partial class VerificarPerfilEjercicio
         var selector = Selector();
         var preparar = GameObject.Find("Preparar captura").GetComponent<Button>();
         var comparar = GameObject.Find("Comparar archivos").GetComponent<Button>();
+        var probar = GameObject.Find("Probar sin sensores").GetComponent<Button>();
         var salir = GameObject.Find("Salir").GetComponent<Button>();
         Exigir(TextoInicio("Ejercicio seleccionado").text == "Configuración manual" &&
             TextoInicio("Familia del ejercicio").text.Contains("configuración de sensores") &&
@@ -214,7 +215,7 @@ public static partial class VerificarPerfilEjercicio
                         PrepararTeclado();
                         var modo = VerificarBotonVentana();
                         VerificarContrasteBoton(preparar, new Color32(16, 29, 43, 255));
-                        ProbarRecorridoTab(new Selectable[] { selector, Carga(), preparar, comparar, modo, salir },
+                        ProbarRecorridoTab(new Selectable[] { selector, Carga(), preparar, comparar, probar, modo, salir },
                             () =>
                             {
                                 InputSystem.RemoveDevice(tecladoCaptura);
@@ -315,9 +316,66 @@ public static partial class VerificarPerfilEjercicio
                         string.IsNullOrEmpty(comparador.inputArchivoComparar.text),
                         "Comparar archivos no abrió una selección nueva con la referencia vigente.");
                     Debug.Log($"[H-021] PASS Overlay {TamanoOverlay}: raycasts, foco, selección, cancelación, Captura y Comparación");
-                    Terminar(0);
+                    comparador.IrAlMenuPrincipal();
+                    Siguiente(Menu, () => ProbarDemostracion(perfil));
                 });
             });
+        });
+    }
+
+    private static void ProbarDemostracion(PerfilEjercicio perfil)
+    {
+        var probar = GameObject.Find("Probar sin sensores").GetComponent<Button>();
+        probar.Select();
+        SometerFoco(probar);
+        Siguiente(Comparacion, () =>
+        {
+            var comparador = Buscar<ComparadorSesionesMoCap>();
+            string referencia = comparador.inputArchivoBase.text;
+            string evaluada = comparador.inputArchivoComparar.text;
+            var origenRef = TextoInicio("Procedencia de Referencia");
+            var origenEval = TextoInicio("Procedencia de Sesión evaluada");
+            Exigir(referencia == "Ejemplo sintetico - Press banca.csv" &&
+                evaluada == "Demo evaluada - Press banca.csv" &&
+                origenRef.text.Contains("demostración") && origenEval.text.Contains("demostración"),
+                "Faltan los archivos distintos de la demo o sus procedencias.");
+            ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(Application.dataPath), "..",
+                $"demo-archivos-{TamanoOverlay}.png"));
+            Siguiente(Comparacion, ProbarCambios);
+
+            void ProbarCambios()
+            {
+                comparador.SeleccionarArchivoBaseUI();
+                comparador.SeleccionarArchivoCompararUI();
+                Exigir(comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluada &&
+                    origenRef.text.Contains("demostración") && origenEval.text.Contains("demostración"),
+                    "Cancelar el selector perdió la selección o la procedencia de demo.");
+                comparador.inputArchivoComparar.text = "Toma propia.csv";
+                Exigir(origenRef.text.Contains("demostración") && origenEval.text == "Ruta escrita",
+                    "Sustituir un CSV de demo cambió la procedencia equivocada.");
+                comparador.inputArchivoBase.text = "";
+                comparador.inputArchivoBase.text = referencia;
+                Exigir(origenRef.text == "Ruta escrita", "El nombre por sí solo no debe recuperar la demo.");
+                comparador.IrAlMenuPrincipal();
+                Siguiente(Menu, () =>
+                {
+                    Exigir(ConfigurarEscenaEjercicio.LeerSeleccion() == perfil &&
+                        ConfigurarEscenaEjercicio.SinCargaExterna(perfil) && Carga().value == 1,
+                        "La demo cambió el perfil o la condición de la sesión.");
+                    GameObject.Find("Comparar archivos").GetComponent<Button>().onClick.Invoke();
+                    Siguiente(Comparacion, () =>
+                    {
+                        var manual = Buscar<ComparadorSesionesMoCap>();
+                        Exigir(manual.inputArchivoBase.text == perfil.referenciaCsv.name + ".csv" &&
+                            manual.inputArchivoComparar.text == "" &&
+                            TextoInicio("Procedencia de Referencia").text.StartsWith("Demo del perfil: ") &&
+                            TextoInicio("Procedencia de Sesión evaluada").text == "",
+                            "Comparar archivos arrastró la demo anterior.");
+                        Debug.Log($"[H-046] PASS Inicio y selección {TamanoOverlay}");
+                        Terminar(0);
+                    });
+                });
+            }
         });
     }
 
@@ -325,10 +383,13 @@ public static partial class VerificarPerfilEjercicio
     {
         var selector = Selector();
         var controles = new Selectable[] { selector, Carga(), GameObject.Find("Preparar captura").GetComponent<Button>(),
-            GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Salir").GetComponent<Button>(),
+            GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Probar sin sensores").GetComponent<Button>(),
+            GameObject.Find("Salir").GetComponent<Button>(),
             VerificarBotonVentana() }
             .Where(control => control.isActiveAndEnabled).ToArray();
-        var textos = new[] { "Identidad de la aplicación", "Ejercicio seleccionado", "Familia del ejercicio" }
+        var textos = new[] { "Identidad de la aplicación", "Ejercicio seleccionado", "Familia del ejercicio",
+                "Ayuda de demostración", "Ayuda de carga" }
+            .Where(nombre => GameObject.Find(nombre) != null)
             .Select(TextoInicio).ToArray();
         var zonas = controles.Select(control => (RectTransform)control.transform)
             .Concat(textos.Select(texto => texto.rectTransform)).ToArray();
@@ -356,7 +417,8 @@ public static partial class VerificarPerfilEjercicio
         texto.ForceMeshUpdate();
         Exigir(!texto.isTextTruncated && texto.textInfo.characterInfo.Take(texto.textInfo.characterCount).Any(c => c.isVisible) &&
             texto.textBounds.size.x <= texto.rectTransform.rect.width && texto.textBounds.size.y <= texto.rectTransform.rect.height,
-            $"Texto truncado o invisible en Inicio: «{texto.text}».");
+            $"Texto truncado o invisible en Inicio: «{texto.text}», " +
+            $"límites {texto.textBounds.size}, espacio {texto.rectTransform.rect.size}.");
     }
 
     private static ScrollRect VerificarListaInicio(TMP_Dropdown selector)

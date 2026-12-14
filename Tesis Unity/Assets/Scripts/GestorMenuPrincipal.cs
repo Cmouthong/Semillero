@@ -74,12 +74,22 @@ public class GestorMenuPrincipal : MonoBehaviour
         selectorPerfil.captionText = null;
         var selectorCarga = CrearSelector("Carga externa de sesión",
             new List<string> { "Carga externa: sin indicar", "Sin carga externa" }, -60f, 104f);
+        var ayudaCarga = CrearTexto("Ayuda de carga", fuenteTexto, Secundario, 17f, 16f, -96f, 23f);
+        ayudaCarga.text = "Mismo gesto sin peso añadido. Solo para esta sesión.";
+        var probar = CrearBotonDemo();
+        var ayudaDemo = CrearTexto("Ayuda de demostración", fuenteTexto, Secundario, 17f, 16f, 0f, 27f);
+        ayudaDemo.text = "La demo abre dos CSV de banca.";
+        ayudaDemo.rectTransform.sizeDelta = new Vector2(334f, 27f);
+        prepararCaptura.GetComponentInChildren<TMP_Text>().fontSize = 18f;
+        var etiquetaComparar = compararArchivos.GetComponentInChildren<TMP_Text>();
+        etiquetaComparar.fontSize = 17f;
+        etiquetaComparar.textWrappingMode = TextWrappingModes.NoWrap;
         MarcarFoco(prepararCaptura, Cian, Texto);
         MarcarFoco(compararArchivos, Superficie, Cian);
         MarcarFoco(salir, Tinta, Cian);
         var modoPantalla = ControladorModoVentana.CrearBoton(contenedorSelectorPerfil, fuenteTexto);
         ((RectTransform)modoPantalla.transform).anchoredPosition = new Vector2(0f, 14f);
-        ordenTab = new Selectable[] { selectorPerfil, selectorCarga, prepararCaptura, compararArchivos, modoPantalla, salir };
+        ordenTab = new Selectable[] { selectorPerfil, selectorCarga, prepararCaptura, compararArchivos, probar, modoPantalla, salir };
 
         int indiceGuardado = perfiles.IndexOf(ConfigurarEscenaEjercicio.LeerSeleccion());
         if (indiceGuardado < 0)
@@ -94,18 +104,20 @@ public class GestorMenuPrincipal : MonoBehaviour
             familia.text = perfil == null ? "Usa tu propia configuración de sensores." : $"Familia: {perfil.Familia}";
             bool admiteCarga = perfil != null && perfil.AdmiteSinCargaExterna;
             selectorCarga.gameObject.SetActive(admiteCarga);
+            ayudaCarga.gameObject.SetActive(admiteCarga);
             selectorCarga.SetValueWithoutNotify(ConfigurarEscenaEjercicio.SinCargaExterna(perfil) ? 1 : 0);
 
-            float yAcciones = admiteCarga ? -144f : -80f;
-            var rectCaptura = (RectTransform)prepararCaptura.transform;
-            var rectComparar = (RectTransform)compararArchivos.transform;
-            rectCaptura.anchoredPosition = new Vector2(rectCaptura.anchoredPosition.x, yAcciones);
-            rectComparar.anchoredPosition = new Vector2(rectComparar.anchoredPosition.x, yAcciones);
+            float yAcciones = admiteCarga ? -134f : -80f;
+            UbicarAccion(prepararCaptura, -173f, 174f, yAcciones);
+            UbicarAccion(compararArchivos, 0f, 164f, yAcciones);
+            UbicarAccion(probar, 174f, 172f, yAcciones);
+            ayudaDemo.rectTransform.anchoredPosition = new Vector2(-93f, yAcciones - 37f);
             Selectable ultimoSelector = admiteCarga ? selectorCarga : selectorPerfil;
             Navegacion(selectorPerfil, arriba: salir, abajo: admiteCarga ? selectorCarga : prepararCaptura);
             Navegacion(selectorCarga, arriba: selectorPerfil, abajo: prepararCaptura);
             Navegacion(prepararCaptura, arriba: ultimoSelector, derecha: compararArchivos, abajo: compararArchivos);
-            Navegacion(compararArchivos, arriba: ultimoSelector, izquierda: prepararCaptura, abajo: salir);
+            Navegacion(compararArchivos, arriba: ultimoSelector, izquierda: prepararCaptura, derecha: probar, abajo: salir);
+            Navegacion(probar, arriba: ultimoSelector, izquierda: compararArchivos, abajo: salir);
             Navegacion(salir, abajo: selectorPerfil, arriba: compararArchivos);
         }
 
@@ -118,6 +130,34 @@ public class GestorMenuPrincipal : MonoBehaviour
         });
         selectorCarga.onValueChanged.AddListener(indice => ConfigurarEscenaEjercicio.CambiarCarga(indice == 1));
         selectorPerfil.Select();
+    }
+
+    private Button CrearBotonDemo()
+    {
+        const string nombre = "Probar sin sensores";
+        var boton = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
+        boton.gameObject.layer = contenedorSelectorPerfil.gameObject.layer;
+        boton.transform.SetParent(contenedorSelectorPerfil, false);
+        boton.targetGraphic = boton.GetComponent<Image>();
+        MarcarFoco(boton, Superficie, Cian);
+        var etiqueta = CrearTexto("Etiqueta de demostración", fuenteTexto, Texto, 18f, 16f, 0f, 48f);
+        etiqueta.rectTransform.SetParent(boton.transform, false);
+        etiqueta.rectTransform.anchorMin = Vector2.zero;
+        etiqueta.rectTransform.anchorMax = Vector2.one;
+        etiqueta.rectTransform.offsetMin = new Vector2(5f, 0f);
+        etiqueta.rectTransform.offsetMax = new Vector2(-5f, 0f);
+        etiqueta.alignment = TextAlignmentOptions.Center;
+        etiqueta.textWrappingMode = TextWrappingModes.NoWrap;
+        etiqueta.text = nombre;
+        boton.onClick.AddListener(AbrirDemostracion);
+        return boton;
+    }
+
+    private static void UbicarAccion(Button boton, float x, float ancho, float y)
+    {
+        var rect = (RectTransform)boton.transform;
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(ancho, 44f);
     }
 
     private TMP_Text CrearTexto(string nombre, TMP_FontAsset fuente, Color color, float tamano, float minimo,
@@ -289,9 +329,27 @@ public class GestorMenuPrincipal : MonoBehaviour
         AbrirComparacion(null, null);
     }
 
+    private void AbrirDemostracion()
+    {
+        var perfil = Resources.Load<PerfilEjercicio>("PerfilesEjercicio/Press banca plano");
+        var evaluado = Resources.Load<TextAsset>("Demostracion/Demo evaluada - Press banca");
+        if (perfil == null || !perfil.TryValidarReferencia(out _) || evaluado == null)
+        {
+            Debug.LogError("[COMPARADOR] Faltan los CSV de la demostración de banca plana.");
+            return;
+        }
+        ConfigurarEscenaEjercicio.PrepararDemostracion(perfil, evaluado);
+        CargarEscenaComparacion();
+    }
+
     internal void AbrirComparacion(string rutaSesion, PerfilEjercicio perfil)
     {
         ConfigurarEscenaEjercicio.PrepararComparacion(rutaSesion, perfil);
+        CargarEscenaComparacion();
+    }
+
+    private void CargarEscenaComparacion()
+    {
         Debug.Log("<color=green>[MENÚ]</color> Cargando escena de Comparación...");
         SceneManager.LoadScene(escenaComparacion);
     }
