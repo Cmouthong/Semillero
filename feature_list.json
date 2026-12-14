@@ -609,8 +609,9 @@
       "title": "Corregir solapamientos, foco y contraste en ventanas compactas",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
-      "refs": ["docs/plan-usabilidad-frontend.md#dirección-visual", "docs/verification.md#unity"],
+      "status": "done",
+      "notes": "Revisión aprobada. Pasaron disposición, teclado y contraste en tres tamaños; F11 y ambos selectores nativos pasaron en Player Windows x64 con escalado efectivo al 125 %.",
+      "refs": ["docs/plan-usabilidad-frontend.md#dirección-visual", "docs/verification.md#unity", "progress/impl_H-044.md", "progress/review_H-044.md"],
       "acceptance": [
         "Modo de pantalla (F11) queda fuera del reporte desplazable. Avatar, estado, avisos y acciones principales se ven sin solapamientos ni recortes a 640 × 480, 1536 × 864 y 3840 × 1080.",
         "Tab y Mayús+Tab siguen un recorrido lógico; el foco es visible y vuelve al origen al cerrar un detalle. Etiquetas y estados se entienden sin color y se verifica el contraste objetivo de 4,5:1 para texto normal y 3:1 para texto grande e indicador de foco.",

@@ -15,6 +15,56 @@ public static partial class VerificarPerfilEjercicio
 {
     private static Keyboard tecladoCaptura;
     private static bool ejecucionEnSegundoPlano;
+
+    private static void PrepararTeclado()
+    {
+        // El escritorio aislado está inactivo; los eventos van al Game View.
+        ejecucionEnSegundoPlano = Application.runInBackground;
+        Application.runInBackground = true;
+        var ajustesPrueba = UnityEngine.Object.Instantiate(InputSystem.settings);
+        ajustesPrueba.hideFlags = HideFlags.HideAndDontSave;
+        ajustesPrueba.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        ajustesPrueba.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = ajustesPrueba;
+        tecladoCaptura = InputSystem.AddDevice<Keyboard>();
+        tecladoCaptura.MakeCurrent();
+    }
+
+    private static void ProbarRecorridoTab(Selectable[] orden, Action continuar, Action alAvanzar = null)
+    {
+        orden[0].Select();
+        Avanzar(1);
+
+        void Avanzar(int indice)
+        {
+            if (indice < orden.Length)
+                EnviarTeclas(new[] { Key.Tab }, () =>
+                {
+                    VerificarFocoVisible(orden[indice]);
+                    Avanzar(indice + 1);
+                });
+            else
+            {
+                alAvanzar?.Invoke();
+                Retroceder(orden.Length - 2);
+            }
+        }
+
+        void Retroceder(int indice)
+        {
+            if (indice >= 0)
+                EnviarTeclas(new[] { Key.LeftShift, Key.Tab }, () =>
+                {
+                    VerificarFocoVisible(orden[indice]);
+                    Retroceder(indice - 1);
+                });
+            else
+            {
+                Debug.Log($"[H-044] PASS teclado {TamanoOverlay}: {string.Join(" > ", orden.Select(control => control.name))} y regreso.");
+                continuar();
+            }
+        }
+    }
     private static void VerificarPreparacion(int segmentos)
     {
         var gestor = Buscar<GestorConfiguracionInicial>();
@@ -71,10 +121,47 @@ public static partial class VerificarPerfilEjercicio
 
     private static void VerificarFocoVisible(Selectable control)
     {
+        var marco = control.targetGraphic.transform.Find("Marco de foco");
+        var contorno = marco?.Find("Contorno cian").GetComponentsInChildren<Image>();
         Exigir(EventSystem.current.currentSelectedGameObject == control.gameObject &&
-            control.targetGraphic.GetComponents<Outline>().Any(contorno => contorno.enabled &&
-                contorno.effectColor == (Color)new Color32(101, 216, 241, 255)),
-            $"El foco de {control.name} no tiene el contorno cian visible.");
+            marco != null && marco.gameObject.activeInHierarchy &&
+            contorno?.Length == 4 && contorno.All(imagen =>
+                imagen.color == (Color)new Color32(101, 216, 241, 255) &&
+                imagen.canvasRenderer.GetColor() == Color.white) &&
+            marco.Find("Borde tinta").GetComponentsInChildren<Image>().Length == 4,
+            $"El foco de {control.name} no tiene el contorno de dos tonos visible.");
+    }
+
+    private static void Contraste(string par, Color frente, Color fondo, float minimo)
+    {
+        static double Lineal(float canal) =>
+            canal <= .04045 ? canal / 12.92 : Math.Pow((canal + .055) / 1.055, 2.4);
+        static double Luz(Color color) => .2126 * Lineal(color.r) + .7152 * Lineal(color.g) + .0722 * Lineal(color.b);
+        double a = Luz(Color.Lerp(fondo, frente, frente.a)), b = Luz(fondo);
+        double relacion = (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
+        Exigir(relacion >= minimo, $"{par}: contraste {relacion:F2}:1, mínimo {minimo}:1.");
+        Debug.Log($"[H-044] Contraste {par}: {relacion:F2}:1");
+    }
+
+    private static void VerificarContrasteBoton(Button boton, Color adyacente)
+    {
+        var grafico = boton.targetGraphic;
+        var rotulo = boton.GetComponentInChildren<TMP_Text>();
+        var interior = grafico.transform.Find("Relleno")?.GetComponent<Image>();
+        var colores = boton.colors;
+        foreach (var (estado, tinte) in new[] { ("normal", colores.normalColor), ("foco", colores.selectedColor),
+                     ("sobre", colores.highlightedColor), ("pulsado", colores.pressedColor) })
+        {
+            var fondo = interior != null ? interior.color : grafico.color * tinte;
+            Contraste(boton.name + " " + estado, rotulo.color, fondo, 4.5f);
+        }
+        var marco = grafico.transform.Find("Marco de foco");
+        var anillo = marco.Find("Contorno cian").GetComponentInChildren<Image>(true).color;
+        Contraste(boton.name + " anillo sobre superficie", anillo, adyacente, 3f);
+        var borde = marco.Find("Borde tinta").GetComponentInChildren<Image>(true).color;
+        var seleccionado = interior != null ? interior.color : grafico.color * colores.selectedColor;
+        if (seleccionado.grayscale > .5f)
+            Contraste(boton.name + " borde sobre foco claro", borde, seleccionado, 3f);
     }
 
     private static void VerificarTextoVisible(TMP_Text texto)
@@ -89,8 +176,8 @@ public static partial class VerificarPerfilEjercicio
         var boton = GameObject.Find("Modo de pantalla").GetComponent<Button>();
         VerificarPuntero(boton);
         VerificarTextoVisible(boton.GetComponentInChildren<TMP_Text>());
-        Exigir(!ControladorModoVentana.Instancia.mostrarBotonEnPantalla,
-            "El botón flotante original sigue cubriendo los controles de Captura.");
+        Exigir(boton.GetComponentInChildren<TMP_Text>().text == "Modo de pantalla (F11)",
+            "No se identifica el modo de pantalla ni su atajo.");
         return boton;
     }
 
@@ -141,19 +228,14 @@ public static partial class VerificarPerfilEjercicio
         {
             var gestor = Buscar<GestorConfiguracionInicial>();
             TomarPNG("preparacion");
-            // El escritorio de la prueba queda inactivo. Enruta el teclado al Player sin cambiar el asset.
-            ejecucionEnSegundoPlano = Application.runInBackground;
-            Application.runInBackground = true;
-            var ajustesPrueba = UnityEngine.Object.Instantiate(InputSystem.settings);
-            ajustesPrueba.hideFlags = HideFlags.HideAndDontSave;
-            ajustesPrueba.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            ajustesPrueba.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.settings = ajustesPrueba;
-            tecladoCaptura = InputSystem.AddDevice<Keyboard>();
-            tecladoCaptura.MakeCurrent();
+            PrepararTeclado();
             var mac = gestor.contenedorFilas.GetComponentInChildren<FilaConfiguracionSensor>().inputFieldMac;
-            VerificarEdicionSinAtajos(gestor.inputPuertoCOM, () =>
-                VerificarEdicionSinAtajos(mac, ProbarEjesDesdePreparacion));
+            var reintentar = GameObject.Find("Reintentar puerto").GetComponent<Button>();
+            var orden = new Selectable[] { gestor.inputPuertoCOM, reintentar,
+                GameObject.Find("Ver sensores sin señal").GetComponent<Button>(), mac }
+                .Where(control => control.IsInteractable()).ToArray();
+            ProbarRecorridoTab(orden, () => VerificarEdicionSinAtajos(gestor.inputPuertoCOM, () =>
+                VerificarEdicionSinAtajos(mac, ProbarEjesDesdePreparacion)), () => TomarPNG("preparacion-foco"));
         }
     }
 
@@ -480,7 +562,7 @@ public static partial class VerificarPerfilEjercicio
         bool procesadas = false;
         InputSystem.onBeforeUpdate += PonerEnCola;
         InputSystem.onAfterUpdate += ComprobarEstadoPlayer;
-        Siguiente(Captura, () =>
+        Siguiente(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, () =>
         {
             InputSystem.onBeforeUpdate -= PonerEnCola;
             InputSystem.onAfterUpdate -= ComprobarEstadoPlayer;
@@ -526,7 +608,10 @@ public static partial class VerificarPerfilEjercicio
         var teclas = new[] { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
         var direcciones = new[] { -objetivo.forward, objetivo.forward, objetivo.right, -objetivo.right };
         var nombres = new[] { "Frente", "Atrás", "Izquierda", "Derecha" };
-        ProbarVista(0);
+        var acciones = new Selectable[] { grabar, GameObject.Find("Cambiar EJES").GetComponentInParent<Button>(),
+            GameObject.Find("BotonReiniciar").GetComponent<Button>() };
+        VerificarContrasteBoton(grabar, GameObject.Find("Resumen de sesión").GetComponent<Image>().color);
+        ProbarRecorridoTab(acciones, () => ProbarVista(0));
 
         void ProbarVista(int indice)
         {
@@ -947,7 +1032,7 @@ public static partial class VerificarPerfilEjercicio
                     !rectHoja.Overlaps(ProyectarAvatar(Camera.main)),
                     "El detalle del sensor se sale de pantalla o cubre grabación, montaje o avatar.");
                 TomarPNG("detalle-sensor");
-                Siguiente(Captura, ComprobarAlertaTermica);
+                ProbarRecorridoTab(new Selectable[] { cerrar, registro }, ComprobarAlertaTermica);
             }
 
             void ComprobarAlertaTermica()
@@ -1002,7 +1087,12 @@ public static partial class VerificarPerfilEjercicio
         {
             InputSystem.RemoveDevice(tecladoCaptura);
             Application.runInBackground = ejecucionEnSegundoPlano;
-            ComprobarTramaInvalida();
+            // La lectura térmica anterior puede estar aún en el hilo serie.
+            // La marca posterior confirma que ya cruzó la cola antes de medir frescura.
+            const string finDetalle = "02:00:00:00:FF:12";
+            PuertoSerieSimulado.Fragmentos.Enqueue(TramaICM(finDetalle));
+            EsperarEnCaptura(() => conexion.SensoresActivos.ContainsKey(finDetalle), ComprobarTramaInvalida,
+                "drenaje de lecturas válidas del detalle");
         }
 
         void ComprobarTramaInvalida()

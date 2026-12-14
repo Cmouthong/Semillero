@@ -24,6 +24,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
 
     private RectTransform[] filas;
     private Image[] barras;
+    private TMP_Text[] etiquetas;
     private TMP_Text[] porcentajes;
     private TMP_Text estado;
     private TMP_Text leyenda;
@@ -60,6 +61,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
             Posicionar(barras[i].rectTransform, 0f, 0f, valor / 100f, 1f);
             bool destacada = articulacionesDestacadas != null &&
                 Array.IndexOf(articulacionesDestacadas, clave + "(deg)") >= 0;
+            etiquetas[i].text = destacada ? Articulaciones[i] + " *" : Articulaciones[i];
             barras[i].color = destacada ? Destacado : Secundario;
             porcentajes[i].color = destacada ? Destacado : Texto;
             porcentajes[i].fontStyle = destacada ? FontStyles.Bold : FontStyles.Normal;
@@ -82,7 +84,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
         if (fuenteEncabezados != null) titulo.font = fuenteEncabezados;
         else titulo.fontStyle = FontStyles.Bold;
         estado = CrearCabecera(panel, "Sin datos de similitud", 14f, Secundario, 36f, 20f);
-        leyenda = CrearTexto(panel, "Cian: destacada en el perfil", TextAlignmentOptions.MidlineLeft, 12f, Destacado,
+        leyenda = CrearTexto(panel, "* Destacada en el perfil", TextAlignmentOptions.MidlineLeft, 12f, Destacado,
             0f, 0f, 1f, 0f);
         leyenda.name = "Leyenda";
         leyenda.rectTransform.offsetMin = new Vector2(16f, 8f);
@@ -90,6 +92,7 @@ public class GraficoSimilitudMoCap : MonoBehaviour
 
         filas = new RectTransform[Articulaciones.Length];
         barras = new Image[Articulaciones.Length];
+        etiquetas = new TMP_Text[Articulaciones.Length];
         porcentajes = new TMP_Text[Articulaciones.Length];
         for (int i = 0; i < Articulaciones.Length; i++)
         {
@@ -99,7 +102,8 @@ public class GraficoSimilitudMoCap : MonoBehaviour
             Posicionar(fila, 0f, 1f, 1f, 1f);
             filas[i] = fila;
 
-            CrearTexto(fila, Articulaciones[i], TextAlignmentOptions.MidlineLeft, 14f, Texto, 0f, 0f, 0.32f, 1f).name = "Etiqueta";
+            etiquetas[i] = CrearTexto(fila, Articulaciones[i], TextAlignmentOptions.MidlineLeft, 14f, Texto, 0f, 0f, 0.32f, 1f);
+            etiquetas[i].name = "Etiqueta";
             RectTransform pista = CrearImagen(fila, "Pista", Pista, 0.34f, 0.35f, 0.78f, 0.65f);
             barras[i] = CrearImagen(pista, "Barra", Secundario, 0f, 0f, 0f, 1f).GetComponent<Image>();
             porcentajes[i] = CrearTexto(fila, "", TextAlignmentOptions.MidlineRight, 14f, Texto, 0.80f, 0f, 1f, 1f);

@@ -56,10 +56,12 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private Button calibrar;
     private TMP_Text resultadoMontaje;
     private Button prepararEjes;
+    private Button reintentarPreparacion;
+    private Button reiniciarCaptura;
+    private Button cancelarEjes;
     private RectTransform controlesCaptura;
-    private ControladorModoVentana modoVentana;
-    private bool botonVentanaAnterior;
-    private readonly TMP_Text[] botonesVentana = new TMP_Text[3];
+    private readonly Button[] botonesVentana = new Button[3];
+    private readonly List<Selectable> vistasAvatar = new List<Selectable>();
     private RectTransform hojaDetalle;
     private TMP_Text detalleNombre;
     private TMP_Text detalleEstado;
@@ -92,19 +94,66 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Captura(paneles.panelCapturaDatos.GetComponent<RectTransform>(), ejercicio, condicion, reiniciar,
             paneles.SolicitarCalibracion);
         Ejes(paneles.panelDeCambioEjes.GetComponent<RectTransform>(), paneles.CerrarPanelCambioEjes);
-        modoVentana = ControladorModoVentana.Instancia;
-        if (modoVentana != null)
-        {
-            botonVentanaAnterior = modoVentana.mostrarBotonEnPantalla;
-            modoVentana.mostrarBotonEnPantalla = false;
-        }
-        ActualizarModoVentana();
     }
 
     private void Update()
     {
-        if (modoVentana != null) ActualizarModoVentana();
         if (sensorDetallado != null && EscapePulsado()) CerrarDetalleSensor();
+    }
+
+    private void LateUpdate()
+    {
+        if (configuracion != null && FocoCapturaMoCap.TabPulsado(out bool retroceder))
+            FocoCapturaMoCap.RecorrerTab(retroceder, OrdenTab());
+    }
+
+    private IEnumerable<Selectable> OrdenTab()
+    {
+        if (listaPreparacion.isActiveAndEnabled)
+        {
+            yield return puertos;
+            yield return configuracion.inputPuertoCOM;
+            yield return reintentarPreparacion;
+            yield return verSinSenal;
+            foreach (var fila in listaPreparacion.content.GetComponentsInChildren<FilaConfiguracionSensor>())
+                yield return fila.inputFieldMac;
+            yield return inicio;
+            yield return prepararEjes;
+            yield return iniciar;
+            yield return botonesVentana[0];
+        }
+        else if (listaEjes.isActiveAndEnabled)
+        {
+            yield return configuracion.dropdownGlobalMapX;
+            yield return configuracion.dropdownGlobalMapY;
+            yield return configuracion.dropdownGlobalMapZ;
+            yield return aplicarEjes;
+            foreach (var fila in listaEjes.content.GetComponentsInChildren<FilaConfiguracionSensor>())
+            {
+                yield return fila.dropdownMapX;
+                yield return fila.dropdownMapY;
+                yield return fila.dropdownMapZ;
+            }
+            yield return cancelarEjes;
+            yield return guardarEjes.GetComponent<Button>();
+            yield return botonesVentana[2];
+        }
+        else if (listaCaptura.isActiveAndEnabled)
+        {
+            foreach (var vista in vistasAvatar) yield return vista;
+            yield return sensibilidad;
+            yield return botonesVentana[1];
+            yield return calibrar;
+            yield return reintentarCaptura;
+            foreach (var sensor in listaCaptura.content.GetComponentsInChildren<Mostrar_dato>())
+                yield return sensor.botonDetalles;
+            yield return cerrarDetalle;
+            yield return grabar;
+            yield return Comparar;
+            yield return descartarCsv;
+            yield return ejesCaptura;
+            yield return reiniciarCaptura;
+        }
     }
 
     private static bool EscapePulsado()
@@ -115,18 +164,6 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 #else
         return Input.GetKeyDown(KeyCode.Escape);
 #endif
-    }
-
-    private void OnDestroy()
-    {
-        if (modoVentana != null) modoVentana.mostrarBotonEnPantalla = botonVentanaAnterior;
-    }
-
-    private void ActualizarModoVentana()
-    {
-        string texto = Screen.fullScreen && Screen.fullScreenMode != FullScreenMode.Windowed
-            ? "Modo ventana (F11)" : "Pantalla completa (F11)";
-        foreach (var boton in botonesVentana) boton.text = texto;
     }
 
     private void OnRectTransformDimensionsChange()
@@ -161,8 +198,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             configuracion.inputPuertoCOM.text = listaPuertos[indice - 1];
             puertos.SetValueWithoutNotify(0);
         });
-        var reintentar = NuevoBoton(hoja, "Reintentar puerto", 411, 101, 129, 32, Tinta, Texto);
-        reintentar.onClick.AddListener(configuracion.ReintentarEnPreparacion);
+        reintentarPreparacion = NuevoBoton(hoja, "Reintentar puerto", 411, 101, 129, 32, Tinta, Texto);
+        reintentarPreparacion.onClick.AddListener(configuracion.ReintentarEnPreparacion);
         configuracion.textoEstado = Rotulo(hoja, "Estado de preparación", "", 20, 133, 520, 37, 14, Texto,
             alineacion: TextAlignmentOptions.TopLeft);
         Rotulo(hoja, "Ayuda de puerto", "En Windows, busca CP210x (COM…) en Administrador de dispositivos → Puertos.",
@@ -308,7 +345,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Mover(sensibilidad.transform, vistas, 8, 118, 140, 22);
         sensibilidad.fillRect.GetComponent<Image>().color = Accion;
         sensibilidad.targetGraphic.color = Texto;
-        Foco(sensibilidad, sensibilidad.targetGraphic);
+        Foco(sensibilidad);
         BotonVentana(vistas, 1, 8, 146, 140);
 
         var montaje = Caja(controlesCaptura, "Montaje de sensores", 0, 200, 156, 196, Superficie, 12);
@@ -352,6 +389,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         grabar = grabador.textoBotonGrabacion.GetComponentInParent<Button>(true);
         Mover(grabar.transform, sesion, 12, 378, 176, 25);
         Boton(grabar, "Grabar", Accion, Tinta);
+        grabador.textoBotonGrabacion.fontStyle = FontStyles.Bold;
         Comparar = NuevoBoton(sesion, "Comparar esta sesión", 12, 404, 176, 23, Accion);
         Comparar.gameObject.SetActive(false);
         descartarCsv = NuevoBoton(sesion, "Descartar CSV", 12, 404, 176, 23, Tinta, Texto);
@@ -365,6 +403,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Boton(ejesCaptura, "Ajustar ejes", Tinta, Texto);
         Mover(reiniciar.transform, sesion, 104, 429, 84, 24);
         Boton(reiniciar, "Reiniciar", Tinta, Texto);
+        reiniciarCaptura = reiniciar;
 
         DetalleSensor(sesion);
     }
@@ -634,7 +673,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             Rotulo(hoja, "Columna " + nombres[i], nombres[i], 289 + i * 75, 162, 68, 20, 12, Secundario,
                 alineacion: TextAlignmentOptions.Center);
         Lista(listaEjes, hoja, 20, 186, 520, 220, 4);
-        NuevoBoton(hoja, "Cancelar", 244, 416, 102, 34).onClick.AddListener(cancelar);
+        cancelarEjes = NuevoBoton(hoja, "Cancelar", 244, 416, 102, 34);
+        cancelarEjes.onClick.AddListener(cancelar);
         Mover(guardarEjes, hoja, 356, 416, 184, 34);
         Boton(guardarEjes.GetComponent<Button>(), "Guardar ejes y volver", Accion, Tinta);
     }
@@ -702,7 +742,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Mover(sensor.botonDetalles.transform, rect, 6, 51, 148, 26);
         Boton(sensor.botonDetalles, "Detalles del sensor", Tinta, Texto);
         sensor.botonDetalles.GetComponentInChildren<TMP_Text>().fontSize = 12;
-        Foco(sensor.botonDetalles, sensor.botonDetalles.image, listaCaptura, rect);
+        Foco(sensor.botonDetalles, listaCaptura, rect);
     }
 
     private void Campo(TMP_InputField campo, ScrollRect lista = null)
@@ -717,7 +757,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Tipografia(campo.textComponent, 15, Texto);
         campo.textComponent.overflowMode = TextOverflowModes.Overflow;
         if (campo.placeholder is TMP_Text ayuda) Tipografia(ayuda, 14, Secundario);
-        Foco(campo, campo.targetGraphic, lista);
+        Foco(campo, lista);
     }
 
     private void Dropdown(TMP_Dropdown selector, ScrollRect lista = null)
@@ -746,8 +786,9 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             colores.selectedColor = new Color32(53, 85, 111, 255);
             colores.pressedColor = Tinta;
             boton.colors = colores;
+            FocoCapturaMoCap.Instalar(boton);
         }
-        Foco(selector, selector.targetGraphic, lista);
+        Foco(selector, lista);
     }
 
     private Button NuevoBoton(RectTransform padre, string nombre, float x, float y, float ancho, float alto,
@@ -766,7 +807,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         var boton = NuevoBoton(padre, "Modo de pantalla", x, y, ancho, 26);
         var etiqueta = boton.GetComponentInChildren<TMP_Text>(true);
         etiqueta.fontSize = 12;
-        botonesVentana[panel] = etiqueta;
+        etiqueta.text = ControladorModoVentana.EtiquetaModo;
+        botonesVentana[panel] = boton;
         boton.onClick.AddListener(ControladorModoVentana.Alternar);
     }
 
@@ -776,6 +818,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         var etiqueta = boton.GetComponentInChildren<TMP_Text>(true);
         etiqueta.text = $"<color=#65D8F1>{tecla}</color> {nombre}";
         etiqueta.fontSize = 12;
+        vistasAvatar.Add(boton);
         return boton;
     }
 
@@ -789,14 +832,13 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         rotulo.rectTransform.anchorMax = Vector2.one;
         rotulo.rectTransform.offsetMin = new Vector2(2, 0);
         rotulo.rectTransform.offsetMax = new Vector2(-2, 0);
-        Foco(boton, boton.image);
+        Foco(boton);
     }
 
-    private static void Foco(Selectable control, Graphic grafico, ScrollRect lista = null, RectTransform elemento = null)
+    private static void Foco(Selectable control, ScrollRect lista = null, RectTransform elemento = null)
     {
         Estados(control);
-        var foco = control.GetComponent<FocoCapturaMoCap>() ?? control.gameObject.AddComponent<FocoCapturaMoCap>();
-        foco.Configurar(grafico, Accion, lista, elemento);
+        FocoCapturaMoCap.Instalar(control, lista, elemento);
     }
 
     private static void Estados(Selectable control)
@@ -806,7 +848,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         colores.highlightedColor = new Color32(223, 235, 242, 255);
         colores.pressedColor = new Color32(185, 205, 219, 255);
         colores.selectedColor = Color.white;
-        colores.disabledColor = new Color32(125, 144, 158, 255);
+        colores.disabledColor = new Color32(185, 205, 219, 255);
         control.colors = colores;
         control.navigation = new Navigation { mode = Navigation.Mode.Automatic };
     }
@@ -828,7 +870,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         rectBarra.offsetMax = new Vector2(-3, -3);
         Pintar(barra.GetComponent<Image>(), Superficie, true);
         Pintar((Image)barra.targetGraphic, Secundario, true);
-        Foco(barra, barra.targetGraphic);
+        Foco(barra);
         lista.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
         lista.viewport.anchorMin = Vector2.zero;
         lista.viewport.anchorMax = Vector2.one;

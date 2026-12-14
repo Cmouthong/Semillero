@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Debug = UnityEngine.Debug;
 
@@ -61,17 +62,39 @@ public static partial class VerificarPerfilEjercicio
         string largaRef = Path.Combine(comun, "u0041", cola);
         string largaEval = Path.Combine(comun, "U00000041", cola);
 
-        VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
-        ElegirCsv("Elegir referencia", null);
-        ElegirCsv("Elegir sesión evaluada", null);
-        VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
-        Exigir(comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluado &&
-            EventSystem.current.currentSelectedGameObject.name == "Elegir sesión evaluada",
-            "Cancelar el selector no conservó la precarga o el foco.");
-
         var campoEvaluado = comparador.inputArchivoComparar;
-        campoEvaluado.ActivateInputField();
-        Siguiente(Comparacion, EditarYCancelar);
+        PrepararTeclado();
+        var barra = comparador.textResultados.GetComponentInParent<ScrollRect>().verticalScrollbar;
+        var modoPantalla = VerificarBotonVentana();
+        var volver = GameObject.Find("Volver al inicio").GetComponent<Button>();
+        var botonReferencia = GameObject.Find("Elegir referencia").GetComponent<Button>();
+        var botonEvaluado = GameObject.Find("Elegir sesión evaluada").GetComponent<Button>();
+        var botonIniciar = GameObject.Find(iniciar).GetComponent<Button>();
+        VerificarContrasteBoton(botonReferencia, new Color32(24, 41, 58, 255));
+        VerificarContrasteBoton(botonIniciar, new Color32(32, 52, 71, 255));
+        var campo = comparador.inputArchivoBase;
+        Color fondoFoco = campo.targetGraphic.color * campo.colors.selectedColor;
+        Contraste("campo con foco", ((TMP_Text)campo.placeholder).color, fondoFoco, 4.5f);
+        Contraste("ruta seleccionada", campo.textComponent.color,
+            Color.Lerp(fondoFoco, campo.selectionColor, campo.selectionColor.a), 4.5f);
+        var ordenArchivos = new Selectable[] { campo, botonReferencia, campoEvaluado, botonEvaluado, botonIniciar,
+            barra, modoPantalla, volver }.Where(control => control.isActiveAndEnabled).ToArray();
+        ProbarRecorridoTab(ordenArchivos, ProbarSelector, () =>
+            ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"archivos-foco-{TamanoOverlay}.png")));
+
+        void ProbarSelector()
+        {
+            Exigir(!campo.isFocused && !campoEvaluado.isFocused, "Tab activó la edición de ruta.");
+            VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+            ElegirCsv("Elegir referencia", null);
+            ElegirCsv("Elegir sesión evaluada", null);
+            VerificarOrigenes("Demo del perfil: " + perfil.Nombre, "Grabada en esta sesión");
+            Exigir(campo.text == referencia && campoEvaluado.text == evaluado &&
+                EventSystem.current.currentSelectedGameObject.name == "Elegir sesión evaluada",
+                "Cancelar el selector no conservó la precarga o el foco.");
+            campoEvaluado.ActivateInputField();
+            Siguiente(Comparacion, EditarYCancelar);
+        }
 
         void EditarYCancelar()
         {
@@ -275,20 +298,38 @@ public static partial class VerificarPerfilEjercicio
                 $"El reintento no mostró el resultado real: {comparador.textResultados.text}");
             VerificarDisposicionComparacion(comparador, true);
             VerificarResumen("100 %", "1 de 4", "2.00 s", "20.00 s");
-            ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-{TamanoOverlay}.png"));
-            Siguiente(Comparacion, () =>
+            var cambiar = GameObject.Find("Cambiar archivos").GetComponent<Button>();
+            var fondo = GameObject.Find("Resumen de comparación").GetComponent<Image>().color;
+            Exigir(grafico.Find("Codo Izq/Etiqueta").GetComponent<TMP_Text>().text == "Codo Izq *" &&
+                grafico.Find("Leyenda").GetComponent<TMP_Text>().text == "* Destacada en el perfil",
+                "El destaque de la barra depende del color.");
+            Contraste("similitud grande", Rotulo("Similitud del resultado").color, fondo, 3f);
+            Contraste("cobertura normal", Rotulo("Etiqueta de cobertura").color, fondo, 4.5f);
+            Contraste("aviso de demo", Rotulo("Origen de la referencia").color, fondo, 4.5f);
+            ProbarRecorridoTab(new Selectable[] { barra, cambiar, modoPantalla, volver }, () =>
+            {
+                cambiar.Select();
+                ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-{TamanoOverlay}.png"));
+                Siguiente(Comparacion, DesplazarReporte);
+            });
+
+            void DesplazarReporte()
             {
                 var resumen = Rotulo("Similitud del resultado").rectTransform;
                 Rect original = RectEnPantalla(resumen);
+                Rect posicionModo = RectEnPantalla((RectTransform)modoPantalla.transform);
                 VerificarDesplazamientoReporte(comparador);
                 var scroll = comparador.textResultados.GetComponentInParent<ScrollRect>();
                 scroll.verticalNormalizedPosition = 0f;
                 Canvas.ForceUpdateCanvases();
                 Exigir(RectEnPantalla(resumen) == original && scroll.verticalNormalizedPosition < .01f,
                     "El resumen se movió junto con el informe.");
+                Exigir(!modoPantalla.transform.IsChildOf(scroll.transform) &&
+                    RectEnPantalla((RectTransform)modoPantalla.transform) == posicionModo,
+                    "Modo de pantalla se movió junto con el informe.");
                 ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-final-informe-{TamanoOverlay}.png"));
                 Siguiente(Comparacion, ProbarDuracionesCortas);
-            });
+            }
         }
 
         void ProbarDuracionesCortas()

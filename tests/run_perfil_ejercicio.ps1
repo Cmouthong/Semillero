@@ -148,12 +148,13 @@ foreach ($phase in @('perfiles', 'reinicio')) {
 
 if ($VerificarOverlayInicio) {
     # Batch mode has a fixed 640x480 game surface. Use a Game View on a separate, inactive desktop.
-    foreach ($size in @('1536x864', '3840x1080')) {
+    foreach ($size in @('640x480', '1536x864', '3840x1080')) {
         $log = Join-Path $scratch "overlay-$size.log"
         $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") +
             $testArgs + @('-mocapInicioOverlay', $size)
         $code = Invoke-OverlayUnity $arguments
-        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-021] PASS Overlay $size" -SimpleMatch -Quiet)) {
+        if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-021] PASS Overlay $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch -Quiet)) {
             throw "Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-021] PASS Overlay $size"
@@ -171,6 +172,7 @@ if ($VerificarOverlayCaptura) {
             -not (Select-String -Path $log -Pattern "[H-038] PASS Captura $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-041] PASS tarjeta y detalle $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-042] PASS precarga desde Captura $size" -SimpleMatch -Quiet) -or
+            @(Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch).Count -lt 3 -or
             (-not $OmitirMontaje -and -not (Select-String -Path $log -Pattern "[H-025] PASS Captura $size" -SimpleMatch -Quiet))) {
             throw "Captura Overlay $size failed (Unity exit $code). See $log"
         }
@@ -209,6 +211,7 @@ if ($VerificarOverlayComparacion) {
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-042] PASS archivos $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-043] PASS resumen $size" -SimpleMatch -Quiet) -or
+            @(Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch).Count -lt 2 -or
             ($size -eq '640x480' -and (
                 -not (Select-String -Path $log -Pattern '[H-043] PASS duraciones cortas' -SimpleMatch -Quiet) -or
                 ($AuxiliarAnterior -and

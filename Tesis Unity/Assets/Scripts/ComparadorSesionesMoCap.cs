@@ -40,6 +40,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private static readonly Color Alerta = new Color32(255, 138, 120, 255);
     private const string AvisoDemostracion = "Referencia sintética de demostración";
     private ScrollRect desplazamiento;
+    private Button modoPantalla;
     private TMP_Text similitudResumen, coberturaResumen, duracionBaseResumen, duracionEvaluadaResumen;
     private TMP_Text origenBaseResumen, origenEvaluadoResumen;
 
@@ -144,6 +145,11 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         etiquetaAccion = iniciar?.GetComponentInChildren<TMP_Text>();
         metodo = estadoAccion?.text;
         PrepararFilasCsv();
+        if (volver != null && volver.transform.parent is RectTransform estudio && seleccion != null)
+            modoPantalla = ControladorModoVentana.CrearBoton(estudio, fuenteTexto);
+        foreach (var control in new Selectable[] { inputArchivoBase, elegirBase, inputArchivoComparar,
+                     elegirEvaluado, iniciar, volver, cambiarArchivos, desplazamiento?.verticalScrollbar })
+            FocoCapturaMoCap.Instalar(control);
         if (iniciar != null) navegacionIniciar = iniciar.navigation;
         if (volver != null) navegacionVolver = volver.navigation;
         if (rutaSesionCapturada != null)
@@ -176,6 +182,18 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         if (aviso != null && textResultados != null) MostrarSeleccion(aviso, true);
         else if (rutaSesionCapturada != null && perfilEjercicio == null)
             MostrarSeleccion("Selecciona un CSV de referencia.", true);
+    }
+
+    private void LateUpdate()
+    {
+        if (!FocoCapturaMoCap.TabPulsado(out bool retroceder)) return;
+
+        var barra = desplazamiento?.verticalScrollbar;
+        var orden = resultados != null && resultados.activeInHierarchy
+            ? new Selectable[] { barra, cambiarArchivos, modoPantalla, volver }
+            : new Selectable[] { inputArchivoBase, elegirBase, inputArchivoComparar, elegirEvaluado,
+                iniciar, barra, modoPantalla, volver };
+        FocoCapturaMoCap.RecorrerTab(retroceder, orden);
     }
 
     private bool EsReferenciaDelPerfil(string nombre) =>
@@ -305,7 +323,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         filaEvaluada = CrearFilaCsv(etiquetaEvaluado, inputArchivoComparar, elegirEvaluado, 127f);
         UbicarEnSeleccion((RectTransform)iniciar.transform, 20f, 250f, 204f, 42f);
         UbicarEnSeleccion(estadoAccion.rectTransform, 242f, 250f, 346f, 42f);
-        panelEstado.offsetMax = new Vector2(panelEstado.offsetMax.x, -300f);
+        // El estado y el modo de pantalla ocupan columnas separadas en el pie.
+        panelEstado.offsetMax = new Vector2(-194f, -296f);
     }
 
     private FilaCsv CrearFilaCsv(TMP_Text rol, TMP_InputField campo, Button elegir, float arriba)

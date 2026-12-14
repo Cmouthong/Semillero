@@ -83,6 +83,10 @@ El porcentaje y la cobertura quedan juntos arriba. **100 % y 1 de 4** significa 
 
 Debajo de las cifras se leen la duración y la procedencia de cada CSV. Si el analizador no publica una duración utilizable para uno de los archivos, ese campo dice **duración no disponible**. Las barras, el informe completo y las rutas están en el área desplazable; el analizador sigue guardando los PNG en `Graficos` dentro de la carpeta de registros.
 
+## Modo de pantalla y teclado (H-044)
+
+**Modo de pantalla (F11)** permanece a la vista mientras se desplaza el reporte. En las barras, el asterisco identifica las articulaciones destacadas por el perfil. **Tab** avanza entre controles disponibles y **Mayús+Tab** retrocede; una lista desplegada conserva las flechas y **Escape**. Al cerrar **Detalles del sensor**, el foco vuelve al botón que abrió el detalle.
+
 ## Ayuda junto a la acción (H-025)
 
 Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia únicamente el borrador de ejes de la apertura actual. El montaje se calibra en Captura, con señal y en T-pose quieta, antes de grabar. El resultado indica cuántos segmentos guardaron una referencia y por qué se rechazaron los demás.

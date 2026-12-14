@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -203,7 +204,22 @@ public static partial class VerificarPerfilEjercicio
                         "Cancelar la lista debe conservar la condición y devolver el foco.");
                     Debug.Log("[H-021] PASS perfil, condición, foco, scroll y geometría de Inicio");
                     if (TamanoOverlay == null) VerificarVariantes(0);
-                    else NavegarDesdeOverlay();
+                    else
+                    {
+                        PrepararTeclado();
+                        var modo = VerificarBotonVentana();
+                        VerificarContrasteBoton(preparar, new Color32(16, 29, 43, 255));
+                        ProbarRecorridoTab(new Selectable[] { selector, Carga(), preparar, comparar, modo, salir },
+                            () =>
+                            {
+                                InputSystem.RemoveDevice(tecladoCaptura);
+                                Application.runInBackground = ejecucionEnSegundoPlano;
+                                Carga().Select();
+                                NavegarDesdeOverlay();
+                            },
+                            () => ScreenCapture.CaptureScreenshot(Path.Combine(Path.GetDirectoryName(Application.dataPath),
+                                "..", $"inicio-foco-{TamanoOverlay}.png")));
+                    }
                 });
             });
         });
@@ -304,7 +320,8 @@ public static partial class VerificarPerfilEjercicio
     {
         var selector = Selector();
         var controles = new Selectable[] { selector, Carga(), GameObject.Find("Preparar captura").GetComponent<Button>(),
-            GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Salir").GetComponent<Button>() }
+            GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Salir").GetComponent<Button>(),
+            VerificarBotonVentana() }
             .Where(control => control.isActiveAndEnabled).ToArray();
         var textos = new[] { "Identidad de la aplicación", "Ejercicio seleccionado", "Familia del ejercicio" }
             .Select(TextoInicio).ToArray();
@@ -950,7 +967,8 @@ public static partial class VerificarPerfilEjercicio
                 "Procedencia de Referencia", "Procedencia de Sesión evaluada", "Error de Referencia", "Error de Sesión evaluada",
                 "Estado de la selección" };
         var rotulos = etiquetas.Select(nombre => GameObject.Find(nombre).GetComponent<RectTransform>()).ToArray();
-        var zonas = selectores.Select(c => (RectTransform)c.transform).Concat(rotulos).ToArray();
+        var modoPantalla = VerificarBotonVentana();
+        var zonas = selectores.Append(modoPantalla).Select(c => (RectTransform)c.transform).Concat(rotulos).ToArray();
 
         VerificarResoluciones(vuelta.GetComponentInParent<CanvasScaler>(), (resolucion, obtenerRect, origen) =>
         {

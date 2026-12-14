@@ -273,3 +273,7 @@
 ## 2026-12-13 — Resumen fijo de Resultados (H-043)
 
 - Resultados muestra similitud angular, cobertura, ambas duraciones y procedencia sin desplazar. A 640 × 480 se verificaron 100 % con 1 de 4 series y las duraciones inferiores a 0,01 s. El informe conserva las series omitidas y los PNG siguen disponibles. Pasaron los tres tamaños y el auxiliar publicado en beta.2 sin cambios al contrato DTW. Evidencia: `progress/impl_H-043.md` y `progress/review_H-043.md`.
+
+## 2026-12-13 — Disposición compacta, teclado y contraste (H-044)
+
+- Modo de pantalla queda fuera del informe desplazable. Inicio, Preparación, Captura y Comparación pasaron el banco de disposición, foco y contraste en tres tamaños. El detalle devuelve el foco a su tarjeta. El Player Windows x64 pasó F11 y ambos selectores nativos al 125 % de escalado efectivo. Evidencia: `progress/impl_H-044.md` y `progress/review_H-044.md`.

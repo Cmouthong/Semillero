@@ -1,11 +1,13 @@
 using UnityEngine;
+using TMPro;
+using UnityEngine.UI;
 
 /// <summary>
 /// Controlador global para alternar entre Pantalla Completa y Modo Ventana.
 /// Soporta:
 /// 1. Atajo de teclado universal F11 (y Alt + Enter).
 /// 2. Ventana redimensionable y persistencia de configuración en PlayerPrefs.
-/// 3. Botón flotante elegante en pantalla (OnGUI / UGUI) y métodos públicos para botones de Canvas.
+/// 3. Control uGUI colocado por cada vista en su propia zona de acciones.
 /// </summary>
 public class ControladorModoVentana : MonoBehaviour
 {
@@ -19,9 +21,7 @@ public class ControladorModoVentana : MonoBehaviour
     [Tooltip("Alto predeterminado de la ventana en píxeles")]
     public int altoVentana = 720;
 
-    [Header("Interfaz en Pantalla")]
-    [Tooltip("Muestra un botón discreto en la esquina superior para alternar de modo")]
-    public bool mostrarBotonEnPantalla = true;
+    internal const string EtiquetaModo = "Modo de pantalla (F11)";
 
     private const string PREF_KEY_VENTANA = "MoCap_ModoVentana";
 
@@ -166,35 +166,33 @@ public class ControladorModoVentana : MonoBehaviour
         Debug.Log($"<color=cyan>[VENTANA]</color> Pantalla Completa activada: {res.width}x{res.height}");
     }
 
-    void OnGUI()
+    internal static Button CrearBoton(RectTransform padre, TMP_FontAsset fuente)
     {
-        if (!mostrarBotonEnPantalla) return;
+        var boton = new GameObject("Modo de pantalla", typeof(RectTransform), typeof(Image), typeof(Button))
+            .GetComponent<Button>();
+        var rect = (RectTransform)boton.transform;
+        rect.SetParent(padre, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.right;
+        rect.sizeDelta = new Vector2(176f, 34f);
+        rect.anchoredPosition = new Vector2(-8f, 24f);
+        boton.targetGraphic = boton.GetComponent<Image>();
+        boton.image.color = VistaCapturaMoCap.Superficie;
+        boton.navigation = new Navigation { mode = Navigation.Mode.None };
+        boton.onClick.AddListener(Alternar);
 
-        bool estaEnVentana = Screen.fullScreenMode == FullScreenMode.Windowed || !Screen.fullScreen;
-        string textoBoton = estaEnVentana ? "🗖 Pantalla Completa (F11)" : "🗗 Modo Ventana (F11)";
-
-        // Ubicar en la esquina inferior derecha, justo encima del panel de cámaras
-        float anchoBtn = 185f;
-        float altoBtn = 28f;
-        float margenX = 15f;
-        // Panel de cámaras mide 40px + 15px de margen inferior + 6px de separación
-        float yBtn = Screen.height - 40f - 15f - altoBtn - 6f;
-        float xBtn = Screen.width - anchoBtn - margenX;
-
-        Rect rectBtn = new Rect(xBtn, yBtn, anchoBtn, altoBtn);
-
-        GUI.backgroundColor = new Color(0.1f, 0.1f, 0.15f, 0.92f);
-        GUI.color = Color.white;
-
-        GUIStyle estilo = new GUIStyle(GUI.skin.button);
-        estilo.fontSize = 11;
-        estilo.fontStyle = FontStyle.Bold;
-        estilo.normal.textColor = new Color(0.9f, 0.9f, 0.9f);
-        estilo.hover.textColor = new Color(0.0f, 0.9f, 1.0f);
-
-        if (GUI.Button(rectBtn, textoBoton, estilo))
-        {
-            AlternarInstancia();
-        }
+        var etiqueta = new GameObject("Etiqueta", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+        etiqueta.rectTransform.SetParent(rect, false);
+        etiqueta.rectTransform.anchorMin = Vector2.zero;
+        etiqueta.rectTransform.anchorMax = Vector2.one;
+        etiqueta.rectTransform.offsetMin = new Vector2(4f, 0f);
+        etiqueta.rectTransform.offsetMax = new Vector2(-4f, 0f);
+        etiqueta.font = fuente;
+        etiqueta.fontSize = 14f;
+        etiqueta.text = EtiquetaModo;
+        etiqueta.color = VistaCapturaMoCap.Texto;
+        etiqueta.alignment = TextAlignmentOptions.Center;
+        etiqueta.raycastTarget = false;
+        FocoCapturaMoCap.Instalar(boton);
+        return boton;
     }
 }

@@ -34,6 +34,7 @@ public class GestorMenuPrincipal : MonoBehaviour
     private static readonly Color Cian = new Color32(101, 216, 241, 255);
     private readonly List<PerfilEjercicio> perfiles = new List<PerfilEjercicio> { null };
     private GameObject focoAnterior;
+    private Selectable[] ordenTab;
 
     void Awake()
     {
@@ -76,6 +77,9 @@ public class GestorMenuPrincipal : MonoBehaviour
         MarcarFoco(prepararCaptura, Cian, Texto);
         MarcarFoco(compararArchivos, Superficie, Cian);
         MarcarFoco(salir, Tinta, Cian);
+        var modoPantalla = ControladorModoVentana.CrearBoton(contenedorSelectorPerfil, fuenteTexto);
+        ((RectTransform)modoPantalla.transform).anchoredPosition = new Vector2(0f, 14f);
+        ordenTab = new Selectable[] { selectorPerfil, selectorCarga, prepararCaptura, compararArchivos, modoPantalla, salir };
 
         int indiceGuardado = perfiles.IndexOf(ConfigurarEscenaEjercicio.LeerSeleccion());
         if (indiceGuardado < 0)
@@ -226,6 +230,7 @@ public class GestorMenuPrincipal : MonoBehaviour
             colorMultiplier = 1f,
             fadeDuration = 0f
         };
+        FocoCapturaMoCap.Instalar(control);
     }
 
     private static void Navegacion(Selectable control, Selectable arriba = null, Selectable abajo = null,
@@ -244,6 +249,8 @@ public class GestorMenuPrincipal : MonoBehaviour
     private void LateUpdate()
     {
         if (contenedorSelectorPerfil == null || EventSystem.current == null) return;
+        if (ordenTab != null && FocoCapturaMoCap.TabPulsado(out bool retroceder))
+            FocoCapturaMoCap.RecorrerTab(retroceder, ordenTab);
         var seleccionado = EventSystem.current.currentSelectedGameObject;
         if (seleccionado == focoAnterior) return;
         focoAnterior = seleccionado;
