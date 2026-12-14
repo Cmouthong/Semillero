@@ -1,0 +1,5 @@
+# H-050 — Protocolo independiente de precisión angular
+
+El [protocolo](../docs/protocolo-precision-angular.md) define un banco de codo izquierdo con las dos IMU de brazo y antebrazo y un encoder independiente. Se comprobó en `GrabadorDatosCSV.ConfigurarColumnas` y `CalcularAnguloCodo` que la métrica exportada usa ambos segmentos y el ángulo entre los vectores de brazo y antebrazo.
+
+Se especificaron la trazabilidad de la referencia, la alineación temporal del encoder con cada fila del Player, las posiciones y velocidades, tres montajes, y el tratamiento de cortes, filas sin pareja y deriva. La revisión inicial detectó dos condiciones que quedaron explícitas: el encoder debe comprobar inicio y retorno a 0° ±2° y máximo de 120° ±2° en cada ciclo dinámico, y el acta con los límites de ingeniería requiere ambas firmas fechadas antes de medir. Sin el acta, los datos solo son exploratorios. La referencia y la adquisición requeridas no se prepararon en esta tarea. No se midió precisión ni se modificó el código de Unity.

@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-050 cerrada:** [protocolo de precisión angular](../docs/protocolo-precision-angular.md) del codo izquierdo con encoder independiente, sincronización verificable y criterios de error, repetibilidad y cobertura que se firman antes de medir. [Revisión aprobada](review_H-050.md). La ejecución física sigue pendiente.
 - **H-049 cerrada:** el [ensayo físico](impl_H-049.md) guardó una toma con tres nodos en COM5 y conservó el tramo al apagar Cadera. El nodo se recuperó sin reintentar el puerto, el CSV exacto se comparó (89,48 % en 2 de 2 series) y se guardó otra toma con los tres nodos. [Revisión aprobada](review_H-049.md).
 - **H-048 cerrada:** en Windows 10 LTSC limpio con cuenta estándar pasaron la actualización beta.2 → beta.3, Captura sin sensores, ambos selectores nativos, el análisis legado sin Python y la desinstalación con datos conservados. [Resultados](impl_H-048.md) · [Revisión](review_H-048.md). H-047 queda pendiente de participantes.
 - **H-046 cerrada:** **Probar sin sensores** abrió los dos CSV incluidos en un Player Windows x64. Se conservaron el perfil, los ajustes y las grabaciones al volver a Comparación manual. Pasaron Inicio y teclado en tres tamaños y el banco general en copia nueva. [Resultados](impl_H-046.md) · [Revisión](review_H-046.md).

@@ -293,3 +293,7 @@
 ## 2026-12-14 — Captura física y pérdida selectiva (H-049)
 
 - En el Player Windows x64 aislado, tres nodos físicos en COM5 completaron una toma nominal de 59,972 s en configuración manual. Apagar Cadera mantuvo la señal de los otros dos y guardó 19,435 s con el motivo y las 12 columnas originales. Cadera volvió sin reintentar el puerto; el CSV exacto pasó a Comparación y produjo 89,48 % de similitud angular en 2 de 2 series. Se guardó otra toma con los tres nodos. Evidencia: `progress/impl_H-049.md`, `progress/impl_H-049-build.md` y `progress/review_H-049.md`.
+
+## 2026-12-14 — Protocolo de precisión angular (H-050)
+
+- Quedó definido el banco de codo izquierdo con encoder de referencia, sincronización por fila, tres montajes y criterios de error, repetibilidad, deriva y cobertura. La revisión aprobó la validación de extremos por ciclo y el acta firmada antes de medir. No se ejecutó el ensayo físico. Protocolo: `docs/protocolo-precision-angular.md`; revisión: `progress/review_H-050.md`.

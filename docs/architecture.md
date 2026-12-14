@@ -102,6 +102,8 @@ Los mapas `x`, `-x`, `y`, `-y`, `z`, `-z` definen la permutación y los signos i
 
 La gravedad da una referencia de inclinación, pero no fija el rumbo en 6-DoF. El offset corrige la relación sensor–hueso cuando se conserva el marco de arranque; una T-pose quieta no corrige un rumbo inicial desconocido ni evita la deriva de yaw. Consulta [el filtro de reposo, la fórmula y la receta de arranque](unity-roadmap.md#h-005--calibración-de-montaje-persistente-por-slot). El montaje del **#4** se comprobó visualmente en una persona; el ensayo instrumentado a 30° se retiró del alcance de H-005. Véase [el registro de calibración](../progress/current.md#h-005-cerrada-evidencia-de-calibración).
 
+El [protocolo de precisión angular](protocolo-precision-angular.md) define una prueba independiente del codo izquierdo frente a un encoder; la verificación visual y los resultados DTW no sustituyen esa medición.
+
 ## Añadir un perfil
 
 1. Duplica un asset de `Assets/Resources/PerfilesEjercicio/` o usa **Create → MoCap → Perfil de ejercicio** en esa carpeta. Conserva un nombre de archivo único y estable: identifica la selección y los ajustes. Puedes cambiar el **Nombre** visible y la **Familia**.

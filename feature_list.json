@@ -693,9 +693,9 @@
       "title": "Definir un protocolo independiente de precisión angular",
       "area": "integration",
       "priority": 3,
-      "status": "pending",
-      "notes": "Preparar cuando se retome la validación física. Define el protocolo; no reabre H-005 ni presupone un ensayo a 30°.",
-      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "docs/architecture.md#calibración"],
+      "status": "done",
+      "notes": "Revisión aprobada: protocolo de banco para codo izquierdo con encoder independiente, sincronización verificada y criterios preacordados. La ejecución física queda fuera de H-050.",
+      "refs": ["docs/plan-calidad-arquitectura.md#atributos-y-criterios-de-aceptación", "docs/architecture.md#calibración", "docs/protocolo-precision-angular.md", "progress/review_H-050.md"],
       "acceptance": [
         "El protocolo define una referencia angular independiente, segmentos y movimientos a evaluar, sincronización, montaje, repeticiones y condiciones de registro.",
         "Se establecen antes del ensayo las métricas y umbrales acordados para error y repetibilidad, y cómo se documentan deriva, limitaciones del filtro 6-DoF y lecturas descartadas.",
