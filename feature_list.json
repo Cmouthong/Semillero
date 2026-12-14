@@ -679,9 +679,9 @@
       "title": "Validar captura física con varios nodos y pérdida controlada",
       "area": "integration",
       "priority": 2,
-      "status": "pending",
-      "notes": "Ejecutar cuando se retome el trabajo físico con receptor y nodos disponibles. No bloquea el trabajo de código validable por simulación.",
-      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/verification.md#hardware"],
+      "status": "done",
+      "notes": "Revisión aprobada: tres nodos físicos en COM5, pérdida selectiva de Cadera, tramo válido, recuperación y DTW del CSV original. Ensayo en configuración manual.",
+      "refs": ["docs/plan-calidad-arquitectura.md#secuencia-de-implementación", "docs/verification.md#hardware", "progress/impl_H-049.md", "progress/review_H-049.md"],
       "acceptance": [
         "Se registra versión del Player, puerto, nodos, duración, tramas y descartes observables de una toma real con varios segmentos.",
         "Al perder de forma controlada un nodo mientras los demás transmiten, se conserva el tramo válido con motivo y columnas originales; se verifica la recuperación y se compara el CSV exacto cuando contiene ángulos.",

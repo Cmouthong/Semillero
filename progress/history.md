@@ -289,3 +289,7 @@
 ## 2026-12-14 — Instalación y datos en Windows limpio (H-048)
 
 - En una VM Windows 10 LTSC x64 con cuenta estándar, beta.2 se actualizó a la candidata beta.3 sin elevación. El Player abrió Inicio, Captura y Comparación, seleccionó los CSV homónimos con ambos diálogos nativos y analizó el CSV legado sin Python: 100 % en 2 de 2 series. Al desinstalar se conservaron los ajustes testigo y siguieron legibles el CSV y los seis PNG. La candidata no se publicó. Evidencia: `progress/impl_H-048.md` y `progress/review_H-048.md`.
+
+## 2026-12-14 — Captura física y pérdida selectiva (H-049)
+
+- En el Player Windows x64 aislado, tres nodos físicos en COM5 completaron una toma nominal de 59,972 s en configuración manual. Apagar Cadera mantuvo la señal de los otros dos y guardó 19,435 s con el motivo y las 12 columnas originales. Cadera volvió sin reintentar el puerto; el CSV exacto pasó a Comparación y produjo 89,48 % de similitud angular en 2 de 2 series. Se guardó otra toma con los tres nodos. Evidencia: `progress/impl_H-049.md`, `progress/impl_H-049-build.md` y `progress/review_H-049.md`.

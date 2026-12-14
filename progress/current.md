@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-049 cerrada:** el [ensayo físico](impl_H-049.md) guardó una toma con tres nodos en COM5 y conservó el tramo al apagar Cadera. El nodo se recuperó sin reintentar el puerto, el CSV exacto se comparó (89,48 % en 2 de 2 series) y se guardó otra toma con los tres nodos. [Revisión aprobada](review_H-049.md).
 - **H-048 cerrada:** en Windows 10 LTSC limpio con cuenta estándar pasaron la actualización beta.2 → beta.3, Captura sin sensores, ambos selectores nativos, el análisis legado sin Python y la desinstalación con datos conservados. [Resultados](impl_H-048.md) · [Revisión](review_H-048.md). H-047 queda pendiente de participantes.
 - **H-046 cerrada:** **Probar sin sensores** abrió los dos CSV incluidos en un Player Windows x64. Se conservaron el perfil, los ajustes y las grabaciones al volver a Comparación manual. Pasaron Inicio y teclado en tres tamaños y el banco general en copia nueva. [Resultados](impl_H-046.md) · [Revisión](review_H-046.md).
 - **H-045 cerrada:** **Descenso con apoyo** se probó en el banco aislado desde Inicio hasta Resultados, sin cambios en producción. Pasaron la configuración manual, la recuperación de asignaciones y **Sin carga externa** como condición de sesión. [Resultados](impl_H-045.md) · [Revisión](review_H-045.md).
@@ -39,7 +40,7 @@
 
 ## Pendientes
 
-- **Validación de la beta de Windows:** H-048 verificó la instalación y los datos en Windows 10 limpio con cuenta estándar. Queda el recorrido real con receptor y nodos. La candidata de H-048 no está firmada ni publicada.
+- **Validación de la beta de Windows:** H-048 verificó la instalación y los datos en Windows 10 limpio con cuenta estándar. H-049 verificó el recorrido físico con tres nodos en un Player de ensayo aislado. La candidata de H-048 no está firmada ni publicada.
 - **Manuales DOCX:** conservan el alcance histórico de artes marciales y menciones a ciclismo. No hay Word ni LibreOffice en el equipo para verificar paginación e índices; editar el XML sin esa verificación puede desalinear los índices.
 
 ## H-005 cerrada: evidencia de calibración
