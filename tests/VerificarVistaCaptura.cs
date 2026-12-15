@@ -324,7 +324,7 @@ public static partial class VerificarPerfilEjercicio
         EsperarEnCaptura(() => gestor.sistemaConexion.UltimaVezVisto.ContainsKey(valores[0]) &&
             filas.All(fila => EstadoFila(fila).text == "Duplicada"), () =>
         {
-            Exigir(TextoInicio("Señal en preparación").text == "0 de 0 en línea" &&
+            Exigir(TextoInicio("Señal en preparación").text == "0 de 6 en línea" &&
                 TextoInicio("Ayuda de señal en preparación").text.Contains("Corrige"),
                 "Un único nodo duplicado se presentó como señal del perfil completo.");
             VerificarTextoVisible(EstadoFila(filas[0]));
@@ -1201,11 +1201,221 @@ public static partial class VerificarPerfilEjercicio
                     Debug.Log($"[H-023] PASS Connection {TamanoOverlay}");
                     Debug.Log($"[H-038] PASS Captura {TamanoOverlay}: señal, foco, acción principal y CSV.");
                     Pulsar("IrAlMenuPrincipal");
-                    Siguiente(Menu, ProbarManualOverlay);
+                    Siguiente(Menu, ProbarCapturaParcialPerfil);
                 });
             });
         }
 
+    }
+
+    private static void ProbarCapturaParcialPerfil()
+    {
+        var perfil = ConfigurarEscenaEjercicio.LeerSeleccion();
+        Exigir(perfil?.Nombre == "Press banca plano", "El banco parcial perdió el perfil de banca.");
+        var casos = new[] { 0, 1, 6, 3 };
+        var izquierda = new[] { 0, 2, 3 }; // Cadera #4, brazo izquierdo #2 y antebrazo izquierdo #5.
+        const string prefijo = "MoCap_Perfil_Press banca plano_";
+        PlayerPrefs.SetString(prefijo + "MapX_Cadera", "-x");
+        int caso = 0;
+        Pulsar("IrATomarDatos");
+        Siguiente(Captura, PrepararCaso);
+
+        void PrepararCaso()
+        {
+            int cantidad = casos[caso];
+            var gestor = Buscar<GestorConfiguracionInicial>();
+            var conexion = gestor.sistemaConexion;
+            var grabador = Buscar<GrabadorDatosCSV>();
+            var filas = gestor.contenedorFilas.GetComponentsInChildren<FilaConfiguracionSensor>();
+            var iniciar = GameObject.Find("Gurdar e iniciar").GetComponent<Button>();
+            var etiqueta = iniciar.GetComponentInChildren<TMP_Text>();
+            var ayuda = TextoInicio("Ayuda de señal en preparación");
+            var activos = cantidad == 6 ? Enumerable.Range(0, 6).ToArray() : izquierda.Take(cantidad).ToArray();
+
+            if (cantidad == 3)
+            {
+                filas[0].inputFieldMac.text = "#4";
+                filas[1].inputFieldMac.text = "";
+                filas[2].inputFieldMac.text = "#2";
+                filas[3].inputFieldMac.text = "#5";
+                filas[4].inputFieldMac.text = "ZZ:00:00:00:00:00";
+                FalloEdicion(filas[4], "MAC inválida", "#999");
+                FalloEdicion(filas[4], "N.º sin registro", "#2");
+                FalloEdicion(filas[2], "Duplicada", null);
+                filas[4].inputFieldMac.text = "02:00:00:00:51:04"; // Un ajuste válido que queda fuera de línea.
+            }
+
+            var slots = gestor.configuracionSensores.sensores;
+            var asignaciones = slots.Select((slot, i) =>
+            {
+                Exigir(filas[i].TryLeerMacConfigurada(out string mac, out _), "El banco tiene una asignación incorrecta.");
+                return mac;
+            }).ToArray();
+            var mapas = slots.Select(slot => (slot.mapX, slot.mapY, slot.mapZ)).ToArray();
+            var angulos = new[] { "Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)" }
+                .Take(cantidad == 6 ? 4 : cantidad == 3 ? 2 : 0).ToArray();
+            PuertoSerieSimulado.FlujoContinuo = string.Concat(activos.Select(i => TramaICM(asignaciones[i])));
+            string accion = cantidad == 1 || cantidad == 3 ? $"Continuar con {cantidad} de 6" : "Guardar e iniciar";
+            iniciar.Select();
+            EsperarEnCaptura(() => TextoInicio("Señal en preparación").text == $"{cantidad} de 6 en línea" &&
+                etiqueta.text == accion, () =>
+            {
+                VerificarTextoVisible(etiqueta);
+                VerificarFocoVisible(iniciar);
+                VerificarPuntero(iniciar);
+                if (cantidad == 1)
+                    Exigir(ayuda.text.Contains("solo telemetría"), "Falta el aviso de telemetría en Preparación.");
+                if (cantidad == 3)
+                {
+                    Exigir(ayuda.text.Contains("Hasta 2 ángulos") && EstadoFila(filas[1]).text == "Sin asignar" &&
+                        EstadoFila(filas[4]).text == "Sin señal", "Preparación no distinguió el vacío de un nodo sin señal.");
+                    var ver = GameObject.Find("Ver sensores sin señal").GetComponent<Button>();
+                    ver.Select();
+                    SometerFoco(ver);
+                    VerificarFocoVisible(filas[1].inputFieldMac);
+                    iniciar.Select();
+                    VerificarTextoVisible(ayuda);
+                    TomarPNG("h051-preparacion-3-de-6");
+                    Siguiente(Captura, Entrar);
+                }
+                else Entrar();
+            }, $"la oferta del perfil con {cantidad} de 6");
+
+            void Entrar()
+            {
+                SometerFoco(iniciar);
+                Siguiente(Captura, VerificarToma);
+            }
+
+            void FalloEdicion(FilaConfiguracionSensor fila, string esperado, string siguiente)
+            {
+                // Validación sin esperar un frame: pulsar debe leer el campo actual y enfocar la fila.
+                var previa = MacsGuardadas();
+                iniciar.Select();
+                SometerFoco(iniciar);
+                Exigir(EventSystem.current.currentSelectedGameObject == fila.inputFieldMac.gameObject &&
+                    iniciar.isActiveAndEnabled && previa.SequenceEqual(MacsGuardadas()),
+                    $"{esperado} no bloqueó la edición ni enfocó la fila.");
+                if (siguiente != null) fila.inputFieldMac.text = siguiente;
+            }
+
+            string[] MacsGuardadas() =>
+                SlotsBanca.Select(slot => PlayerPrefs.GetString(prefijo + "MAC_" + slot, "(default)")).ToArray();
+
+            void VerificarToma()
+            {
+                var registro = grabador.textoBotonGrabacion.GetComponentInParent<Button>();
+                VerificarFocoVisible(registro);
+                Exigir(gestor.PerfilAplicado == perfil && grabador.SinCargaExterna &&
+                    slots.Select(slot => slot.MacAddress).SequenceEqual(asignaciones) &&
+                    slots.Select(slot => (slot.mapX, slot.mapY, slot.mapZ)).SequenceEqual(mapas),
+                    "Continuar no conservó el perfil, la carga, las asignaciones o los mapas.");
+                if (cantidad == 0)
+                {
+                    var antes = Directory.GetFiles(Registros());
+                    SometerFoco(registro);
+                    Exigir(!grabador.estaGrabando && grabador.RutaSesionGuardada == null &&
+                        antes.SequenceEqual(Directory.GetFiles(Registros())), "El perfil permitió grabar sin señal.");
+                    Siguiente(Captura, () =>
+                    {
+                        Exigir(TextoGuardado().Contains("Sin señal") && !CompararCaptura().isActiveAndEnabled,
+                            "Captura no explicó que no podía iniciar la toma.");
+                        AbrirSiguienteCaso();
+                    });
+                    return;
+                }
+
+                EsperarEnCaptura(() => activos.All(i => conexion.TryObtenerLecturaReciente(asignaciones[i], 0.1f, out _)),
+                    () =>
+                    {
+                        SometerFoco(registro);
+                        Exigir(grabador.estaGrabando, $"No se inició la toma con {cantidad} sensores.");
+                        Siguiente(Captura, () =>
+                        {
+                            if (cantidad == 1)
+                                Exigir(TextoGuardado().Contains("Solo telemetría"), "La toma de un nodo no avisó Solo telemetría.");
+                            SometerFoco(registro);
+                            EsperarEnCaptura(() => grabador.RutaSesionGuardada != null && !grabador.Ocupado &&
+                                CompararCaptura().isActiveAndEnabled == (angulos.Length > 0), VerificarCsv, "el CSV del perfil");
+                        });
+                    }, "tramas frescas de los nodos del perfil");
+            }
+
+            void VerificarCsv()
+            {
+                string ruta = Path.GetFullPath(grabador.RutaSesionGuardada);
+                var csv = File.ReadAllLines(ruta);
+                var columnas = new[] { "Tiempo(s)" }.Concat(angulos).Concat(activos.SelectMany(i =>
+                    new[] { "X", "Y", "Z" }.Select(eje => $"{SlotsBanca[i].Replace(' ', '_')}_Euler{eje}(deg)")))
+                    .Append("SinCargaExterna");
+                Exigir(csv.Length > 1 && csv[0].Split(',').SequenceEqual(columnas) &&
+                    csv.Skip(1).All(linea => linea.EndsWith(",1")), "El CSV no fijó las columnas de los nodos al iniciar.");
+                string evidencia = Directory.CreateDirectory(Path.Combine(CarpetaPNG(), "..", "H051")).FullName;
+                File.Copy(ruta, Path.Combine(evidencia, $"perfil-{cantidad}-de-6-{TamanoOverlay}.csv"), true);
+                if (cantidad != 3)
+                {
+                    AbrirSiguienteCaso();
+                    return;
+                }
+
+                Exigir(PlayerPrefs.HasKey(prefijo + "MAC_Pecho") &&
+                    PlayerPrefs.GetString(prefijo + "MAC_Pecho") == "" &&
+                    PlayerPrefs.GetString(prefijo + "MAC_Brazo Derecho") == asignaciones[4] &&
+                    PlayerPrefs.GetString(prefijo + "MapX_Cadera") == mapas[0].Item1,
+                    "No se conservaron el vacío explícito, el ajuste fuera de línea y el mapa persistente.");
+                byte[] contenido = File.ReadAllBytes(ruta);
+                PuertoSerieSimulado.FlujoContinuo = null;
+                CompararCaptura().Select();
+                SometerFoco(CompararCaptura());
+                Siguiente(Comparacion, () =>
+                {
+                    var destino = Buscar<ComparadorSesionesMoCap>();
+                    Exigir(destino.archivoComparar == ruta && destino.inputArchivoComparar.text == ruta &&
+                        File.ReadAllBytes(ruta).SequenceEqual(contenido) && ConfigurarEscenaEjercicio.LeerSeleccion() == perfil &&
+                        destino.inputArchivoBase.text == perfil.referenciaCsv.name + ".csv" &&
+                        TextoInicio("Procedencia de Referencia").text == "Demo del perfil: " + perfil.Nombre,
+                        "La comparación parcial no recibió el perfil, su referencia y los bytes del CSV exacto.");
+                    SometerComparacion("Iniciar comparación");
+                    EsperarAnalisis(() =>
+                    {
+                        var cobertura = TextoInicio("Cobertura del resultado");
+                        Exigir(cobertura.text.Contains("2 de 4"), "DTW no informó 2 de 4 series comparables.");
+                        VerificarTextoVisible(cobertura);
+                        File.WriteAllText(Path.Combine(evidencia, $"DTW-{TamanoOverlay}.txt"), destino.textResultados.text);
+                        TomarPNG("h051-cobertura-2-de-4");
+                        Siguiente(Comparacion, () =>
+                        {
+                            Pulsar("IrAlMenuPrincipal");
+                            Siguiente(Menu, VerificarPersistencia);
+                        });
+                    });
+                });
+
+                void VerificarPersistencia()
+                {
+                    Pulsar("IrATomarDatos");
+                    Siguiente(Captura, () =>
+                    {
+                        var reabierto = Buscar<GestorConfiguracionInicial>();
+                        Exigir(reabierto.PerfilAplicado == perfil &&
+                            reabierto.configuracionSensores.sensores.Select(slot => slot.MacAddress).SequenceEqual(asignaciones) &&
+                            reabierto.configuracionSensores.sensores.Select(slot => (slot.mapX, slot.mapY, slot.mapZ)).SequenceEqual(mapas),
+                            "Reabrir Preparación no recuperó las asignaciones y los mapas del perfil parcial.");
+                        Debug.Log($"[H-051] PASS perfil parcial {TamanoOverlay}: 0/1/3/6, foco, CSV, DTW 2 de 4 y persistencia.");
+                        Pulsar("IrAlMenuPrincipal");
+                        Siguiente(Menu, ProbarManualOverlay);
+                    });
+                }
+            }
+        }
+
+        void AbrirSiguienteCaso()
+        {
+            PuertoSerieSimulado.FlujoContinuo = null;
+            caso++;
+            Pulsar("RegresarAConfiguracion");
+            Siguiente(Captura, PrepararCaso);
+        }
     }
 
     private static void VerificarAccion(Button boton, string accion, Color color)

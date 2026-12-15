@@ -398,7 +398,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
         if (ErrorPreparacion == null) sistemaConexion?.ReintentarPuerto(puerto);
     }
 
-    internal enum EstadoAsignacion { Valida, SinAsignar, FaltaMac, Invalida, NumeroDesconocido, Duplicada }
+    internal enum EstadoAsignacion { Valida, SinAsignar, Invalida, NumeroDesconocido, Duplicada }
 
     internal IEnumerable<(FilaConfiguracionSensor fila, string mac, EstadoAsignacion estado)> AsignacionesEnPreparacion()
     {
@@ -412,7 +412,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             if (!fila.TryLeerMacConfigurada(out string mac, out _))
                 estado = EstadoAsignacion.NumeroDesconocido;
             else if (string.IsNullOrEmpty(mac))
-                estado = PerfilAplicado == null ? EstadoAsignacion.SinAsignar : EstadoAsignacion.FaltaMac;
+                estado = EstadoAsignacion.SinAsignar;
             else if (!Conexion.EsMacFormatoValido(mac))
                 estado = EstadoAsignacion.Invalida;
             else

@@ -39,6 +39,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
 
     // Referencia interna al slot que esta fila representa
     private SensorSlot slotAsociado;
+    internal HumanBodyBones HuesoAsociado => slotAsociado.HuesoAsociado;
     private SensorConfig configuracionSensores;
     private string macRegistradaActual;
     private System.Action<string, string> callbackCambioHueso;

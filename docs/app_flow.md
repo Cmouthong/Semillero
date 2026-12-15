@@ -11,7 +11,7 @@ Inicio → Probar sin sensores → Comparación con dos CSV de demostración →
 | Vista | Qué muestra | Acción principal | Qué se conserva |
 |---|---|---|---|
 | Inicio | Ejercicio, familia y condición de carga si corresponde | Preparar captura | Último perfil y su configuración. **Comparar archivos** y **Probar sin sensores** también están disponibles. |
-| Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
+| Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar / Continuar con N de M | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
 | Ajustar ejes | Mapas por segmento y mapa global, desde Preparación o Captura | Guardar ejes y volver / Cancelar | Cancelar descarta el borrador local; ambas acciones devuelven el foco a Ajustar ejes en la vista de origen. |
 | Captura | Avatar, señal, ayuda y resultado de montaje, estado de grabación | Calibrar montaje (C) / Iniciar o detener grabación | La calibración usa la ventana de reposo de H-005 y conserva las referencias anteriores de los segmentos rechazados. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
@@ -65,6 +65,12 @@ En Captura, **Reintentar puerto** vuelve a probar el mismo COM fuera de la graba
 En Preparación, **Receptor USB** indica el estado del COM y si llegan tramas válidas. **Sensores asignados** muestra cuántas asignaciones válidas tienen señal. Por ejemplo, «Recibe tramas» y «0 de 6 en línea» pueden aparecer juntos cuando transmite un nodo sin asignar. Con el puerto abierto, **Ver sensores sin señal** desplaza la lista y enfoca la primera MAC válida sin señal, en el orden actual y sin modificar las ediciones. Los errores de asignación aparecen junto al campo correspondiente.
 
 En Captura, **Señal actual** y **Última toma o intento** se leen por separado. Si vuelve la señal después de un intento fallido, el aviso sigue describiendo ese intento. La acción principal cambia entre **Grabar**, **Detener**, **Reintentar CSV** y **Comparar esta sesión**. Si se ofrece comparar el CSV guardado, **Grabar nueva** sigue disponible como acción secundaria. Si falla la escritura, también puedes **Descartar CSV**.
+
+## Captura parcial con un perfil (H-051)
+
+Puedes conservar el perfil elegido y continuar si solo está disponible una parte de sus sensores. Por ejemplo, **Continuar con 3 de 6** abre Captura con el perfil de banca. Un campo vacío deja el segmento sin asignar. Una MAC inválida, duplicada o un número de nodo desconocido se debe corregir en Preparación. Las filas distinguen los segmentos sin asignar de los que tienen una MAC válida pero no reciben señal. Preparación indica si la señal actual permite solo telemetría o cuántos ángulos podrían salir si se obtiene orientación al grabar.
+
+Cada toma fija al comenzar las columnas de los sensores con señal y las de los ángulos que puede calcular en ese momento. Si no hay señal de ningún sensor asignado, la grabación no empieza. Si solo hay telemetría, puedes guardar el CSV; **Comparar esta sesión** requiere al menos un ángulo. Al comparar, se conserva la referencia del perfil y Resultados muestra cuántas de sus series pudieron compararse.
 
 ## Análisis y recuperación en Comparación (H-024)
 

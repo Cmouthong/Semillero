@@ -37,6 +37,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private GrabadorDatosCSV grabador;
     private TMP_Text resumenPreparacion;
     private TMP_Text ayudaPreparacion;
+    private TMP_Text etiquetaIniciar;
+    private readonly HashSet<HumanBodyBones> huesosRecientesEnPreparacion = new HashSet<HumanBodyBones>();
     private Button verSinSenal;
     private TMP_Text etiquetaVerSinSenal;
     private TMP_Text senal;
@@ -213,7 +215,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         etiquetaVerSinSenal = verSinSenal.GetComponentInChildren<TMP_Text>();
         verSinSenal.onClick.AddListener(() =>
         {
-            var fila = LeerPreparacion().primeraSinSenal;
+            var fila = LeerPreparacion().primeraPendiente;
             if (fila != null) EnfocarAsignacion(fila);
         });
         Rotulo(hoja, "Ayuda de sensor", "Introduce el número (#) de la etiqueta del nodo o su MAC.",
@@ -226,6 +228,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         prepararEjes.onClick.AddListener(abrirEjes);
         Mover(iniciar.transform, hoja, 356, 416, 184, 34);
         Boton(iniciar, "Guardar e iniciar", Accion, Tinta);
+        etiquetaIniciar = iniciar.GetComponentInChildren<TMP_Text>(true);
     }
 
     internal void MostrarPreparacion()
@@ -235,7 +238,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             siguienteListaPuertos = Time.unscaledTime + 1f;
             ActualizarPuertos();
         }
-        var (puerto, lecturas, primeraSinSenal, requiereCorreccion) = LeerPreparacion();
+        var (puerto, lecturas, primeraPendiente, requiereCorreccion) = LeerPreparacion();
         string estado = puerto.estado != Conexion.EstadoPuerto.SinSeleccion || configuracion.PuertoEditado.Length == 0
             ? DescribirPuerto(puerto, true) : "Pulsa Reintentar puerto para probar el puerto editado.";
         string error = configuracion.ErrorPreparacion;
@@ -243,38 +246,63 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         configuracion.textoEstado.color = error != null || PuertoConError(puerto.estado) ? Alerta : Texto;
 
         var (asignados, recientes, _, _) = lecturas.Estado(puerto.estado);
-        int faltan = asignados - recientes;
-        resumenPreparacion.text = $"{recientes} de {asignados} en línea";
-        resumenPreparacion.color = asignados > 0 && faltan == 0 ? Accion : Secundario;
-        ayudaPreparacion.text = requiereCorreccion ? "Corrige las asignaciones marcadas en la lista." :
-            primeraSinSenal != null ? (faltan == 1 ? "Falta 1 sensor asignado." : $"Faltan {faltan} sensores asignados.") :
-            asignados == 0 ? "Asigna los nodos que vas a usar." : "";
-        ayudaPreparacion.color = requiereCorreccion || primeraSinSenal != null ? Alerta : Secundario;
+        bool conPerfil = configuracion.PerfilAplicado != null;
+        int total = conPerfil ? configuracion.configuracionSensores.sensores.Count : asignados;
+        int faltan = total - recientes;
+        resumenPreparacion.text = $"{recientes} de {total} en línea";
+        resumenPreparacion.color = total > 0 && faltan == 0 ? Accion : Secundario;
+        etiquetaIniciar.text = conPerfil && !requiereCorreccion && recientes > 0 && faltan > 0
+            ? $"Continuar con {recientes} de {total}" : "Guardar e iniciar";
+        string ayuda = "";
+        if (requiereCorreccion)
+            ayuda = "Corrige las asignaciones marcadas en la lista.";
+        else if (conPerfil && faltan > 0)
+        {
+            if (recientes == 0)
+                ayuda = "Sin señal del perfil. Puedes entrar a Captura para reintentar.";
+            else
+            {
+                int angulos = grabador.ContarAngulosPosibles(huesosRecientesEnPreparacion);
+                string unidad = angulos == 1 ? "ángulo" : "ángulos";
+                ayuda = angulos == 0 ? "Con esta señal: solo telemetría." :
+                    $"Hasta {angulos} {unidad} si hay orientación al grabar.";
+            }
+        }
+        else if (primeraPendiente != null)
+            ayuda = faltan == 1 ? "Falta 1 sensor asignado." : $"Faltan {faltan} sensores asignados.";
+        else if (asignados == 0)
+            ayuda = "Asigna los nodos que vas a usar.";
+        ayudaPreparacion.text = ayuda;
+        ayudaPreparacion.color = requiereCorreccion || primeraPendiente != null ? Alerta : Secundario;
         // Desactivar un Selectable enfocado borra la selección en uGUI.
-        bool hayDestino = primeraSinSenal != null;
+        bool hayDestino = primeraPendiente != null;
         verSinSenal.interactable = hayDestino || EventSystem.current?.currentSelectedGameObject == verSinSenal.gameObject;
         etiquetaVerSinSenal.color = hayDestino ? Accion : Secundario;
     }
 
     private ((string puerto, Conexion.EstadoPuerto estado, bool recibe) puerto, LecturasAsignadas lecturas,
-        FilaConfiguracionSensor primeraSinSenal, bool requiereCorreccion) LeerPreparacion()
+        FilaConfiguracionSensor primeraPendiente, bool requiereCorreccion) LeerPreparacion()
     {
         var conexion = configuracion.sistemaConexion;
         var puerto = conexion != null && configuracion.PuertoEditado == conexion.portName ? LeerPuerto(conexion) : default;
         bool abierto = puerto.estado == Conexion.EstadoPuerto.Abierto;
         var lecturas = new LecturasAsignadas();
-        FilaConfiguracionSensor primeraSinSenal = null;
+        FilaConfiguracionSensor primeraPendiente = null;
         bool requiereCorreccion = false;
+        bool conPerfil = configuracion.PerfilAplicado != null;
+        huesosRecientesEnPreparacion.Clear();
         foreach (var (fila, mac, estado) in configuracion.AsignacionesEnPreparacion())
         {
             bool enLinea = estado == EstadoAsignacion.Valida &&
                 lecturas.Agregar(abierto ? conexion : null, fila.Extremidad.text, mac);
-            if (abierto && estado == EstadoAsignacion.Valida && !enLinea && primeraSinSenal == null)
-                primeraSinSenal = fila;
+            if (conPerfil && enLinea) huesosRecientesEnPreparacion.Add(fila.HuesoAsociado);
+            if (!enLinea && ((estado == EstadoAsignacion.Valida && abierto) ||
+                (conPerfil && estado == EstadoAsignacion.SinAsignar)))
+                primeraPendiente ??= fila;
             requiereCorreccion |= GestorConfiguracionInicial.RequiereCorreccion(estado);
             MostrarEstadoFila(fila, estado, abierto, enLinea);
         }
-        return (puerto, lecturas, primeraSinSenal, requiereCorreccion);
+        return (puerto, lecturas, primeraPendiente, requiereCorreccion);
     }
 
     private static void MostrarEstadoFila(FilaConfiguracionSensor fila, EstadoAsignacion estado, bool abierto, bool enLinea)
@@ -285,7 +313,6 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             EstadoAsignacion.Duplicada => ("Duplicada", Alerta),
             EstadoAsignacion.Invalida => ("MAC inválida", Alerta),
             EstadoAsignacion.NumeroDesconocido => ("N.º sin registro", Alerta),
-            EstadoAsignacion.FaltaMac => ("Falta MAC", Alerta),
             EstadoAsignacion.SinAsignar => ("Sin asignar", Secundario),
             _ => !abierto ? ("Sin probar", Secundario) : enLinea ? ("En línea", Accion) : ("Sin señal", Alerta)
         };

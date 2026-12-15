@@ -256,7 +256,8 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
 #endif
         
-        ConfigurarColumnas(huesosConSenal);
+        columnasAngulosActivas.Clear();
+        ContarColumnas(huesosConSenal, columnasAngulosActivas);
         estaGrabando = true;
         EstadoGrabacion = $"Grabando · {sensoresGrabados.Count} sensores\n{ResumenAngulos()}";
         tiempoInicioGrabacion = Time.time;
@@ -293,14 +294,20 @@ public class GrabadorDatosCSV : MonoBehaviour
     private string ResumenAngulos() => columnasAngulosActivas.Count == 0 ? "Solo telemetría" :
         columnasAngulosActivas.Count == 1 ? "1 ángulo" : $"{columnasAngulosActivas.Count} ángulos";
 
-    private void ConfigurarColumnas(HashSet<HumanBodyBones> huesosConSenal)
+    internal int ContarAngulosPosibles(HashSet<HumanBodyBones> huesosConSenal) =>
+        animator != null && animator.isHuman ? ContarColumnas(huesosConSenal, null) : 0;
+
+    private int ContarColumnas(HashSet<HumanBodyBones> huesosConSenal, List<ColumnaAngulo> columnas)
     {
-        columnasAngulosActivas.Clear();
+        int cantidad = 0;
 
         bool HaySenal(HumanBodyBones a, HumanBodyBones b) => huesosConSenal.Contains(a) && huesosConSenal.Contains(b);
         bool Existe(HumanBodyBones hueso) => animator.GetBoneTransform(hueso) != null;
-        void Agregar(string nombre, System.Func<float> calcular) =>
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = nombre + "(deg)", calcular = calcular });
+        void Agregar(string nombre, System.Func<float> calcular)
+        {
+            cantidad++;
+            columnas?.Add(new ColumnaAngulo { nombre = nombre + "(deg)", calcular = calcular });
+        }
 
         const HumanBodyBones pelvis = HumanBodyBones.Hips, espalda = HumanBodyBones.Spine;
         bool caderaIzq = HaySenal(pelvis, HumanBodyBones.LeftUpperLeg) && Existe(espalda) && Existe(HumanBodyBones.LeftLowerLeg);
@@ -315,6 +322,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         AgregarPierna("Der", HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
         AgregarBrazo("Izq", HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
         AgregarBrazo("Der", HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+        return cantidad;
 
         void AgregarPierna(string lado, HumanBodyBones muslo, HumanBodyBones pierna, HumanBodyBones pie, HumanBodyBones dedos)
         {

@@ -297,3 +297,7 @@
 ## 2026-12-14 — Protocolo de precisión angular (H-050)
 
 - Quedó definido el banco de codo izquierdo con encoder de referencia, sincronización por fila, tres montajes y criterios de error, repetibilidad, deriva y cobertura. La revisión aprobó la validación de extremos por ciclo y el acta firmada antes de medir. No se ejecutó el ensayo físico. Protocolo: `docs/protocolo-precision-angular.md`; revisión: `progress/review_H-050.md`.
+
+## 2026-12-14 — Captura parcial con un perfil (H-051)
+
+- **Continuar con N de M** mantiene el perfil y permite grabar con los sensores disponibles. Preparación distingue slots sin asignar de errores de MAC. El banco simulado verificó 0, 1, 3 y 6 nodos en tres tamaños, además del montaje. Con tres nodos, la toma de banca conservó su referencia y el CSV exacto llegó a Comparación con cobertura de 2 de 4. Evidencia: `progress/impl_H-051.md` y `progress/review_H-051.md`.
