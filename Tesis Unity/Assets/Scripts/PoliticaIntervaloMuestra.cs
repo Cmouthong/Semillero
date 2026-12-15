@@ -2,14 +2,10 @@
 // Recibe el timestamp opcional del receptor (uint, ms) y el instante de llegada
 // (float, segundos) por parámetro. El estado vive en el consumidor y se pasa por
 // referencia para conservar una única regla comprobable sin abrir una escena.
-//
-// Los timestamps se convierten a float antes de restar, igual que la línea base
-// de H-039. H-040 caracteriza aparte esa pérdida de precisión; este límite no
-// cambia el protocolo ni la semántica temporal.
 internal struct EstadoIntervaloMuestra
 {
     internal bool hayTimestampAnterior;
-    internal float ultimoTimestampMs;
+    internal uint ultimoTimestampMs;
     internal bool hayInicioEstimacion;
     internal float inicioEstimacion;
     internal int paquetesEstimacion;
@@ -19,7 +15,7 @@ internal struct EstadoIntervaloMuestra
 internal static class PoliticaIntervaloMuestra
 {
     internal const float IntervaloNominal = 0.016667f;
-    internal const float MaximoDeltaTimestampMs = 150f;
+    internal const uint MaximoDeltaTimestampMs = 150u;
     internal const float IntervaloTimestampMinimo = 0.003f;
     internal const float IntervaloTimestampMaximo = 0.035f;
     internal const float IntervaloMismoTick = 0.004f;
@@ -31,18 +27,28 @@ internal static class PoliticaIntervaloMuestra
     {
         if (timestamp.HasValue)
         {
-            float actual = timestamp.Value;
-            bool hayAnterior = estado.hayTimestampAnterior;
-            float anterior = estado.ultimoTimestampMs;
-            estado.hayTimestampAnterior = true;
-            estado.ultimoTimestampMs = actual;
-            if (!hayAnterior) return IntervaloNominal;
+            uint actual = timestamp.Value;
+            if (!estado.hayTimestampAnterior)
+            {
+                estado.hayTimestampAnterior = true;
+                estado.ultimoTimestampMs = actual;
+                return IntervaloNominal;
+            }
 
-            float deltaMs = actual - anterior;
-            if (deltaMs == 0f) return IntervaloMismoTick;
-            if (deltaMs > 0f && deltaMs <= MaximoDeltaTimestampMs)
-                return Acotar(deltaMs / 1000f, IntervaloTimestampMinimo, IntervaloTimestampMaximo);
-            return IntervaloNominal;
+            uint anterior = estado.ultimoTimestampMs;
+            uint deltaMs = unchecked(actual - anterior);
+            if (deltaMs == 0u) return IntervaloMismoTick;
+
+            // Un retroceso corto se trata como desorden, también alrededor del cruce.
+            // Sin un indicador de reinicio o secuencia, un reinicio que dé el mismo
+            // delta modular es indistinguible de un avance corto o del desorden.
+            if (unchecked(anterior - actual) <= MaximoDeltaTimestampMs)
+                return IntervaloNominal;
+
+            estado.ultimoTimestampMs = actual;
+            return deltaMs <= MaximoDeltaTimestampMs
+                ? Acotar(deltaMs / 1000f, IntervaloTimestampMinimo, IntervaloTimestampMaximo)
+                : IntervaloNominal;
         }
 
         // Sin timestamp del receptor se estima el intervalo con la llegada real.

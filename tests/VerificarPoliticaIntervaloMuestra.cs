@@ -8,6 +8,8 @@ public static class VerificarPoliticaIntervaloMuestra
     public static void Ejecutar()
     {
         VerificarTimestamp();
+        VerificarCruceYDesorden();
+        VerificarReanclaje();
         VerificarRespaldoPorLlegada();
         VerificarEstadosIndependientes();
         Debug.Log("[H-040] PASS politica de intervalo sin escena");
@@ -15,40 +17,54 @@ public static class VerificarPoliticaIntervaloMuestra
 
     private static void VerificarTimestamp()
     {
-        var estado = new EstadoIntervaloMuestra();
-        Exigir(Cerca(Calcular(ref estado, 500u), PoliticaIntervaloMuestra.IntervaloNominal),
-            "La primera muestra con timestamp debe usar el intervalo nominal.");
-        Exigir(Cerca(Calcular(ref estado, 516u), 0.016f), "16 ms deben dar 0,016 s.");
-        Exigir(Cerca(Calcular(ref estado, 533u), 0.017f), "17 ms deben dar 0,017 s.");
-        Exigir(Cerca(Calcular(ref estado, 533u), PoliticaIntervaloMuestra.IntervaloMismoTick),
-            "Dos paquetes con el mismo timestamp deben dar 4 ms.");
-        Exigir(Cerca(Calcular(ref estado, 534u), PoliticaIntervaloMuestra.IntervaloTimestampMinimo),
-            "1 ms se acota al mínimo de 3 ms.");
-        Exigir(Cerca(Calcular(ref estado, 536u), PoliticaIntervaloMuestra.IntervaloTimestampMinimo),
-            "2 ms se acotan al mínimo de 3 ms.");
-        Exigir(Cerca(Calcular(ref estado, 571u), PoliticaIntervaloMuestra.IntervaloTimestampMaximo),
-            "35 ms deben dar el máximo de 35 ms.");
-        Exigir(Cerca(Calcular(ref estado, 607u), PoliticaIntervaloMuestra.IntervaloTimestampMaximo),
-            "36 ms se acotan al máximo de 35 ms.");
-        Exigir(Cerca(Calcular(ref estado, 756u), PoliticaIntervaloMuestra.IntervaloTimestampMaximo),
-            "149 ms se acotan al máximo de 35 ms.");
-        Exigir(Cerca(Calcular(ref estado, 906u), PoliticaIntervaloMuestra.IntervaloTimestampMaximo),
-            "150 ms deben dar el máximo de 35 ms.");
-        Exigir(Cerca(Calcular(ref estado, 1057u), PoliticaIntervaloMuestra.IntervaloNominal),
-            "151 ms deben caer al intervalo nominal.");
-        Exigir(Cerca(Calcular(ref estado, 1000u), PoliticaIntervaloMuestra.IntervaloNominal),
-            "Un timestamp anterior (desorden o cruce) debe caer al intervalo nominal.");
+        foreach (uint inicio in new[] { 500u, 8u * 3600000u, 24u * 3600000u, uint.MaxValue - 1000u })
+        {
+            var estado = new EstadoIntervaloMuestra();
+            VerificarMuestra(ref estado, inicio, PoliticaIntervaloMuestra.IntervaloNominal, "Primera muestra");
+            uint actual = inicio;
+            foreach (var (delta, esperado) in new[]
+            {
+                (16u, 0.016f), (17u, 0.017f), (0u, 0.004f), (1u, 0.003f), (2u, 0.003f),
+                (34u, 0.034f), (35u, 0.035f), (36u, 0.035f), (149u, 0.035f), (150u, 0.035f),
+                (151u, PoliticaIntervaloMuestra.IntervaloNominal), (16u, 0.016f)
+            })
+            {
+                actual += delta;
+                VerificarMuestra(ref estado, actual, esperado, $"Avance de {delta} ms desde la base {inicio}");
+            }
+        }
+    }
 
+    private static void VerificarCruceYDesorden()
+    {
         var cruce = new EstadoIntervaloMuestra();
-        Exigir(Cerca(Calcular(ref cruce, uint.MaxValue), PoliticaIntervaloMuestra.IntervaloNominal),
-            "La primera muestra cerca de uint.MaxValue debe usar el nominal.");
-        Exigir(Cerca(Calcular(ref cruce, 0u), PoliticaIntervaloMuestra.IntervaloNominal),
-            "El cruce de uint debe caer al intervalo nominal.");
+        Calcular(ref cruce, uint.MaxValue - 16u);
+        VerificarMuestra(ref cruce, uint.MaxValue, 0.016f, "Último avance antes del cruce");
+        VerificarMuestra(ref cruce, 0u, 0.003f, "Cruce de 1 ms");
+        VerificarMuestra(ref cruce, uint.MaxValue - 149u, PoliticaIntervaloMuestra.IntervaloNominal,
+            "Paquete anterior al cruce atrasado 150 ms");
+        VerificarMuestra(ref cruce, 17u, 0.017f, "Avance desde cero sin reanclar al paquete atrasado");
+        VerificarMuestra(ref cruce, 16u, PoliticaIntervaloMuestra.IntervaloNominal, "Retroceso de 1 ms tras el cruce");
+        VerificarMuestra(ref cruce, 17u, 0.004f, "Mismo tick tras descartar un paquete atrasado");
+        VerificarMuestra(ref cruce, 33u, 0.016f, "Avance normal tras el desorden");
 
-        var trasCruce = new EstadoIntervaloMuestra();
-        Calcular(ref trasCruce, 0u);
-        Exigir(Cerca(Calcular(ref trasCruce, 16u), 0.016f),
-            "Después del cruce vuelve a medir deltas pequeños.");
+        var antesCruce = new EstadoIntervaloMuestra();
+        Calcular(ref antesCruce, uint.MaxValue - 10u);
+        VerificarMuestra(ref antesCruce, uint.MaxValue - 12u, PoliticaIntervaloMuestra.IntervaloNominal,
+            "Paquete atrasado antes del cruce");
+        VerificarMuestra(ref antesCruce, 5u, 0.016f, "Cruce de 16 ms desde la referencia conservada");
+    }
+
+    private static void VerificarReanclaje()
+    {
+        var estado = new EstadoIntervaloMuestra();
+        Calcular(ref estado, 1000u);
+        VerificarMuestra(ref estado, 849u, PoliticaIntervaloMuestra.IntervaloNominal, "Retroceso de 151 ms");
+        VerificarMuestra(ref estado, 866u, 0.017f, "Avance desde el retroceso fuera de ventana");
+        VerificarMuestra(ref estado, 60866u, PoliticaIntervaloMuestra.IntervaloNominal, "Hueco de 60 s");
+        VerificarMuestra(ref estado, 60882u, 0.016f, "Avance tras el hueco");
+        VerificarMuestra(ref estado, 0u, PoliticaIntervaloMuestra.IntervaloNominal, "Reinicio evidente");
+        VerificarMuestra(ref estado, 17u, 0.017f, "Avance desde el primer tick del contador reiniciado");
     }
 
     private static void VerificarRespaldoPorLlegada()
@@ -81,12 +97,19 @@ public static class VerificarPoliticaIntervaloMuestra
     private static void VerificarEstadosIndependientes()
     {
         var estado = new EstadoIntervaloMuestra();
+        var segundoSensor = new EstadoIntervaloMuestra();
         Calcular(ref estado, 100u);
-        CalcularLlegada(ref estado, 0.5f);
-        Exigir(Cerca(Calcular(ref estado, 116u), 0.016f),
-            "La llegada sin timestamp no debe alterar el delta del timestamp.");
-        Exigir(Cerca(CalcularLlegada(ref estado, 1.5f), PoliticaIntervaloMuestra.IntervaloEstimadoMaximo),
-            "La ventana de llegada continúa desde su propio inicio.");
+        CalcularLlegada(ref estado, 0f);
+        VerificarMuestra(ref segundoSensor, 700u, PoliticaIntervaloMuestra.IntervaloNominal,
+            "La primera muestra de otro sensor tiene su propia referencia");
+        for (int i = 1; i < 60; i++) CalcularLlegada(ref estado, i / 60f);
+        Exigir(Cerca(PoliticaIntervaloMuestra.Calcular(116u, 1f, ref estado), 0.016f),
+            "Las llegadas sin timestamp no deben alterar el delta del timestamp.");
+        VerificarMuestra(ref segundoSensor, 717u, 0.017f, "El primer sensor no altera la referencia del segundo");
+        Exigir(Cerca(CalcularLlegada(ref estado, 1f), 1f / 61f),
+            "Los paquetes con timestamp no cuentan ni cierran la ventana de llegada.");
+        Exigir(Cerca(CalcularLlegada(ref segundoSensor, 1f), PoliticaIntervaloMuestra.IntervaloNominal),
+            "La ventana de llegada pertenece a un solo sensor.");
 
         var soloLlegada = new EstadoIntervaloMuestra();
         CalcularLlegada(ref soloLlegada, 4f);
@@ -94,6 +117,12 @@ public static class VerificarPoliticaIntervaloMuestra
             "La primera muestra con timestamp después de solo llegadas usa el nominal.");
         Exigir(Cerca(Calcular(ref soloLlegada, 716u), 0.016f),
             "Después del primer timestamp se mide el delta normal.");
+    }
+
+    private static void VerificarMuestra(ref EstadoIntervaloMuestra estado, uint timestamp, float esperado, string caso)
+    {
+        float intervalo = Calcular(ref estado, timestamp);
+        Exigir(Cerca(intervalo, esperado), $"{caso} (tick {timestamp}): esperado {esperado} s, obtenido {intervalo} s.");
     }
 
     private static float Calcular(ref EstadoIntervaloMuestra estado, uint timestamp) =>

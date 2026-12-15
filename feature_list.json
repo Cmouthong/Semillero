@@ -715,6 +715,20 @@
         "Sin señal no se puede grabar. Con 1, 3 y 6 nodos, la toma fija solo los sensores y ángulos disponibles al inicio y comunica si se guardará solo telemetría. Los slots y ajustes no se alteran al continuar con menos sensores.",
         "Con ángulos válidos, Comparar esta sesión conserva el perfil, la referencia y el CSV exacto; la cobertura refleja solo las series comparables. Se verifican los casos con transporte simulado y la navegación en los tamaños del banco."
       ]
+    },
+    {
+      "id": "H-052",
+      "title": "Conservar la precisión de los intervalos del receptor",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada: resta entera validada en 8 h y 24 h sintéticas y cruce de uint; pasaron el legado y Captura simulada.",
+      "refs": ["progress/impl_H-040.md", "docs/verification.md#precisión-de-los-timestamps-del-receptor-h-052", "progress/impl_H-052.md", "progress/review_H-052.md"],
+      "acceptance": [
+        "SINCO resta los timestamps uint en milisegundos antes de convertir el intervalo a segundos. Las sesiones largas conservan deltas de 16 y 17 ms, y un cruce normal de uint calcula el delta correcto.",
+        "Los saltos, el reinicio del contador y las muestras fuera de orden tienen una regla comprobable; se conservan los límites para deltas pequeños, el mismo tick y el respaldo de tramas sin timestamp. El estado se mantiene por sensor.",
+        "Pasan las pruebas sintéticas focales, la decodificación y el banco de Captura con transporte simulado, incluida la continuidad y el traspaso a Comparación."
+      ]
     }
   ]
 }

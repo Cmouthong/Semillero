@@ -301,3 +301,7 @@
 ## 2026-12-14 — Captura parcial con un perfil (H-051)
 
 - **Continuar con N de M** mantiene el perfil y permite grabar con los sensores disponibles. Preparación distingue slots sin asignar de errores de MAC. El banco simulado verificó 0, 1, 3 y 6 nodos en tres tamaños, además del montaje. Con tres nodos, la toma de banca conservó su referencia y el CSV exacto llegó a Comparación con cobertura de 2 de 4. Evidencia: `progress/impl_H-051.md` y `progress/review_H-051.md`.
+
+## 2026-12-15 — Precisión de los timestamps del receptor (H-052)
+
+- SINCO resta los timestamps `uint` en milisegundos antes de convertir el intervalo a segundos. Pasaron 8 y 24 horas sintéticas, el cruce del contador, desorden, reinicio evidente, tramas legadas y el banco de Captura en tres tamaños. No hubo cambios de firmware, protocolo ni CSV. Evidencia: `progress/impl_H-052.md` y `progress/review_H-052.md`.
