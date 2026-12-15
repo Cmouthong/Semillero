@@ -729,6 +729,20 @@
         "Los saltos, el reinicio del contador y las muestras fuera de orden tienen una regla comprobable; se conservan los límites para deltas pequeños, el mismo tick y el respaldo de tramas sin timestamp. El estado se mantiene por sensor.",
         "Pasan las pruebas sintéticas focales, la decodificación y el banco de Captura con transporte simulado, incluida la continuidad y el traspaso a Comparación."
       ]
+    },
+    {
+      "id": "H-053",
+      "title": "Exportar un diagnóstico por toma",
+      "area": "unity",
+      "priority": 2,
+      "status": "done",
+      "notes": "Revisión aprobada. JSON por CSV con contadores del Player, motivo y ventana. Pasaron publicación, reintento, corte selectivo y Comparación simulados.",
+      "refs": ["progress/impl_H-049.md", "docs/app_flow.md", "progress/impl_H-053.md", "progress/review_H-053.md"],
+      "acceptance": [
+        "Una toma guardada publica junto a su CSV un diagnóstico versionado con el nombre final del CSV, versión de SINCO, puerto, ventana observada, tramas aceptadas por sensor, descartes observables del Player y motivo del corte si corresponde.",
+        "El diagnóstico se fija al detener la toma, sigue al mismo CSV en reintentos y colisiones, y no cambia su contenido ni impide compararlo si falla el archivo auxiliar. No se publica diagnóstico para una toma sin CSV ni se registra una línea por trama.",
+        "El banco simulado verifica una toma normal y una pérdida selectiva: el diagnóstico identifica el segmento que perdió señal, los otros sensores conservan sus datos y el traspaso a Comparación sigue usando el CSV exacto."
+      ]
     }
   ]
 }

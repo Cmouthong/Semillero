@@ -1,0 +1,20 @@
+using System.Linq;
+using System.Threading;
+
+// Solo se compila en la copia del banco de perfiles.
+public static class DiagnosticoSerieSimulado
+{
+    public static bool SaturarColaParaDiagnostico(Conexion conexion, string mac)
+    {
+        long antes = conexion.MarcarDiagnostico().Descartes.lineasPorSaturacion;
+        string valida = $"{{{mac},1,0,0,0}}\n";
+        PuertoSerieSimulado.Fragmentos.Enqueue(new string('X', 10001) + "\n" + new string('X', 10001));
+        PuertoSerieSimulado.Fragmentos.Enqueue(new string('X', 10001) + "\n" + string.Concat(Enumerable.Repeat(valida, 160)) +
+            "[STATS] descartados por cola llena=900\n[OK] Esperando telemetria...\n" +
+            $"{{{mac},1,2}}\n{{{mac},1e30,0,0,0}}\n{{{mac},error,0,0,0}}\n");
+        // El hilo principal espera a que el de serie recorte la cola y luego la drena en Update.
+        return SpinWait.SpinUntil(() => conexion.MarcarDiagnostico().Descartes.lineasPorSaturacion > antes, 100);
+    }
+
+    public static void ReiniciarRecepcion(Conexion conexion) => conexion.ReiniciarRecepcion();
+}

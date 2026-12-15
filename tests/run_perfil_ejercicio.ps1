@@ -36,6 +36,7 @@ function Initialize-Banco {
     [IO.File]::WriteAllText($settings, $yaml, $utf8)
 
     Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
+    Copy-Item (Join-Path $PSScriptRoot 'DiagnosticoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\DiagnosticoSerieSimulado.cs')
     foreach ($script in @('VerificarPerfilEjercicio.cs', 'VerificarVarianteH045.cs',
             'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs')) {
         Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $project "Assets\Editor\$script")
@@ -46,6 +47,7 @@ function Invoke-Unity([string]$name, [string[]]$extra) {
     $log = Join-Path $scratch "$name.log"
     $arguments = @('-batchmode', '-nographics', '-projectPath', "`"$project`"", '-logFile', "`"$log`"") + $extra
     $process = Start-Process $UnityEditorPath -ArgumentList $arguments -PassThru
+    $null = $process.Handle
     if (-not $process.WaitForExit(600000)) {
         $process.Kill()
         $process.WaitForExit()
@@ -126,6 +128,10 @@ $pattern = 'pendiente\.Escribir\(salida\);'
 if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one CSV write.' }
 $content = $content -replace $pattern, '$0
             GuardadoCsvSimulado.AntesDePublicar(temporal);'
+$pattern = 'File\.Move\(temporal, destino\);'
+if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one diagnostic publish.' }
+$content = $content -replace $pattern, 'GuardadoCsvSimulado.AntesDePublicarDiagnostico(destino);
+            $0'
 [IO.File]::WriteAllText($csv, $content, $utf8)
 
 # Feed the native selector's result to the normal scene callbacks without opening a modal in batch mode.
@@ -190,6 +196,13 @@ foreach ($phase in @('perfiles', 'reinicio')) {
     }
     if ($phase -eq 'perfiles' -and -not (Select-String -Path $log -Pattern '\[H-029\] PASS' -Quiet)) {
         throw "Missing H-029 PASS in $log"
+    }
+    if ($phase -eq 'perfiles') {
+        foreach ($case in @('nominal', 'perdida selectiva', 'sin archivos', 'fallo auxiliar', 'reintento y colisiones', 'handoff exacto')) {
+            if (-not (Select-String -Path $log -Pattern "[H-053] PASS $case" -SimpleMatch -Quiet)) {
+                throw "Missing H-053 PASS $case in $log"
+            }
+        }
     }
     Write-Host "[H-009] PASS $phase"
 }

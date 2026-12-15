@@ -40,10 +40,33 @@ public class GrabadorDatosCSV : MonoBehaviour
     private double ultimoFotograma;
     private string timestampSesionActual = "";
     private string motivoInterrupcion;
+    private float instanteRecorte;
     private ControladorHuesosMoCap avatar;
     
     private TomaCsv toma;
-    private Task<string> guardado;
+    private Task<(string Ruta, string ErrorDiagnostico)> guardado;
+    private Conexion conexionObservada;
+    private string puertoObservado;
+    private (long Instante, Conexion.DescartesPlayer Descartes) inicioObservacion;
+    private const string SufijoDiagnostico = ".diagnostico.json";
+
+    [Serializable]
+    private struct SensorDiagnostico
+    {
+        public string slot, mac;
+        public long tramasAceptadas;
+    }
+
+    [Serializable]
+    private struct DiagnosticoToma
+    {
+        public int versionEsquema;
+        public string csv, versionSinco, versionUnity, puertoAlInicio, motivoCorte, alcance;
+        public double duracionObservadaSegundos;
+        public int filasPublicadas, filasRecortadas;
+        public Conexion.DescartesPlayer descartesPlayer;
+        public SensorDiagnostico[] sensores;
+    }
 
     // Solo datos administrados: se llena en Captura y el worker la lee una vez detenida.
     private sealed class TomaCsv
@@ -53,6 +76,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         private readonly int ancho;
         private readonly string cabecera;
         private readonly bool sinCarga;
+        private DiagnosticoToma diagnostico;
 
         public int Filas { get; private set; }
 
@@ -99,6 +123,15 @@ public class GrabadorDatosCSV : MonoBehaviour
                 salida.WriteLine();
             }
         }
+
+        public void FijarDiagnostico(DiagnosticoToma snapshot) => diagnostico = snapshot;
+
+        public void EscribirDiagnostico(StreamWriter salida, string rutaCsv)
+        {
+            var publicado = diagnostico;
+            publicado.csv = Path.GetFileName(rutaCsv);
+            salida.WriteLine(JsonUtility.ToJson(publicado, true));
+        }
     }
 
     private void Awake() => Application.wantsToQuit += PuedeCerrarAplicacion;
@@ -119,6 +152,7 @@ public class GrabadorDatosCSV : MonoBehaviour
     private void OnDestroy()
     {
         Application.wantsToQuit -= PuedeCerrarAplicacion;
+        DesvincularObservacion();
         // El Editor puede detener Play sin consultar wantsToQuit.
         if (Guardando) CompletarGuardado();
     }
@@ -158,6 +192,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         public HumanBodyBones huesoMedido;
         public IMUData datos;
         public float ultimaMuestra;
+        public long tramasAceptadas;
     }
 
     private readonly List<ColumnaAngulo> columnasAngulosActivas = new List<ColumnaAngulo>();
@@ -258,10 +293,6 @@ public class GrabadorDatosCSV : MonoBehaviour
         
         columnasAngulosActivas.Clear();
         ContarColumnas(huesosConSenal, columnasAngulosActivas);
-        estaGrabando = true;
-        EstadoGrabacion = $"Grabando · {sensoresGrabados.Count} sensores\n{ResumenAngulos()}";
-        tiempoInicioGrabacion = Time.time;
-        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
 
         // Generar la cabecera dinámica.
         System.Text.StringBuilder sbCabecera = new System.Text.StringBuilder("Tiempo(s)");
@@ -278,7 +309,16 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (SinCargaExterna) sbCabecera.Append(",SinCargaExterna");
 
         toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, sbCabecera.ToString(), SinCargaExterna);
-        
+
+        conexionObservada = sistemaConexion;
+        puertoObservado = conexionObservada.portName;
+        inicioObservacion = conexionObservada.MarcarDiagnostico();
+        conexionObservada.TramaAceptada += ContarTramaAceptada;
+        tiempoInicioGrabacion = Time.time;
+        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
+        estaGrabando = true;
+        EstadoGrabacion = $"Grabando · {sensoresGrabados.Count} sensores\n{ResumenAngulos()}";
+
         timestampSesionActual = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
 
         // Iniciar simultáneamente la grabación de video del modelo 3D
@@ -347,6 +387,11 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (!estaGrabando) return;
 
         RevisarSenalDeLaToma();
+        var finObservacion = conexionObservada.MarcarDiagnostico();
+        DesvincularObservacion();
+        int filasAntesDelCorte = toma.Filas;
+        // Quitar también las filas escritas mientras la última muestra aún contaba como reciente.
+        if (motivoInterrupcion != null) toma.Recortar(instanteRecorte);
         estaGrabando = false;
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Iniciar Grabación";
         UnityEngine.Debug.Log("<color=yellow>■ [CSV & VIDEO]</color> Grabación DETENIDA.");
@@ -363,7 +408,44 @@ public class GrabadorDatosCSV : MonoBehaviour
             return;
         }
 
+        var sensores = new SensorDiagnostico[sensoresGrabados.Count];
+        for (int i = 0; i < sensores.Length; i++)
+        {
+            var sensor = sensoresGrabados[i];
+            sensores[i] = new SensorDiagnostico
+                { slot = sensor.nombre, mac = sensor.mac, tramasAceptadas = sensor.tramasAceptadas };
+        }
+        toma.FijarDiagnostico(new DiagnosticoToma
+        {
+            versionEsquema = 1,
+            versionSinco = Application.version,
+            versionUnity = Application.unityVersion,
+            puertoAlInicio = puertoObservado,
+            duracionObservadaSegundos = (finObservacion.Instante - inicioObservacion.Instante) /
+                (double)System.Diagnostics.Stopwatch.Frequency,
+            motivoCorte = motivoInterrupcion ?? "Normal",
+            filasPublicadas = toma.Filas,
+            filasRecortadas = filasAntesDelCorte - toma.Filas,
+            sensores = sensores,
+            descartesPlayer = finObservacion.Descartes.Desde(inicioObservacion.Descartes),
+            alcance = "Ventana del Player hasta detener o decidir el corte. Las tramas aceptadas no son filas del CSV. " +
+                "Los descartes del Player son globales de la conexión durante la ventana (sin avisos conocidos del firmware); " +
+                "no miden pérdidas de radio, firmware, USB ni driver. Las filas recortadas son del grabador."
+        });
         IniciarGuardado();
+    }
+
+    private void ContarTramaAceptada(string mac)
+    {
+        foreach (var sensor in sensoresGrabados)
+            if (sensor.mac == mac) sensor.tramasAceptadas++;
+    }
+
+    private void DesvincularObservacion()
+    {
+        if (ReferenceEquals(conexionObservada, null)) return;
+        conexionObservada.TramaAceptada -= ContarTramaAceptada;
+        conexionObservada = null;
     }
     
     /// <summary>
@@ -403,7 +485,19 @@ public class GrabadorDatosCSV : MonoBehaviour
         string id = timestampSesionActual;
         EstadoGrabacion = "Guardando CSV…";
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = EstadoGrabacion;
-        guardado = Task.Run(() => PublicarCsv(pendiente, registros, videos, id));
+        guardado = Task.Run(() =>
+        {
+            string ruta = PublicarCsv(pendiente, registros, videos, id);
+            try
+            {
+                PublicarDiagnostico(pendiente, ruta);
+                return (ruta, (string)null);
+            }
+            catch (Exception ex)
+            {
+                return (ruta, ex.Message);
+            }
+        });
     }
 
     private static string PublicarCsv(TomaCsv pendiente, string registros, string videos, string id)
@@ -422,14 +516,14 @@ public class GrabadorDatosCSV : MonoBehaviour
                 string candidato = sufijo == 0 ? id : $"{id}_{sufijo.ToString(CultureInfo.InvariantCulture)}";
                 string video = Path.Combine(videos, $"MoCap_Video_{candidato}.mp4");
                 string ruta = Path.Combine(registros, $"{PrefijoCsv}{candidato}.csv");
-                if (File.Exists(video) || Directory.Exists(video) || File.Exists(ruta) || Directory.Exists(ruta))
+                if (Existe(video) || Existe(ruta) || Existe(Path.ChangeExtension(ruta, SufijoDiagnostico)))
                     continue;
                 try
                 {
                     File.Move(temporal, ruta);
                     return ruta;
                 }
-                catch (IOException) when (File.Exists(ruta) || Directory.Exists(ruta))
+                catch (IOException) when (Existe(ruta))
                 {
                     // Otra toma publicó ese nombre después de nuestra comprobación.
                 }
@@ -437,11 +531,39 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
         catch
         {
-            try { File.Delete(temporal); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            EliminarTemporal(temporal);
             throw;
         }
+    }
+
+    private static bool Existe(string ruta) => File.Exists(ruta) || Directory.Exists(ruta);
+
+    private static void PublicarDiagnostico(TomaCsv pendiente, string rutaCsv)
+    {
+        string destino = Path.ChangeExtension(rutaCsv, SufijoDiagnostico);
+        string temporal = Path.Combine(Path.GetDirectoryName(rutaCsv), $".diagnostico-{Guid.NewGuid():N}.tmp");
+        var archivo = new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (archivo)
+            using (var salida = new StreamWriter(archivo))
+                pendiente.EscribirDiagnostico(salida, rutaCsv);
+
+            // El CSV ya se publicó. Un destino ocupado entre ambos moves se conserva intacto.
+            File.Move(temporal, destino);
+        }
+        catch
+        {
+            EliminarTemporal(temporal);
+            throw;
+        }
+    }
+
+    private static void EliminarTemporal(string temporal)
+    {
+        try { File.Delete(temporal); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private void Update()
@@ -451,12 +573,13 @@ public class GrabadorDatosCSV : MonoBehaviour
 
     private void CompletarGuardado()
     {
-        Task<string> tarea = guardado;
+        var tarea = guardado;
         guardado = null;
         string ruta;
+        string errorDiagnostico;
         try
         {
-            ruta = tarea.GetAwaiter().GetResult();
+            (ruta, errorDiagnostico) = tarea.GetAwaiter().GetResult();
         }
         catch (Exception e)
         {
@@ -470,6 +593,11 @@ public class GrabadorDatosCSV : MonoBehaviour
         toma = null;
         EstadoGrabacion = motivoInterrupcion == null ? $"Sesión guardada · {ResumenAngulos()}" :
             $"Tramo guardado · {ResumenAngulos()}\n{motivoInterrupcion}";
+        if (errorDiagnostico != null)
+        {
+            EstadoGrabacion += "\nNo se pudo guardar el diagnóstico.";
+            Debug.LogWarning($"[CSV] No se pudo guardar el diagnóstico de {Path.GetFileName(ruta)}: {errorDiagnostico}");
+        }
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Iniciar Grabación";
         Debug.Log($"[OK] [CSV] Sesión guardada: {ruta}");
         if (GrabadorVideoMoCap.Instancia != null)
@@ -486,8 +614,8 @@ public class GrabadorDatosCSV : MonoBehaviour
             return;
         }
 
-        Debug.LogWarning($"[CSV] Grabación detenida. {motivoInterrupcion}.");
         DetenerGrabacion();
+        Debug.LogWarning($"[CSV] Grabación detenida. {motivoInterrupcion}.");
     }
 
     private bool RevisarSenalDeLaToma()
@@ -522,14 +650,8 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (continuar) return true;
 
         motivoInterrupcion = motivo;
-        RecortarTramo(corte);
+        instanteRecorte = corte;
         return false;
-    }
-
-    private void RecortarTramo(float corte)
-    {
-        // Quitar también la cola escrita mientras la última muestra aún contaba como reciente.
-        toma.Recortar(corte);
     }
 
     private void RegistrarFrame()

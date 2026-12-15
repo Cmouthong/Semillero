@@ -92,6 +92,37 @@ public class Conexion : MonoBehaviour
     private float ultimaTramaValida = float.NegativeInfinity;
     private float lastParseErrorTime = 0f;
 
+    [Serializable]
+    internal struct DescartesPlayer
+    {
+        public long lineasExcedidas, fragmentosAlCerrar;
+        public long lineasPorSaturacion, lineasPorReinicio, lineasAlCerrar;
+        public long rechazosDecodificador, rechazosCuaternion, excepcionesProcesamiento;
+
+        internal DescartesPlayer Desde(DescartesPlayer inicio) => new DescartesPlayer
+        {
+            lineasExcedidas = lineasExcedidas - inicio.lineasExcedidas,
+            fragmentosAlCerrar = fragmentosAlCerrar - inicio.fragmentosAlCerrar,
+            lineasPorSaturacion = lineasPorSaturacion - inicio.lineasPorSaturacion,
+            lineasPorReinicio = lineasPorReinicio - inicio.lineasPorReinicio,
+            lineasAlCerrar = lineasAlCerrar - inicio.lineasAlCerrar,
+            rechazosDecodificador = rechazosDecodificador - inicio.rechazosDecodificador,
+            rechazosCuaternion = rechazosCuaternion - inicio.rechazosCuaternion,
+            excepcionesProcesamiento = excepcionesProcesamiento - inicio.excepcionesProcesamiento
+        };
+    }
+
+    // Vive en Conexion, no en cada intento de apertura. Solo el hilo de Unity escribe los contadores del parser.
+    private readonly object bloqueoContadoresSerie = new object();
+    private DescartesPlayer descartes;
+    internal event Action<string> TramaAceptada;
+
+    internal (long Instante, DescartesPlayer Descartes) MarcarDiagnostico()
+    {
+        lock (bloqueoContadoresSerie)
+            return (System.Diagnostics.Stopwatch.GetTimestamp(), descartes);
+    }
+
     internal EstadoPuerto Estado
     {
         get
@@ -250,7 +281,10 @@ public class Conexion : MonoBehaviour
         estadosIntervalo.Clear();
         ultimaTramaValida = float.NegativeInfinity;
         if (lectura != null)
-            while (lectura.lineas.TryDequeue(out _)) { }
+        {
+            lock (bloqueoContadoresSerie)
+                while (lectura.lineas.TryDequeue(out _)) descartes.lineasPorReinicio++;
+        }
 
         if (configuracionSensores != null)
         {
@@ -344,39 +378,69 @@ public class Conexion : MonoBehaviour
         };
     }
 
-    private static void LeerSerie(string puerto, LecturaSerie sesion)
+    private static bool EsAvisoFirmware(ReadOnlySpan<char> linea)
+    {
+        linea = linea.Trim();
+        if (linea.IsEmpty || linea[0] == '{') return false;
+        return linea.StartsWith("[STATS]".AsSpan(), StringComparison.Ordinal) ||
+            linea.SequenceEqual("[OK]".AsSpan()) ||
+            linea.StartsWith("[OK] Esperando ".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("[ERROR] Fallo al inicializar ESP-NOW".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("[ERROR] ESP-NOW fallo".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("[!] Tama".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("--- RECEPTOR".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("------------------------".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("MAC del Receptor:".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("MAC propia:".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("Canal:".AsSpan(), StringComparison.Ordinal) ||
+            linea.StartsWith("Canal WiFi/ESP-NOW fijado:".AsSpan(), StringComparison.Ordinal);
+    }
+
+    private void LeerSerie(string puerto, LecturaSerie sesion)
     {
         Action cerrar = null;
         EstadoPuerto fallo = EstadoPuerto.NoAbierto;
+        string pendiente = "";
+        bool descartarHastaSalto = false;
         try
         {
             if (sesion.detener) return;
             var leer = AbrirPuertoSerie(puerto, out cerrar);
             if (sesion.detener) return;
             sesion.estado = EstadoPuerto.Abierto;
-            string pendiente = "";
-            bool descartarHastaSalto = false;
             while (!sesion.detener)
             {
                 string chunk = leer();
                 if (!string.IsNullOrEmpty(chunk))
                 {
                     var lineas = (pendiente + chunk).Split('\n');
-                    for (int i = 0; i < lineas.Length - 1; i++)
+                    lock (bloqueoContadoresSerie)
                     {
-                        if (!descartarHastaSalto && lineas[i].Length > 0 && lineas[i].Length <= 10000)
-                            sesion.lineas.Enqueue(lineas[i]);
-                        descartarHastaSalto = false;
+                        for (int i = 0; i < lineas.Length - 1; i++)
+                        {
+                            var contenido = lineas[i].AsSpan().Trim();
+                            if (!descartarHastaSalto && !contenido.IsEmpty && !EsAvisoFirmware(contenido))
+                            {
+                                if (lineas[i].Length <= 10000)
+                                    sesion.lineas.Enqueue(lineas[i]);
+                                else
+                                    descartes.lineasExcedidas++;
+                            }
+                            descartarHastaSalto = false;
+                        }
+                        pendiente = lineas[lineas.Length - 1];
+                        if (pendiente.Length > 10000)
+                        {
+                            if (!descartarHastaSalto && !EsAvisoFirmware(pendiente.AsSpan()))
+                                descartes.lineasExcedidas++;
+                            pendiente = "";
+                            descartarHastaSalto = true;
+                        }
+                        // Si Unity queda en pausa, conserva las tramas más nuevas y acota la cola.
+                        if (sesion.lineas.Count > 150)
+                            while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out _))
+                                descartes.lineasPorSaturacion++;
                     }
-                    pendiente = lineas[lineas.Length - 1];
-                    if (pendiente.Length > 10000)
-                    {
-                        pendiente = "";
-                        descartarHastaSalto = true;
-                    }
-                    // Si Unity queda en pausa, conserva las tramas más nuevas y acota la cola.
-                    if (sesion.lineas.Count > 150)
-                        while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out _)) { }
                 }
                 Thread.Sleep(1);
             }
@@ -395,7 +459,12 @@ public class Conexion : MonoBehaviour
         finally
         {
             sesion.estado = fallo;
-            while (sesion.lineas.TryDequeue(out _)) { }
+            lock (bloqueoContadoresSerie)
+            {
+                while (sesion.lineas.TryDequeue(out _)) descartes.lineasAlCerrar++;
+                if (!descartarHastaSalto && !pendiente.AsSpan().Trim().IsEmpty && !EsAvisoFirmware(pendiente.AsSpan()))
+                    descartes.fragmentosAlCerrar++;
+            }
             try { cerrar?.Invoke(); }
             catch (Exception ex)
             {
@@ -587,12 +656,20 @@ public class Conexion : MonoBehaviour
         try
         {
             IMUData sensorData = DecodificadorTelemetria.Decodificar(rawData, out uint? timestamp);
-            if (sensorData == null) return;
+            if (sensorData == null)
+            {
+                descartes.rechazosDecodificador++;
+                return;
+            }
             if (sensorData.muestraCruda) FusionarLecturaCruda(sensorData, timestamp);
             MapearCuaternion(sensorData);
             float norma = sensorData.qw * sensorData.qw + sensorData.qx * sensorData.qx +
                 sensorData.qy * sensorData.qy + sensorData.qz * sensorData.qz;
-            if (!float.IsFinite(norma) || norma <= 0f) return;
+            if (!float.IsFinite(norma) || norma <= 0f)
+            {
+                descartes.rechazosCuaternion++;
+                return;
+            }
 
             // Garantizar siempre hemisferio canónico positivo (QW >= 0) tras el mapeo de ejes
             if (sensorData.qw < 0f)
@@ -644,9 +721,11 @@ public class Conexion : MonoBehaviour
                 UltimaVezVisto[macRecibida] = Time.time;
             }
             ultimaTramaValida = Time.time;
+            TramaAceptada?.Invoke(macRecibida);
         }
         catch (Exception ex)
         {
+            descartes.excepcionesProcesamiento++;
             if (Time.time - lastParseErrorTime > 5f)
             {
                 Debug.LogWarning($"<color=orange>[PARSE]</color> Error procesando dato: {ex.Message}");

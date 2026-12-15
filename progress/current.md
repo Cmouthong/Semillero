@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-053 cerrada:** el CSV guardado tiene un JSON de diagnóstico con la ventana, los contadores del Player y el motivo de corte. Pasaron pérdida selectiva, reintento, colisiones y Comparación aunque falle el auxiliar. [Ensayos y rendimiento](impl_H-053.md) · [Revisión aprobada](review_H-053.md).
 - **H-052 cerrada:** la resta entera conservó los deltas de 16/17 ms en 8 y 24 horas simuladas y durante el cruce del contador. Pasaron las [pruebas focales y el banco de Captura](impl_H-052.md). [Revisión aprobada](review_H-052.md).
 - **H-051 cerrada:** **Continuar con N de M** conserva el perfil. Los [ensayos simulados](impl_H-051.md) pasaron con 0, 1, 3 y 6 nodos en tres tamaños, incluido el CSV parcial exacto, la cobertura DTW de 2 de 4 y la regresión de montaje. [Revisión aprobada](review_H-051.md).
 - **H-050 cerrada:** [protocolo de precisión angular](../docs/protocolo-precision-angular.md) del codo izquierdo con encoder independiente, sincronización verificable y criterios de error, repetibilidad y cobertura que se firman antes de medir. [Revisión aprobada](review_H-050.md). La ejecución física sigue pendiente.

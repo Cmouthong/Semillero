@@ -66,6 +66,8 @@ En Preparación, **Receptor USB** indica el estado del COM y si llegan tramas v�
 
 En Captura, **Señal actual** y **Última toma o intento** se leen por separado. Si vuelve la señal después de un intento fallido, el aviso sigue describiendo ese intento. La acción principal cambia entre **Grabar**, **Detener**, **Reintentar CSV** y **Comparar esta sesión**. Si se ofrece comparar el CSV guardado, **Grabar nueva** sigue disponible como acción secundaria. Si falla la escritura, también puedes **Descartar CSV**.
 
+Al guardar la toma, SINCO escribe un archivo `.diagnostico.json` junto al CSV, con el mismo nombre base. Registra el puerto, el intervalo observado, las tramas que el Player aceptó por sensor, los descartes que pudo contar y el motivo del corte si lo hubo. Comparación sigue usando el CSV.
+
 ## Captura parcial con un perfil (H-051)
 
 Puedes conservar el perfil elegido y continuar si solo está disponible una parte de sus sensores. Por ejemplo, **Continuar con 3 de 6** abre Captura con el perfil de banca. Un campo vacío deja el segmento sin asignar. Una MAC inválida, duplicada o un número de nodo desconocido se debe corregir en Preparación. Las filas distinguen los segmentos sin asignar de los que tienen una MAC válida pero no reciben señal. Preparación indica si la señal actual permite solo telemetría o cuántos ángulos podrían salir si se obtiene orientación al grabar.

@@ -81,6 +81,15 @@ public static class GuardadoCsvSimulado
     public static volatile string Temporal;
     public static readonly ManualResetEventSlim PermitirPublicacion = new ManualResetEventSlim();
     public static string IdVideo;
+    public static volatile bool ColisionarDiagnostico;
+
+    public static void AntesDePublicarDiagnostico(string destino)
+    {
+        if (!ColisionarDiagnostico) return;
+        ColisionarDiagnostico = false;
+        using (var rival = new StreamWriter(new FileStream(destino, FileMode.CreateNew, FileAccess.Write)))
+            rival.Write("Diagnostico de otro proceso");
+    }
 
     public static void AntesDePublicar(string temporal)
     {

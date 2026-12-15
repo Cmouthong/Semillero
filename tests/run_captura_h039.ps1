@@ -96,17 +96,30 @@ try {
                             MedirCapturaH039.Encolada(lineas[i]);
                             sesion.lineas.Enqueue(lineas[i]);
                         }'
-    Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\) \{ \}' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out string descartada))
-                            MedirCapturaH039.DescartadaCola(descartada);'
+    Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\)(?: \{ \}|\s*(descartes\.lineasPorSaturacion\+\+;))' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out string descartada))
+                            {
+                                $1
+                                MedirCapturaH039.DescartadaCola(descartada);
+                            }'
     Editar-Copia $conexion '(?m)^([ \t]*)ProcessData\(linea\);' '$1{
             MedirCapturaH039.Procesada(linea);
             ProcessData(linea);
         }'
-    Editar-Copia $conexion 'if \(sensorData == null\) return;' 'if (sensorData == null) { MedirCapturaH039.Rechazada(1); return; }'
-    Editar-Copia $conexion 'if \(!float\.IsFinite\(norma\) \|\| norma <= 0f\) return;' 'if (!float.IsFinite(norma) || norma <= 0f) { MedirCapturaH039.Rechazada(2); return; }'
+    Editar-Copia $conexion 'if \(sensorData == null\)(?: |\s*\{\s*(descartes\.rechazosDecodificador\+\+;)\s*)return;(?(1)\s*\})' 'if (sensorData == null)
+            {
+                $1
+                MedirCapturaH039.Rechazada(1);
+                return;
+            }'
+    Editar-Copia $conexion 'if \(!float\.IsFinite\(norma\) \|\| norma <= 0f\)(?: |\s*\{\s*(descartes\.rechazosCuaternion\+\+;)\s*)return;(?(1)\s*\})' 'if (!float.IsFinite(norma) || norma <= 0f)
+            {
+                $1
+                MedirCapturaH039.Rechazada(2);
+                return;
+            }'
     Editar-Copia $conexion '(?m)^( +ultimaTramaValida = Time\.time;)' '$1
             MedirCapturaH039.Aceptada(sensorData.mac);'
-    Editar-Copia $conexion '(catch \(Exception ex\)\s*\{\s*)(if \(Time\.time - lastParseErrorTime)' '$1MedirCapturaH039.Rechazada(3);
+    Editar-Copia $conexion '(catch \(Exception ex\)\s*\{\s*(?:descartes\.excepcionesProcesamiento\+\+;\s*)?)(if \(Time\.time - lastParseErrorTime)' '$1MedirCapturaH039.Rechazada(3);
             $2'
     $huesos = Join-Path $scripts 'ControladorHuesosMoCap.cs'
     Editar-Copia $huesos '(?m)^(\s*tActual\.rotation = .*;)' '$1

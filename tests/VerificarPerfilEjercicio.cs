@@ -514,7 +514,7 @@ public static partial class VerificarPerfilEjercicio
 
         InyectarTrama(conexion, "02:00:00:00:FF:01");
         Pulsar("ToggleGrabacion");
-        Exigir(!grabador.estaGrabando && !Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Any(),
+        Exigir(!grabador.estaGrabando && !Directory.GetFiles(Registros(), "SesionMoCap_*").Any(),
             "Se permitió grabar con una MAC sin asignar como única fuente de datos.");
 
         string antebrazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress;
@@ -523,6 +523,8 @@ public static partial class VerificarPerfilEjercicio
         float inicio = Time.time;
         Pulsar("ToggleGrabacion");
         Exigir(grabador.estaGrabando, "Se rechazaron dos sensores asignados con señal.");
+        Exigir(DiagnosticoSerieSimulado.SaturarColaParaDiagnostico(conexion, "02:00:00:00:FF:01"),
+            "El hilo de serie no recortó la cola de prueba.");
         Siguiente(Captura, () =>
         {
             Exigir(grabador.textoBotonGrabacion.text == "Detener" &&
@@ -533,11 +535,13 @@ public static partial class VerificarPerfilEjercicio
             InyectarDatosSerie(conexion, $"{{{antebrazo},0.707107,0,0,0.707107}}");
             float ultimaValida = conexion.UltimaVezVisto[mac];
             float corte = ultimaValida - inicio;
+            // Deja que el grabador escriba filas posteriores a la última señal.
             Siguiente(Captura, () =>
             {
                 // La trama de recuperación ya está disponible cuando Captura evalúa la brecha.
                 InyectarTrama(conexion, mac);
                 conexion.UltimaVezVisto[mac] = ultimaValida + 0.251f;
+                InyectarDatosSerie(conexion, $"{{{antebrazo},0.707107,0,0,0.707107}}");
                 InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Pecho").MacAddress);
                 EsperarEnCaptura(() => !grabador.Ocupado, () =>
                 {
@@ -560,6 +564,17 @@ public static partial class VerificarPerfilEjercicio
                         TextoGuardado().Contains("Falta: Brazo Izquierdo") &&
                         TextoInicio("Estado de señal").text == "Señal parcial · 3/6",
                         "Una muestra fresca ocultó el corte de un segmento que ya había perdido señal.");
+                    var diagnostico = LeerDiagnostico(ruta, conexion.portName, "Falta: Brazo Izquierdo");
+                    var descartes = diagnostico.descartesPlayer;
+                    Exigir(diagnostico.filasRecortadas > 0 && diagnostico.sensores.Length == 2 &&
+                        Aceptadas(diagnostico, "Brazo Izquierdo", mac) == 2 &&
+                        Aceptadas(diagnostico, "Antebrazo Izquierdo", antebrazo) == 2 &&
+                        descartes.lineasExcedidas == 2 && descartes.lineasPorSaturacion == 113 &&
+                        descartes.rechazosDecodificador == 1 && descartes.rechazosCuaternion == 1 &&
+                        descartes.excepcionesProcesamiento == 1 &&
+                        descartes.lineasPorReinicio == 0 && descartes.lineasAlCerrar == 0 && descartes.fragmentosAlCerrar == 0,
+                        "El sidecar no distinguió pérdida selectiva, avisos, ensamblado, cola y rechazos.");
+                    Debug.Log("[H-053] PASS perdida selectiva y descartes diferenciados");
                     conexion.UltimaVezVisto.Clear();
                     Pulsar("ToggleGrabacion");
                     VerificarIntentoFallido("Sin señal", () => ProbarSinMuestras(conexion, mac));
@@ -576,7 +591,7 @@ public static partial class VerificarPerfilEjercicio
         VerificarIntentoFallido("Sin muestras", () =>
         {
             if (OmitirMontaje)
-                ProbarPausaCaptura(conexion, mac, conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress);
+                ProbarDiagnosticoNominal(conexion, mac, conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress);
             else
                 ProbarPerdidaOrientacion(conexion, mac);
         });
@@ -613,11 +628,38 @@ public static partial class VerificarPerfilEjercicio
                         PlayerPrefs.DeleteKey(clave);
                         Buscar<GestorConfiguracionInicial>().GuardarCambiosEIniciar();
                         EsperarEnCaptura(() => TextoInicio("Estado del puerto en captura").text.Contains("abierto"),
-                            () => ProbarPausaCaptura(conexion, mac, antebrazo), "reapertura tras retirar el montaje de prueba");
+                            () => ProbarDiagnosticoNominal(conexion, mac, antebrazo), "reapertura tras retirar el montaje de prueba");
                     }, "guardado tras perder orientación");
                 });
             });
         }, "conexión con montaje de prueba");
+    }
+
+    private static void ProbarDiagnosticoNominal(Conexion conexion, string brazo, string antebrazo)
+    {
+        var grabador = Buscar<GrabadorDatosCSV>();
+        InyectarTrama(conexion, brazo);
+        InyectarTrama(conexion, antebrazo);
+        Pulsar("ToggleGrabacion");
+        Siguiente(Captura, () =>
+        {
+            InyectarTrama(conexion, brazo);
+            InyectarTrama(conexion, antebrazo);
+            Pulsar("ToggleGrabacion");
+            EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled, () =>
+            {
+                var diagnostico = LeerDiagnostico(grabador.RutaSesionGuardada, conexion.portName, "Normal");
+                var descartes = diagnostico.descartesPlayer;
+                Exigir(diagnostico.sensores.Length == 2 && Aceptadas(diagnostico, "Brazo Izquierdo", brazo) == 1 &&
+                    Aceptadas(diagnostico, "Antebrazo Izquierdo", antebrazo) == 1 && diagnostico.filasRecortadas == 0 &&
+                    descartes.lineasExcedidas == 0 && descartes.fragmentosAlCerrar == 0 &&
+                    descartes.lineasPorSaturacion == 0 && descartes.lineasPorReinicio == 0 && descartes.lineasAlCerrar == 0 &&
+                    descartes.rechazosDecodificador == 0 && descartes.rechazosCuaternion == 0 && descartes.excepcionesProcesamiento == 0,
+                    "La captura nominal contó tramas ajenas, descartó muestras o arrastró descartes de otra toma.");
+                Debug.Log("[H-053] PASS nominal sin descartes");
+                ProbarPausaCaptura(conexion, brazo, antebrazo);
+            }, "guardado del diagnóstico nominal");
+        });
     }
 
     private static void ProbarPausaCaptura(Conexion conexion, string brazo, string antebrazo)
@@ -638,7 +680,9 @@ public static partial class VerificarPerfilEjercicio
                     Exigir(!grabador.estaGrabando && File.Exists(grabador.RutaSesionGuardada) &&
                         TextoGuardado().Contains("Pausa en la captura") && !TextoGuardado().Contains("Falta:"),
                         "Una pausa del hilo principal se confundió con pérdida de los sensores.");
-                    ProbarNavegacionDirecta(conexion, brazo);
+                    Exigir(LeerDiagnostico(grabador.RutaSesionGuardada, conexion.portName, "Pausa en la captura")
+                        .duracionObservadaSegundos >= 0.32, "El diagnóstico excluyó la pausa de la ventana.");
+                    ProbarFalloDiagnostico(conexion, brazo, antebrazo);
                 }, "guardado tras una pausa");
             });
         }, "tráfico continuo para probar una pausa del Editor");
@@ -652,8 +696,10 @@ public static partial class VerificarPerfilEjercicio
             CompararCaptura().onClick.Invoke();
             Exigir(!grabador.estaGrabando && grabador.RutaSesionGuardada == null &&
                 !CompararCaptura().gameObject.activeInHierarchy && TextoGuardado().Contains(estado) &&
-                Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Length == 1,
+                Directory.GetFiles(Registros(), "SesionMoCap_*.csv").Length == 1 &&
+                Directory.GetFiles(Registros(), "*.diagnostico.json").Length == 1,
                 $"Un intento fallido no se aisló de la sesión anterior: {TextoGuardado()}");
+            if (estado == "Sin muestras") Debug.Log("[H-053] PASS sin archivos por falta de senal o muestras");
             siguiente();
         });
     }
@@ -674,6 +720,30 @@ public static partial class VerificarPerfilEjercicio
         });
     }
 
+    private static void ProbarFalloDiagnostico(Conexion conexion, string brazo, string antebrazo)
+    {
+        var grabador = Buscar<GrabadorDatosCSV>();
+        InyectarTrama(conexion, brazo);
+        InyectarTrama(conexion, antebrazo);
+        Pulsar("ToggleGrabacion");
+        Siguiente(Captura, () =>
+        {
+            GuardadoCsvSimulado.ColisionarDiagnostico = true;
+            Pulsar("ToggleGrabacion");
+            EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled, () =>
+            {
+                string csv = grabador.RutaSesionGuardada;
+                Exigir(File.Exists(csv) && File.ReadAllLines(csv).Length > 1 && !grabador.PuedeReintentarGuardado &&
+                    TextoGuardado().Contains("No se pudo guardar el diagnóstico") &&
+                    File.ReadAllText(RutaDiagnostico(csv)) == "Diagnostico de otro proceso" &&
+                    !Directory.GetFiles(Registros(), "*.tmp").Any(),
+                    "La carrera del sidecar alteró el CSV, el diagnóstico ajeno o su disponibilidad en Comparación.");
+                Debug.Log("[H-053] PASS fallo auxiliar despues del CSV en una carrera de publicacion");
+                ProbarNavegacionDirecta(conexion, brazo);
+            }, "CSV comparable tras una colisión al publicar el sidecar");
+        });
+    }
+
     private static void ProbarGuardadoAsincrono(GrabadorDatosCSV grabador)
     {
         const BindingFlags privado = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -682,9 +752,21 @@ public static partial class VerificarPerfilEjercicio
         string baseCsv = Path.Combine(Registros(), $"SesionMoCap_{id}.csv");
         string videos = Directory.CreateDirectory(Path.Combine(Application.dataPath, "../Videos")).FullName;
         string videoPrevio = Path.Combine(videos, $"MoCap_Video_{id}_1.mp4");
-        string esperado = Path.Combine(Registros(), $"SesionMoCap_{id}_2.csv");
+        string diagnosticoPrevio = Path.Combine(Registros(), $"SesionMoCap_{id}_2.diagnostico.json");
+        string esperado = Path.Combine(Registros(), $"SesionMoCap_{id}_3.csv");
+        var conexion = grabador.sistemaConexion;
+        string brazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Brazo Izquierdo").MacAddress;
+        string antebrazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress;
+        // Conserva una aceptación anterior al reinicio y cuenta lo descartado al vaciar la cola.
+        InyectarTrama(conexion, brazo);
+        Exigir(DiagnosticoSerieSimulado.SaturarColaParaDiagnostico(conexion, "02:00:00:00:FF:01"),
+            "No se llenó la cola antes de reiniciar recepción.");
+        DiagnosticoSerieSimulado.ReiniciarRecepcion(conexion);
+        InyectarTrama(conexion, brazo);
+        InyectarTrama(conexion, antebrazo);
         GuardadoCsvSimulado.FallarSiguiente = true;
         Pulsar("ToggleGrabacion");
+        var desdeDetencion = System.Diagnostics.Stopwatch.StartNew();
         Exigir(!grabador.estaGrabando && grabador.Guardando && grabador.RutaSesionGuardada == null,
             "Detener no devolvió el control con un guardado pendiente.");
         EsperarEnCaptura(() => GuardadoCsvSimulado.Temporal != null, () =>
@@ -698,7 +780,8 @@ public static partial class VerificarPerfilEjercicio
                 Exigir(grabador.Guardando && TextoGuardado().Contains("Guardando CSV") &&
                     !grabador.textoBotonGrabacion.GetComponentInParent<Button>().interactable &&
                     !CompararCaptura().isActiveAndEnabled && !(bool)puedeCerrar.Invoke(grabador, null) &&
-                    Path.GetDirectoryName(temporal) == Registros() && !File.Exists(baseCsv) && !File.Exists(esperado),
+                    Path.GetDirectoryName(temporal) == Registros() && !File.Exists(baseCsv) && !File.Exists(esperado) &&
+                    !File.Exists(RutaDiagnostico(baseCsv)) && !File.Exists(RutaDiagnostico(esperado)),
                     "Se expuso una sesión incompleta o se permitió abandonar la escritura.");
             }
             finally
@@ -709,21 +792,38 @@ public static partial class VerificarPerfilEjercicio
             EsperarEnCaptura(() => grabador.PuedeReintentarGuardado, () =>
             {
                 var reintentar = grabador.textoBotonGrabacion.GetComponentInParent<Button>();
-                Exigir(!File.Exists(temporal) && !File.Exists(baseCsv) && grabador.RutaSesionGuardada == null &&
+                Exigir(!File.Exists(temporal) && !File.Exists(baseCsv) && !File.Exists(RutaDiagnostico(baseCsv)) &&
+                    grabador.RutaSesionGuardada == null &&
                     !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("No se pudo guardar") &&
                     reintentar.interactable && grabador.textoBotonGrabacion.text == "Reintentar CSV" &&
                     GameObject.Find("Descartar CSV") != null && (bool)puedeCerrar.Invoke(grabador, null),
                     "El fallo dejó un CSV parcial, perdió el reintento o bloqueó el cierre.");
                 File.WriteAllText(baseCsv, "CSV previo");
                 File.WriteAllText(videoPrevio, "Vídeo previo");
+                File.WriteAllText(diagnosticoPrevio, "Diagnóstico previo");
+                // Estos eventos no se pueden incorporar al reintentar el guardado.
+                InyectarTrama(conexion, brazo);
+                InyectarDatosSerie(conexion, $"{{{antebrazo},1,2}}");
+                System.Threading.Thread.Sleep(400);
                 reintentar.Select();
                 SometerFoco(reintentar);
                 EsperarEnCaptura(() => CompararCaptura().isActiveAndEnabled, () =>
                 {
                     Exigir(grabador.RutaSesionGuardada == esperado && contenido.SequenceEqual(File.ReadAllBytes(esperado)) &&
                         File.ReadAllText(baseCsv) == "CSV previo" && File.ReadAllText(videoPrevio) == "Vídeo previo" &&
-                        GuardadoCsvSimulado.IdVideo == id + "_2" && !Directory.GetFiles(Registros(), "*.tmp").Any(),
+                        GuardadoCsvSimulado.IdVideo == id + "_3" && File.ReadAllText(diagnosticoPrevio) == "Diagnóstico previo" &&
+                        !Directory.GetFiles(Registros(), "*.tmp").Any(),
                         "Se modificaron los datos en el reintento, se pisó otro archivo o el vídeo recibió otro identificador.");
+                    var diagnostico = LeerDiagnostico(esperado, conexion.portName, "Normal");
+                    Exigir(diagnostico.filasRecortadas == 0 && Aceptadas(diagnostico, "Brazo Izquierdo", brazo) == 2 &&
+                        Aceptadas(diagnostico, "Antebrazo Izquierdo", antebrazo) == 1 &&
+                        diagnostico.descartesPlayer.lineasExcedidas == 2 &&
+                        diagnostico.descartesPlayer.lineasPorSaturacion == 113 &&
+                        diagnostico.descartesPlayer.lineasPorReinicio == 50 &&
+                        diagnostico.descartesPlayer.rechazosDecodificador == 0 &&
+                        diagnostico.duracionObservadaSegundos < desdeDetencion.Elapsed.TotalSeconds,
+                        "El reintento incluyó actividad posterior, perdió contadores del reinicio o cambió la toma nominal.");
+                    Debug.Log("[H-053] PASS reintento y colisiones con diagnostico nominal fijado al detener");
                     ProbarDisponibilidadCsv(esperado);
                 }, "Comparar tras reintentar el guardado");
             }, "estado de fallo recuperable del CSV");
@@ -830,6 +930,9 @@ public static partial class VerificarPerfilEjercicio
             TextoInicio("Procedencia de Sesión evaluada").text == "Grabada en esta sesión" &&
             TextoInicio("Procedencia de Referencia").text == "Demo del perfil: " + perfil.Nombre,
             "La comparación confundió la sesión capturada, su referencia o la selección global.");
+        Exigir(LeerDiagnostico(ruta, PuertoSerieSimulado.Alternativo, "Normal").csv == Path.GetFileName(comparador.archivoComparar),
+            "El diagnóstico no acompaña al CSV exacto del traspaso.");
+        Debug.Log("[H-053] PASS handoff exacto");
         Exigir(!Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
             "El recorrido directo analizó automáticamente.");
         VerificarDisposicionComparacion(comparador, false);
@@ -1530,6 +1633,47 @@ public static partial class VerificarPerfilEjercicio
     }
 
     private static string Registros() => Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));
+
+    [Serializable]
+    private sealed class DiagnosticoPublicado
+    {
+        public int versionEsquema, filasPublicadas, filasRecortadas;
+        public string csv, versionSinco, versionUnity, puertoAlInicio, motivoCorte, alcance;
+        public double duracionObservadaSegundos;
+        public SensorPublicado[] sensores;
+        public DescartesPublicados descartesPlayer;
+    }
+
+    [Serializable]
+    private sealed class SensorPublicado
+    {
+        public string slot, mac;
+        public long tramasAceptadas;
+    }
+
+    [Serializable]
+    private sealed class DescartesPublicados
+    {
+        public long lineasExcedidas, fragmentosAlCerrar, lineasPorSaturacion, lineasPorReinicio, lineasAlCerrar;
+        public long rechazosDecodificador, rechazosCuaternion, excepcionesProcesamiento;
+    }
+
+    private static string RutaDiagnostico(string csv) => Path.ChangeExtension(csv, ".diagnostico.json");
+
+    private static DiagnosticoPublicado LeerDiagnostico(string csv, string puerto, string motivo)
+    {
+        var datos = JsonUtility.FromJson<DiagnosticoPublicado>(File.ReadAllText(RutaDiagnostico(csv)));
+        Exigir(datos.versionEsquema == 1 && datos.csv == Path.GetFileName(csv) &&
+            datos.versionSinco == Application.version && datos.versionUnity == Application.unityVersion &&
+            datos.puertoAlInicio == puerto && datos.motivoCorte == motivo && datos.duracionObservadaSegundos > 0 &&
+            datos.filasPublicadas == File.ReadAllLines(csv).Length - 1 &&
+            datos.alcance.Contains("no miden pérdidas de radio, firmware, USB ni driver"),
+            $"Metadatos inesperados del diagnóstico de {csv}.");
+        return datos;
+    }
+
+    private static long Aceptadas(DiagnosticoPublicado datos, string slot, string mac) =>
+        datos.sensores.Single(sensor => sensor.mac == mac && sensor.slot == slot).tramasAceptadas;
 
     private static void VerificarEmpaquetado()
     {

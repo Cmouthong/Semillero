@@ -305,3 +305,7 @@
 ## 2026-12-15 — Precisión de los timestamps del receptor (H-052)
 
 - SINCO resta los timestamps `uint` en milisegundos antes de convertir el intervalo a segundos. Pasaron 8 y 24 horas sintéticas, el cruce del contador, desorden, reinicio evidente, tramas legadas y el banco de Captura en tres tamaños. No hubo cambios de firmware, protocolo ni CSV. Evidencia: `progress/impl_H-052.md` y `progress/review_H-052.md`.
+
+## 2026-12-15 — Diagnóstico por toma (H-053)
+
+- Al guardar un CSV, SINCO publica un diagnóstico JSON con la ventana observada, el puerto, las tramas aceptadas por sensor, los descartes y el motivo. Pasaron corte selectivo, reintento, colisiones y el traspaso exacto a Comparación, incluido un fallo de publicación del JSON. El Player aceptó 21.600 tramas por toma sin descartes ni rechazos; la evidencia registra el exceso puntual de reemplazos antes de pose en un segmento. Evidencia: `progress/impl_H-053.md` y `progress/review_H-053.md`.
