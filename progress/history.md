@@ -321,3 +321,7 @@
 ## 2026-12-16 - Catálogo reproducible de skills (H-056)
 
 - En un clon de `5f77169` con la entrega superpuesta, `powershell -NoProfile -File scripts/skills.ps1 -Modo Preparar` desde cero, `Verificar` y repetir `Preparar` sin `-Raiz` comprobaron 313 archivos por ejecución. En OpenCode v2.4.5, `GET /api/skill` con `location[directory]` del clon registró 111 ID `sinco-*`; los 111 campos `path` coincidieron con el inventario, incluidas las cuatro variantes de `tdd` y `teach`. No se ejecutaron las instrucciones. [Guía](../docs/agents/skills.md) · [Implementación](impl_H-056.md) · [Revisión aprobada](review_H-056.md).
+
+## 2026-12-16 - Especificaciones y GitHub Flow (H-057)
+
+- [Contribuir](../CONTRIBUTING.md) enlaza las plantillas de incidencias y PR. El [arnés](../docs/harness.md) distingue cierre local, integración y CI. Se comprobaron las rutas directa, funcional y externa, la respuesta ante CI fallida y 121 referencias locales en un clon aislado. [Implementación](impl_H-057.md) · [Revisión aprobada](review_H-057.md).

@@ -782,6 +782,19 @@
         "Un clon puede preparar y comprobar las skills opcionales sin cambiar el perfil global, modelos, configuración o archivos previos; la resolución de tdd y teach es inequívoca y se documentan actualización y retirada.",
         "Se demuestra reconstrucción aislada, detección de ausencia o alteración, repetición segura y funcionamiento del arnés sin instalación. Pasan las pruebas específicas e init.ps1 sin exigir red en CI."
       ]
+    },
+    {
+      "id": "H-057",
+      "title": "Vincular especificaciones, evidencias y GitHub Flow al arnés",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["CONTRIBUTING.md", "docs/harness.md", "docs/agents/issue-tracker.md", "docs/agents/skill-routing.md", "progress/impl_H-057.md", "progress/review_H-057.md"],
+      "acceptance": [
+        "GitHub Issues permite proponer errores y mejoras sin conocer el ID interno. La especificación, el triaje de cinco etiquetas y los criterios enlazan con H-### sin duplicar el estado del backlog.",
+        "El ciclo distingue entrega directa menor y rama con PR según riesgo y permisos. Define trazabilidad de commits, pruebas, revisión independiente, CI, integración y cierre sin exigir otra cuenta al mantenedor.",
+        "Guía y plantillas utilizables desde un clon: comprobar enlaces, formato y recorridos de cambio menor, funcional y contribución externa, incluida CI fallida, sin depender de skills ni publicar artefactos ficticios. Pasa init.ps1."
+      ]
     }
   ]
 }
