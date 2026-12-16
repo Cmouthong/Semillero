@@ -309,3 +309,7 @@
 ## 2026-12-15 — Diagnóstico por toma (H-053)
 
 - Al guardar un CSV, SINCO publica un diagnóstico JSON con la ventana observada, el puerto, las tramas aceptadas por sensor, los descartes y el motivo. Pasaron corte selectivo, reintento, colisiones y el traspaso exacto a Comparación, incluido un fallo de publicación del JSON. El Player aceptó 21.600 tramas por toma sin descartes ni rechazos; la evidencia registra el exceso puntual de reemplazos antes de pose en un segmento. Evidencia: `progress/impl_H-053.md` y `progress/review_H-053.md`.
+
+## 2026-12-16 - Consolidación del arnés (H-054)
+
+- Las entradas y los roles remiten al [ciclo único](../docs/harness.md#ciclo-de-una-feature). Se separaron las notas históricas del banco y los criterios actuales por dispositivo. El clon sin skills locales pasó las tres suites del arnés y la revisión comprobó 145 referencias internas. [Implementación](impl_H-054.md) · [Revisión aprobada](review_H-054.md).

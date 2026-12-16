@@ -1,46 +1,28 @@
-# Checkpoints — estado final correcto
+# SINCO · criterios de comprobación
+
+Aplica el [ciclo del arnés](docs/harness.md#ciclo-de-una-feature). El revisor comprueba la entrega antes del cierre; el líder comprueba el estado y la publicación después. Usa las secciones que correspondan al cambio y la [matriz de evidencia por área](docs/verification.md#ci-y-evidencia-por-área).
 
 ## Arnés
 
-- [ ] `.\init.ps1` termina con código 0.
-- [ ] `feature_list.json` tiene como máximo una feature `in_progress`.
-- [ ] `feature_list.json` incluye criterios de aceptación para cada feature.
-- [ ] `progress/current.md` identifica la feature activa o indica que no hay ninguna, con los bloqueos vigentes.
-- [ ] La revisión enlaza la [evidencia por área](docs/verification.md#ci-y-evidencia-por-área) y registra los criterios aún sin comprobar.
-- [ ] `progress/history.md` tiene el resumen de la sesión anterior.
-- [ ] No hay archivos temporales ni debug sin contexto.
+- [ ] Cada criterio del [backlog](feature_list.json) tiene comando u observación reproducible, resultado y límites. Se distinguen pruebas sintéticas, simuladas y físicas.
+- [ ] `.\init.ps1` devuelve 0 y pasan las pruebas específicas. Si cambia una validación, se comprueba también el rechazo de un caso inválido.
+- [ ] El diff y los archivos nuevos corresponden al alcance; enlaces y referencias entrantes resuelven. No hay secretos ni depuración residual. Se cumplió la [limpieza](AGENTS.md#limpieza-de-verificaciones).
+- [ ] Para `done`, existen informes de implementación y revisión independiente aprobada del cambio final.
+- [ ] Al cerrar, backlog y sesión coinciden, hay como máximo una `in_progress`, constan los bloqueos y se añadió el resumen al historial. Se informa el resultado de publicación o su impedimento.
 
 ## Gestor de presets
 
-- [ ] `presets/presets_ejes.json` tiene 13 `body_parts` y ejercicios de 6 slots.
-- [ ] Todos los mapas son `x, -x, y, -y, z, -z`.
-- [ ] `tests/test_presets.ps1` pasa.
-- [ ] `aplicar_preset_ejes.ps1 -DryRun` muestra la tabla sin escribir.
-- [ ] `aplicar_preset_ejes.ps1` escribe `MoCap_MapX/Y/Z_<Slot>`.
-- [ ] `capturar_preset_ejes.ps1` lee los mapas desde PlayerPrefs y marca `calibrated`.
-- [ ] No se aplica con `Tesis` abierto (salvo `-Force` explícito).
+- [ ] `tests/test_presets.ps1` valida 13 slots, ejercicios de seis y mapas de ejes con signo.
+- [ ] `-DryRun` no escribe. En preferencias aisladas, aplicar escribe `MoCap_MapX/Y/Z_<Slot>` y capturar recupera los mapas y marca `calibrated`. Se respeta la protección con `Tesis` abierto salvo `-Force` explícito.
 
-## Firmware
+## Firmware y captura física
 
-- [ ] `sketch_oct23a` compila para `esp32:esp32:esp32` con core 3.x.
-- [ ] `sketch_oct23b` compila para ESP-01S con core esp8266 3.1.2.
-- [ ] El receptor imprime tramas `{MAC,timestamp,...}` a 1.000.000.
-- [ ] El emisor tiene la MAC `68:09:47:9E:79:6C` en `receiverAddress`.
-- [ ] Los 6 nodos se detectan (o se sabe cuál falla con la auditoría).
+- [ ] El sketch afectado compila para [su placa y core](AGENTS.md#8-cómo-flashear-y-probar); el destino del emisor coincide con la MAC real del receptor.
+- [ ] El receptor entrega `{MAC,timestamp,...}` a 1.000.000 baudios. Se documentan puerto identificado, nodos esperados y observados, muestras y descartes. Si falta un módulo, adjuntar el resultado de la auditoría.
+- [ ] SINCO abre el COM solicitado del CP210x. Se comprueban tramas válidas, señal de cada MAC asignada y movimiento del segmento correspondiente.
 
-## App Tesis MoCap
+## Unity y distribución
 
-- [ ] Abre COM3, no COM4/COM5/COM6.
-- [ ] Las MACs registradas coinciden con los ESP-01S.
-- [ ] Los paneles dejan de mostrar `SENSOR FUERA DE LÍNEA`.
-- [ ] `Player.log` no muestra errores de parseo repetidos.
-- [ ] El avatar se mueve al mover cada sensor.
-
-## Proyecto Unity
-
-- [ ] `.\init.ps1 -RequireUnity` termina con código 0 tras resolver los paquetes.
-- [ ] Una copia limpia importa y compila para Windows sin errores.
-- [ ] El ejecutable navega del menú a captura, vuelve al menú y abre comparación.
-
-- [ ] H-005: offset de cuaternión probado con sensor rotado.
-- [ ] H-006: perfil de ejercicio aplica 6 slots sin edición manual.
+- [ ] `.\init.ps1 -RequireUnity` pasa. Se documentan importación, compilación, banco aislado y recorrido afectado en el Editor, incluidas transiciones y estado conservado.
+- [ ] Para Comparación o CSV, la suite del analizador pasa y, si se actualiza el auxiliar, se prueba también el ejecutable.
+- [ ] Para distribución, build desde copia limpia y [pruebas del Player y del instalador](docs/verification.md#distribuible-de-windows), incluido el recorrido Inicio → Captura → Inicio → Comparación.

@@ -1,88 +1,18 @@
-# Arnés de trabajo — SINCO
+# Arnés de SINCO
 
-Este workspace usa un arnés inspirado en `ejemplo-harness-subagentes-main`, adaptado a Windows/PowerShell y a un proyecto de hardware + Unity.
-
-## Principios
-
-1. **El repositorio es el sistema.** Durante cada sesión, actualiza `progress/current.md` con el avance, las decisiones y los bloqueos. Añade los resultados relevantes a `progress/history.md` sin reescribir entradas anteriores, y sincroniza `feature_list.json` y la documentación afectada cuando cambien.
-2. **Divulgación progresiva.** `AGENTS.md` es el mapa; los detalles viven en `docs/` y se leen bajo demanda.
-3. **Una feature por sesión, hasta completarla.** `feature_list.json` no puede tener más de una `in_progress`, y la sesión trabaja esa feature hasta cerrarla o declararla `blocked`. No se empieza otra feature en la misma sesión ni se mezcla trabajo de features distintas: si aparece algo fuera de alcance, se anota como feature nueva o como pendiente y se retoma en otra sesión.
-4. **Verificación ejecutable.** `init.ps1` corre validaciones y tests reales. GitHub Actions repite la verificación base en Windows; la revisión incorpora [evidencia específica por área](verification.md#ci-y-evidencia-por-área).
-5. **Anti teléfono descompuesto.** Los subagentes escriben su resultado en `progress/` y devuelven una referencia, no el contenido completo.
-6. **Líder, implementador y revisor.** El líder orquesta; el implementador escribe; el revisor valida. Nadie se autoaprueba.
-
-## Arranque de una sesión
-
-```powershell
-.\init.ps1
-```
-
-Si `init.ps1` falla, no se avanza. Después:
-
-1. Leer `progress/current.md`.
-2. Leer `feature_list.json`.
-3. Elegir una feature `pending` de menor `id`.
-4. Cambiar su estado a `in_progress`.
-5. Anotar el plan en `progress/current.md`.
-
-Para tareas Unity, usa `.\init.ps1 -RequireUnity` al iniciar y al cerrar. Hay una comprobación estática y una aceptación por importación y build desde una copia limpia; ver [verificación de Unity](verification.md#unity). El entorno base sigue disponible para presets y firmware.
-
-## Mapa de archivos
-
-| Ruta | Uso |
-|---|---|
-| `AGENTS.md` | Contexto del proyecto y mapa del arnés |
-| `README.md` | Entrada para humanos |
-| `init.ps1` | Verificación obligatoria |
-| `feature_list.json` | Fuente de verdad del backlog, el estado y los criterios de aceptación |
-| `.github/workflows/ci.yml` | Verificación base en Windows para pushes y pull requests |
-| `CHECKPOINTS.md` | Criterios de "estado final correcto" |
-| `progress/current.md` | Sesión viva |
-| `progress/history.md` | Bitácora append-only |
-| `progress/impl_<id>.md` | Reporte del implementador |
-| `progress/review_<id>.md` | Reporte del revisor |
-| `docs/architecture.md` | Arquitectura del sistema |
-| `docs/app_flow.md` | Recorrido de la aplicación, estados de la interfaz y alcance de cada entrega de navegación |
-| `docs/conventions.md` | Convenciones de código y datos |
-| `docs/verification.md` | Cómo verificar |
-| `docs/presets.md` | Gestor de ejes |
-| `docs/unity-roadmap.md` | Trabajo futuro en Unity |
-| `.agents/` | Roles de subagentes |
-| `scripts/` | Automatización |
-| `presets/` | Base de presets de ejes |
-| `tests/` | Pruebas ejecutables |
+Para consultas de lectura, responde desde las fuentes del [mapa](../AGENTS.md). Para cambios, usa este ciclo desde la raíz del repositorio en Windows PowerShell. El [backlog](../feature_list.json) manda sobre el estado de cada H-###; [current](../progress/current.md) explica dónde continuar y [history](../progress/history.md) conserva el historial.
 
 ## Ciclo de una feature
 
-Una sesión equivale a una feature. Se abre al elegir la feature `pending` de menor `id` y se cierra cuando esa feature queda `done` (con review y `init.ps1` verde) o `blocked` con el motivo escrito. Mientras la sesión esté abierta no se implementa trabajo de otra feature; si aparece algo fuera de alcance, se anota como feature nueva o pendiente y se retoma en otra sesión.
+1. **Arrancar.** Ejecuta `.\init.ps1`. Si falla, detén el trabajo y comunica el error. Las advertencias de dispositivos o del ejecutable histórico no bloquean tareas independientes. Lee el backlog, `current` y `git status --short`; identifica cambios previos y protege los del usuario. Para Unity aplica las [guardas del avatar y del Editor](../AGENTS.md#preparar-un-clon-para-trabajar-en-unity).
+2. **Reanudar o elegir (líder).** Una sola feature por sesión. Si hay una `in_progress`, retómala desde su último informe; si el encargo entra en conflicto, acláralo antes de cambiar el estado. Sin activa, atiende la petición explícita; si es nueva, registra ID, alcance y criterios observables. Sin petición concreta, elige entre las `pending` con requisitos disponibles por prioridad (menor número primero), y a igualdad por menor ID. Una `blocked` solo vuelve a ser elegible tras verificar y retirar `blocked_by`. Si no hay candidata, informa los requisitos pendientes. Registra la elegida como `in_progress` y deja en `current` el plan, pruebas y límites. Anota hallazgos ajenos para otra sesión.
+3. **Implementar.** El líder entrega a un único [implementador](../.agents/implementer.md) el ID, criterios, rutas permitidas y pruebas. El implementador modifica solo ese alcance, ejecuta `.\init.ps1` y las [pruebas específicas](verification.md#ci-y-evidencia-por-área), aplica la [limpieza](../AGENTS.md#limpieza-de-verificaciones) y escribe `progress/impl_<id>.md`.
+4. **Revisar.** El líder lee el informe y encarga a un [revisor independiente](../.agents/reviewer.md) comprobar el diff, los archivos nuevos y los [checkpoints](../CHECKPOINTS.md). El revisor registra el veredicto y evidencia por criterio en `progress/review_<id>.md`. Si rechaza por un defecto corregible, conserva `in_progress`, devuelve el hallazgo al implementador y repite pruebas y revisión del cambio. Sin revisión independiente o evidencia exigida no hay aprobación.
+5. **Cerrar (líder).** Lee ambos informes. Con aprobación del cambio final, criterios cubiertos y pruebas verdes, ejecuta `.\init.ps1` de cierre (`-RequireUnity` para Unity) antes de marcar `done`. Ante un impedimento externo registra `blocked` con `blocked_by`, evidencia y condición para retomar. Si solo se interrumpe el trabajo, deja `in_progress` y el siguiente paso. Sincroniza `current` con la activa o indica que no hay ninguna, conserva bloqueos vigentes y enlaza informes. Añade el resultado a `history` sin reescribir entradas. Comprueba de nuevo el estado final con `.\init.ps1` y la variante aplicable; si falla, corrige el estado antes de publicar.
+6. **Publicar (líder).** Al cerrar como `done`, salvo restricción explícita, prepara solo los archivos o fragmentos de la entrega. Revisa `git diff --cached --check` y `git diff --cached` frente al alcance, incluido lo que ya estaba preparado. Si no puedes aislarlo, detente. Crea el commit y haz `git push` a la rama de seguimiento verificada. Informa hash y resultado real. Si falta destino, permiso o falla el envío, deja constancia de la publicación pendiente, sin forzar el push ni confundir cierre local con publicación.
 
-1. **Líder** elige la feature y escribe el plan en `progress/current.md`.
-2. **Implementador** cambia a `in_progress`, implementa, corre `init.ps1`, escribe `progress/impl_<id>.md` y devuelve `done -> progress/impl_<id>.md`.
-3. **Revisor** lee el reporte, revisa el diff y los apartados aplicables de `CHECKPOINTS.md`, y registra un resultado por criterio en `progress/review_<id>.md`.
-4. **Líder** actualiza `feature_list.json` y añade el resumen a `progress/history.md`. En `progress/current.md` deja el estado de la sesión y los bloqueos que sigan vigentes, con enlaces a la evidencia.
-5. **Líder** publica cada feature al cerrarla como `done`: prepara solo los archivos de esa entrega, crea el commit y hace `push` a la rama remota de seguimiento. Informa el commit y el resultado del push. Los cambios locales ajenos a la feature quedan fuera.
+## Roles y herramientas
 
-De Tailr se adopta la verificación automática en Windows y el cierre con evidencia por criterio. MoCap mantiene un solo backlog editable; el plan técnico se enlaza desde los criterios o desde `refs` cuando necesita más detalle.
+Los [roles](../.agents/README.md) se pueden asignar a personas o agentes distintos mediante los archivos del repositorio. Sin delegación automática, entrega el encargo y espera el informe de la persona o sesión independiente. Los subagentes devuelven solo la ruta del informe, incluso ante un bloqueo.
 
-## Regla anti teléfono descompuesto
-
-Los subagentes no devuelven código ni informes largos por chat. Escriben en:
-
-- `progress/impl_<id>.md`
-- `progress/review_<id>.md`
-- `progress/explore_<tema>.md`
-
-y devuelven solo la ruta. El líder lee el archivo.
-
-## Cómo hacer crecer el arnés
-
-- Nueva funcionalidad: agrega una feature a `feature_list.json` con `acceptance` como lista de resultados observables. Para cada resultado, debe quedar claro cómo comprobarlo.
-- Cambio de navegación: enlaza el recorrido afectado en `docs/app_flow.md`. Verifica la transición y el estado que se conserva entre vistas; revisa por separado que los controles se entiendan y se puedan usar en el Editor.
-- Nueva decisión técnica: documéntala en `docs/` y enlázala desde `AGENTS.md`.
-- Nueva automatización: `scripts/<nombre>.ps1` + test en `tests/`.
-- Nuevo rol: `.agents/<rol>.md`.
-- Nueva verificación: `CHECKPOINTS.md` + `init.ps1`.
-
-## Relación con DSH
-
-En DeepSeek Harness el líder puede usar `subagent` o `subagent_fork` para lanzar implementador/revisor. Los prompts de rol están en `.agents/`. En Claude Code se pueden copiar a `.claude/agents/`; el contenido es el mismo.
+Las skills de Matt Pocock, pstack y gstack son auxiliares opcionales para preparar preguntas, planes o comprobaciones. Un clon funciona sin instalarlas, sin cuentas de esos servicios y sin copiar configuración local. Sus propuestas no cambian el backlog, los permisos del rol, las pruebas, la revisión ni el proceso de publicación. Un issue externo puede enlazarse en `refs`; el estado se mantiene aquí.

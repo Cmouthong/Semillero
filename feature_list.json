@@ -743,6 +743,19 @@
         "El diagnóstico se fija al detener la toma, sigue al mismo CSV en reintentos y colisiones, y no cambia su contenido ni impide compararlo si falla el archivo auxiliar. No se publica diagnóstico para una toma sin CSV ni se registra una línea por trama.",
         "El banco simulado verifica una toma normal y una pérdida selectiva: el diagnóstico identifica el segmento que perdió señal, los otros sensores conservan sus datos y el traspaso a Comparación sigue usando el CSV exacto."
       ]
+    },
+    {
+      "id": "H-054",
+      "title": "Consolidar el arnés y actualizar las instrucciones de SINCO",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["AGENTS.md", "docs/harness.md", "CHECKPOINTS.md", "progress/impl_H-054.md", "progress/review_H-054.md"],
+      "acceptance": [
+        "Las entradas y roles remiten a un ciclo único con selección, reanudación, revisión independiente, cierre y publicación; Matt Pocock, pstack y gstack son auxiliares opcionales.",
+        "Se distingue la operación vigente de la evidencia histórica, sin exigir un COM fijo ni perder las instrucciones de restauración, hardware y verificación.",
+        "Un clon puede seguir el flujo sin recursos locales de skills. Se verifican enlaces, casos de uso del arnés, alcance del diff e init.ps1."
+      ]
     }
   ]
 }

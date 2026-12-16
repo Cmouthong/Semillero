@@ -1,5 +1,11 @@
 # Sesión actual
 
+- **Sin tarea activa.** H-054 cerrada: [ciclo único](../docs/harness.md#ciclo-de-una-feature), [verificación](impl_H-054.md) y [revisión aprobada](review_H-054.md). Siguiente paso propuesto: política de selección de skills por tarea y riesgo.
+- **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
+- **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
+
+## Antecedentes hasta H-053
+
 - **H-053 cerrada:** el CSV guardado tiene un JSON de diagnóstico con la ventana, los contadores del Player y el motivo de corte. Pasaron pérdida selectiva, reintento, colisiones y Comparación aunque falle el auxiliar. [Ensayos y rendimiento](impl_H-053.md) · [Revisión aprobada](review_H-053.md).
 - **H-052 cerrada:** la resta entera conservó los deltas de 16/17 ms en 8 y 24 horas simuladas y durante el cruce del contador. Pasaron las [pruebas focales y el banco de Captura](impl_H-052.md). [Revisión aprobada](review_H-052.md).
 - **H-051 cerrada:** **Continuar con N de M** conserva el perfil. Los [ensayos simulados](impl_H-051.md) pasaron con 0, 1, 3 y 6 nodos en tres tamaños, incluido el CSV parcial exacto, la cobertura DTW de 2 de 4 y la regresión de montaje. [Revisión aprobada](review_H-051.md).
@@ -42,7 +48,7 @@
 - **Rediseño visual:** H-016, H-021 y H-022 están implementadas, aprobadas y publicadas. [Dirección visual](../docs/app_flow.md#dirección-visual-estudio-de-movimiento).
 - **Última publicación:** `1eeba37` en `origin/main`, con [CI aprobado](https://github.com/Cmouthong/Semillero/actions/runs/48375786855). Los cierres y la evidencia anterior están en [la bitácora](history.md).
 
-## Pendientes
+## Notas de distribución y manuales al cierre de H-053
 
 - **Validación de la beta de Windows:** H-048 verificó la instalación y los datos en Windows 10 limpio con cuenta estándar. H-049 verificó el recorrido físico con tres nodos en un Player de ensayo aislado. La candidata de H-048 no está firmada ni publicada.
 - **Manuales DOCX:** conservan el alcance histórico de artes marciales y menciones a ciclismo. No hay Word ni LibreOffice en el equipo para verificar paginación e índices; editar el XML sin esa verificación puede desalinear los índices.
@@ -58,4 +64,4 @@
 - **Neutro entre procesos:** el control alineado recuperó la referencia exacta sin **C**, pero el neutro mundial de `Hips` difirió 18,92°. La deriva de ≈0,10°/s en reposo es coherente con el sesgo del giroscopio y la limitación 6-DoF.
 - **Detección de reposo:** ventana de 0,65 s con giro medio ≤0,35°/s, RMS ≤1,25°/s y pico ≤3°/s. La reproducción del CSV real dio 368 ventanas elegibles y ninguna con un giro sostenido de 1°/s.
 - **Evidencia:** `C:\Semillero-local\H5-fis2`, `C:\Semillero-local\H5-Q01` y `progress/impl_H-005.md`.
-- **Alcance:** el build de Windows sigue en pausa.
+- **Alcance histórico:** durante ese ensayo de H-005 se pausó el build de Windows. Para la validación posterior consulta [H-048](impl_H-048.md).
