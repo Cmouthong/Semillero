@@ -756,6 +756,19 @@
         "Se distingue la operación vigente de la evidencia histórica, sin exigir un COM fijo ni perder las instrucciones de restauración, hardware y verificación.",
         "Un clon puede seguir el flujo sin recursos locales de skills. Se verifican enlaces, casos de uso del arnés, alcance del diff e init.ps1."
       ]
+    },
+    {
+      "id": "H-055",
+      "title": "Seleccionar skills por tarea, rol y riesgo en SINCO",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/harness.md", "docs/agents/skill-routing.md", "progress/impl_H-055.md", "progress/review_H-055.md"],
+      "acceptance": [
+        "El ciclo indica quién clasifica y registra el riesgo R0–R4, cómo resolver solapamientos o elevar el nivel y qué evidencia exige cada nivel con ejemplos de SINCO.",
+        "La política asigna ayudas opcionales de Matt Pocock, pstack y gstack por rol y necesidad, acota su autonomía y coste y permite continuar sin ellas o ante nombres ambiguos, preservando revisión y publicación.",
+        "Se comprueban rutas representativas de los cinco niveles, cambio de alcance, colisiones de nombres y ausencia de skills, enlaces rastreables e init.ps1."
+      ]
     }
   ]
 }

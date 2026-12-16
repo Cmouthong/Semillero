@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-054 cerrada: [ciclo único](../docs/harness.md#ciclo-de-una-feature), [verificación](impl_H-054.md) y [revisión aprobada](review_H-054.md). Siguiente paso propuesto: política de selección de skills por tarea y riesgo.
+- **Sin tarea activa.** H-055 cerrada: [política de riesgo y skills](../docs/agents/skill-routing.md), [implementación](impl_H-055.md) y [revisión aprobada](review_H-055.md). Siguiente paso propuesto: hacer reproducible el entorno de skills.
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

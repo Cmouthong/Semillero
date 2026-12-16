@@ -1,0 +1,15 @@
+# H-055 · Revisión independiente
+
+**Veredicto: aprobado.** R0 documental. Revisión sin skills en el clon `sinco-H055-3c25b48`, frente a `HEAD` `3c25b483563251cf09e4f24182ea267902757158`. H-055 se incorpora en este diff; contrasté los tres criterios de `feature_list.json` con la entrega y `progress/impl_H-055.md`.
+
+## Evidencia por criterio
+
+1. **Clasificación y escalada.** Desde el paso 2 de `docs/harness.md` seguí la tabla de `docs/agents/skill-routing.md`. El líder registra nivel, motivo, pruebas y ayudas antes de delegar. Recorrí estos supuestos: R0 enlace → destino y ancla; R1 etiqueta de preset → texto y acción; R2 retorno desde Comparación → estado normal y cancelación; R3 columna opcional → CSV antiguo y nuevo de Captura a Comparación contra la misma referencia. Si aparece esa columna durante R2, se pausa, el líder actualiza `current`, reenvía límites y pruebas y se revisa la entrega final. Redefinir el ángulo aun con CSV compatible prevalece como R4: referencia y tolerancias previas, contraste y reproducción del cálculo anterior. Una guía de borrado también escala a R4 por efecto; sin restauración demostrada y autorización expresa se detiene antes de salir del ensayo aislado.
+2. **Roles y límites.** Probé en lectura la colisión `tdd`/`teach` de pstack y Matt Pocock: sin procedencia inequívoca se descarta la invocación. Para una regresión se reproduce el fallo y se comprueba el arreglo. Sin catálogo, el líder rastrea consumidores, el implementador compara interfaces y el revisor comprueba casos límite. Una ayuda por vez; ampliar recursos exige volver al líder. Un flujo de gstack que corrija, delegue o exporte datos se sustituye por revisión manual. El traspaso por archivos exige esperar el veredicto independiente; cierre y publicación siguen con el líder. No se inspeccionaron instalaciones externas ni se invocaron ayudas.
+3. **Rutas y comprobaciones.** Con PowerShell extraje los enlaces Markdown, resolví rutas relativas con `Resolve-Path`, cotejé mayúsculas con `git ls-files --cached --others --exclude-standard` y fragmentos con encabezados normalizados: 12/12 en el ciclo y 4/4 en la política. Resuelven ambas `refs` y el enlace al ciclo de `current`. `.\init.ps1` al inicio y al cierre: tres pruebas verdes, salida final 0; avisos de Tesis.exe, arduino-cli y COM3/COM6 ajenos al alcance. Los recorridos son documentales, sin ensayos de producto, Unity ni hardware.
+
+## Checkpoints del arnés y cierre
+
+`git diff HEAD`, `git diff --cached --stat`, `git diff HEAD --check` y `git status --short -uall`: índice sin cambios, sin errores de espacios en el diff; solo ciclo, backlog y sesión modificados, más la política y el informe nuevos, leídos completos. Sin cambios ajenos, secretos ni residuos observados. No cambió ninguna validación ejecutable. H-055 es la única activa.
+
+**Hallazgos:** ninguno crítico, mayor ni menor. Recomiendo al líder cerrar con ambos informes, sincronizar estado e historial y comprobar la inclusión de los archivos nuevos antes de publicar.
