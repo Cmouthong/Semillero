@@ -51,6 +51,7 @@ El porcentaje expresa el parecido entre ángulos del avatar después de alinearl
 ## Documentación y contribución
 
 - [Guía de usuario](Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md) · [Guía técnica y arquitectura](docs/architecture.md) · [CSV y análisis DTW](Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md)
+- [Informar de errores, proponer mejoras o enviar cambios](CONTRIBUTING.md)
 - [Verificación](docs/verification.md) · [Arnés de contribución](docs/harness.md) · [Convenciones](docs/conventions.md)
 - [Wiki de SINCO: decisiones, evidencia y límites](docs/wiki/index.md)
 - [Traslado a otro equipo](docs/traslado-unity.md) · [Presets de ejes manuales](docs/presets.md) · [Manuales y material histórico](docs/manuales/README.md)
