@@ -769,6 +769,19 @@
         "La política asigna ayudas opcionales de Matt Pocock, pstack y gstack por rol y necesidad, acota su autonomía y coste y permite continuar sin ellas o ante nombres ambiguos, preservando revisión y publicación.",
         "Se comprueban rutas representativas de los cinco niveles, cambio de alcance, colisiones de nombres y ausencia de skills, enlaces rastreables e init.ps1."
       ]
+    },
+    {
+      "id": "H-056",
+      "title": "Reconstruir el entorno opcional de skills desde un clon",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/agents/skill-routing.md", "docs/agents/skills.md", "docs/agents/skills.json", "progress/impl_H-056.md", "progress/review_H-056.md"],
+      "acceptance": [
+        "Una guía enlazada y un inventario versionado fijan fuentes, revisiones, adaptaciones y requisitos del catálogo SINCO de Matt Pocock, pstack y gstack; separan extensiones, preferencias y licencias.",
+        "Un clon puede preparar y comprobar las skills opcionales sin cambiar el perfil global, modelos, configuración o archivos previos; la resolución de tdd y teach es inequívoca y se documentan actualización y retirada.",
+        "Se demuestra reconstrucción aislada, detección de ausencia o alteración, repetición segura y funcionamiento del arnés sin instalación. Pasan las pruebas específicas e init.ps1 sin exigir red en CI."
+      ]
     }
   ]
 }

@@ -1,6 +1,8 @@
 # --- Build y temporales ---
 build/
 .tmp-test/
+/.opencode/skills/sinco/
+/.opencode/skills/.sinco-*/
 *.tmp
 *.log
 

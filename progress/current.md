@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-055 cerrada: [política de riesgo y skills](../docs/agents/skill-routing.md), [implementación](impl_H-055.md) y [revisión aprobada](review_H-055.md). Siguiente paso propuesto: hacer reproducible el entorno de skills.
+- **Sin tarea activa.** H-056 cerrada: [catálogo opcional](../docs/agents/skills.md), [implementación](impl_H-056.md) y [revisión aprobada](review_H-056.md). Siguiente paso propuesto: especificaciones, trazabilidad y GitHub Flow.
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

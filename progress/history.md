@@ -317,3 +317,7 @@
 ## 2026-12-16 - Selección de skills por tarea, rol y riesgo (H-055)
 
 - El líder registra el riesgo y las ayudas antes de delegar. La [política](../docs/agents/skill-routing.md) incluye alternativas manuales y criterios para elevar el nivel. Se recorrieron casos R0–R4 y colisiones de nombres en un clon sin skills locales. [Implementación](impl_H-055.md) · [Revisión aprobada](review_H-055.md).
+
+## 2026-12-16 - Catálogo reproducible de skills (H-056)
+
+- En un clon de `5f77169` con la entrega superpuesta, `powershell -NoProfile -File scripts/skills.ps1 -Modo Preparar` desde cero, `Verificar` y repetir `Preparar` sin `-Raiz` comprobaron 313 archivos por ejecución. En OpenCode v2.4.5, `GET /api/skill` con `location[directory]` del clon registró 111 ID `sinco-*`; los 111 campos `path` coincidieron con el inventario, incluidas las cuatro variantes de `tdd` y `teach`. No se ejecutaron las instrucciones. [Guía](../docs/agents/skills.md) · [Implementación](impl_H-056.md) · [Revisión aprobada](review_H-056.md).

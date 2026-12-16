@@ -1,0 +1,15 @@
+# H-056 · Revisión independiente R2
+
+**Veredicto: aprobado.** Recomiendo al líder cerrar H-056 tras los controles finales del arnés. Riesgo R2 confirmado: instalación local, opcional y reversible. Revisión manual sin cargar skills.
+
+## Evidencia por criterio
+
+1. **Procedencia y guía.** Desde `docs/agents/skill-routing.md` resolví el enlace a `skills.md` y sus referencias al inventario y la prueba. En `skills.json` conté 39 entradas de Matt, 60 de pstack y 12 de gstack, con tres commits completos, rutas de origen y destino y SHA-256. Los únicos archivos no Markdown son las tres licencias, cuyas cabeceras MIT comprobé. La guía distingue alias, requisitos, recursos omitidos y preferencias. No audité las dependencias externas de las instrucciones.
+2. **Preparación y conflictos.** En el clon `sinco-H056-5f77169`, `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\skills.ps1 -Modo Verificar` comprobó 313 archivos reales sin `-Raiz`. El script verifica un destino existente antes de descargar y publica el nuevo por renombrado tras validar los hashes. No encontré escrituras de configuración, modelos ni perfil. La guía explica respaldo, retirada, actualización y comprobación manual de proveedores externos homónimos. La prueba distingue los cuatro ID de `tdd` y `teach` por fuente. El líder confirmó en OpenCode v2.4.5 los 111 ID y rutas vía `/api/skill` tras repetir sin `-Raiz`; no repetí esa consulta ni la descarga.
+3. **Repetición y autonomía.** `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_skills.ps1` pasó en Windows PowerShell 5.1. Con transporte simulado y raíz temporal propia reprodujo ausencia, preparación, verificación, repetición desde otra carpeta sin Git ni reescritura, raíz vacía, archivo ajeno o alterado conservado, archivo faltante y descarga inválida sin instalación parcial. `.\init.ps1` devolvió 0 al iniciar y al cerrar (4 pruebas; solo advertencias de hardware e instalación histórica). El clon tenía catálogo ignorado. Para el arnés completo sin catálogo ni lock, contrasté la ejecución aislada de [implementación](impl_H-056.md) con la prueba, que sustituye Git y no necesita red. La secuencia real `Preparar/Verificar/Preparar` consta en la sesión del líder.
+
+## Alcance y hallazgos
+
+`git diff HEAD`, `git diff --cached --stat` y `git status --short --ignored` frente a `5f77169` mostraron cuatro archivos modificados, cinco nuevos, índice vacío y `.opencode/` ignorado. `git diff --check HEAD` pasó. `git check-ignore --no-index -v` confirmó destino y staging, sin ocultar otra skill ni el inventario. Los nueve archivos coinciden por hash con el principal salvo `progress/current.md`, que allí ya registra la repetición pendiente en el clon. Sin cambios previos ajenos en el diff, secretos, depuración ni temporales de revisión detectados.
+
+**Sin hallazgos bloqueantes ni menores.** Aplica el checkpoint de arnés. Quedan al líder la sincronización de backlog, sesión e historial, la comprobación final y el registro de publicación.

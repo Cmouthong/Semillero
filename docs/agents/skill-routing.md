@@ -21,7 +21,7 @@ Si el implementador o el revisor detecta otro alcance o mayor impacto, pausa el 
 
 ## 2. Elegir la ayuda mínima
 
-Empieza sin skills. Si queda una pregunta concreta, elige **una** ayuda por vez según el rol. Los nombres identifican fuentes, no comandos. Comprueba en el entorno la procedencia, las instrucciones y los efectos antes de invocar. En el adaptador local de OpenCode, `tdd` y `teach` corresponden a pstack; Matt Pocock tiene homónimos. Si el destino es ambiguo, falta la ayuda o excede el permiso, usa la columna manual.
+Empieza sin skills. Si queda una pregunta concreta, elige **una** ayuda por vez según el rol. Los nombres identifican fuentes, no comandos. Para instalar, comprobar o retirar instrucciones y resolver homónimos, consulta el [catálogo opcional](skills.md). Comprueba en el entorno la procedencia, las instrucciones y los efectos antes de invocar. En el catálogo usa `sinco-pstack-tdd` para la regresión de la tabla. Si el destino es ambiguo, falta la ayuda o excede el permiso, usa la columna manual.
 
 | Rol y pregunta | Ayuda opcional | Sin skills |
 |---|---|---|
