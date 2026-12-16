@@ -16,6 +16,8 @@ OTRAS_ARTICULACIONES = (
     "Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)",
 )
 COLUMNAS_SESION = (TIEMPO, CADERA_PROMEDIO, *CADERAS_LATERALES, *OTRAS_ARTICULACIONES)
+VERSION_CONTRATO = 1
+CAMPOS_JSON_ANALIZADOR = ("similitud", "nombre_sesion", "carpeta_graficos", "importancias")
 
 
 class DatosComparacionInvalidos(ValueError):

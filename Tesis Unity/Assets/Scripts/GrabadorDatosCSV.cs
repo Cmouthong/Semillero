@@ -68,71 +68,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         public SensorDiagnostico[] sensores;
     }
 
-    // Solo datos administrados: se llena en Captura y el worker la lee una vez detenida.
-    private sealed class TomaCsv
-    {
-        private const int FilasPorBloque = 256;
-        private readonly List<float[]> bloques = new List<float[]>();
-        private readonly int ancho;
-        private readonly string cabecera;
-        private readonly bool sinCarga;
-        private DiagnosticoToma diagnostico;
-
-        public int Filas { get; private set; }
-
-        public TomaCsv(int valores, string cabecera, bool sinCarga)
-        {
-            ancho = 2 + valores; // Instante absoluto para el recorte, tiempo relativo para el CSV.
-            this.cabecera = cabecera;
-            this.sinCarga = sinCarga;
-        }
-
-        public float[] AgregarFila(out int offset)
-        {
-            int bloque = Filas / FilasPorBloque;
-            if (bloque == bloques.Count) bloques.Add(new float[FilasPorBloque * ancho]);
-            offset = (Filas % FilasPorBloque) * ancho;
-            Filas++;
-            return bloques[bloque];
-        }
-
-        public void Recortar(float corte)
-        {
-            while (Filas > 0)
-            {
-                int ultima = Filas - 1;
-                if (bloques[ultima / FilasPorBloque][(ultima % FilasPorBloque) * ancho] <= corte) break;
-                Filas--;
-            }
-        }
-
-        public void Escribir(StreamWriter salida)
-        {
-            salida.WriteLine(cabecera);
-            for (int i = 0; i < Filas; i++)
-            {
-                float[] bloque = bloques[i / FilasPorBloque];
-                int offset = (i % FilasPorBloque) * ancho;
-                salida.Write(bloque[offset + 1].ToString("F3", CultureInfo.InvariantCulture));
-                for (int j = 2; j < ancho; j++)
-                {
-                    salida.Write(',');
-                    salida.Write(bloque[offset + j].ToString("F2", CultureInfo.InvariantCulture));
-                }
-                if (sinCarga) salida.Write(",1");
-                salida.WriteLine();
-            }
-        }
-
-        public void FijarDiagnostico(DiagnosticoToma snapshot) => diagnostico = snapshot;
-
-        public void EscribirDiagnostico(StreamWriter salida, string rutaCsv)
-        {
-            var publicado = diagnostico;
-            publicado.csv = Path.GetFileName(rutaCsv);
-            salida.WriteLine(JsonUtility.ToJson(publicado, true));
-        }
-    }
+    private DiagnosticoToma diagnosticoToma;
 
     private void Awake() => Application.wantsToQuit += PuedeCerrarAplicacion;
 
@@ -292,23 +228,18 @@ public class GrabadorDatosCSV : MonoBehaviour
 #endif
         
         columnasAngulosActivas.Clear();
-        ContarColumnas(huesosConSenal, columnasAngulosActivas);
+        var plan = EsquemaAngulos.Planificar((huesosConSenal, animator), TieneSenal, ExisteHueso);
+        foreach (var columna in plan)
+            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = columna.Nombre, calcular = FuncionAngulo(columna.Columna) });
 
-        // Generar la cabecera dinámica.
-        System.Text.StringBuilder sbCabecera = new System.Text.StringBuilder("Tiempo(s)");
-        foreach (var ang in columnasAngulosActivas)
-        {
-            sbCabecera.Append(",");
-            sbCabecera.Append(ang.nombre);
-        }
-        foreach (var sensor in sensoresGrabados)
-        {
-            string nombreSensor = sensor.nombre.Trim().Replace(" ", "_").Replace(",", "");
-            sbCabecera.Append($",{nombreSensor}_EulerX(deg),{nombreSensor}_EulerY(deg),{nombreSensor}_EulerZ(deg)");
-        }
-        if (SinCargaExterna) sbCabecera.Append(",SinCargaExterna");
+        // Generar la cabecera dinámica desde el contrato de sesión.
+        var nombresAngulos = new List<string>(columnasAngulosActivas.Count);
+        foreach (var ang in columnasAngulosActivas) nombresAngulos.Add(ang.nombre);
+        var nombresSensores = new List<string>(sensoresGrabados.Count);
+        foreach (var sensor in sensoresGrabados) nombresSensores.Add(sensor.nombre);
+        string cabecera = EsquemaSesion.Cabecera(nombresAngulos, nombresSensores, SinCargaExterna);
 
-        toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, sbCabecera.ToString(), SinCargaExterna);
+        toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, cabecera, SinCargaExterna);
 
         conexionObservada = sistemaConexion;
         puertoObservado = conexionObservada.portName;
@@ -334,51 +265,68 @@ public class GrabadorDatosCSV : MonoBehaviour
     private string ResumenAngulos() => columnasAngulosActivas.Count == 0 ? "Solo telemetría" :
         columnasAngulosActivas.Count == 1 ? "1 ángulo" : $"{columnasAngulosActivas.Count} ángulos";
 
+    private static readonly Func<(HashSet<HumanBodyBones> senal, Animator avatar), HuesoEsquema, bool> TieneSenal =
+        (contexto, hueso) => contexto.senal.Contains(HuesoDeEsquema(hueso));
+    private static readonly Func<(HashSet<HumanBodyBones> senal, Animator avatar), HuesoEsquema, bool> ExisteHueso =
+        (contexto, hueso) => contexto.avatar.GetBoneTransform(HuesoDeEsquema(hueso)) != null;
+
     internal int ContarAngulosPosibles(HashSet<HumanBodyBones> huesosConSenal) =>
-        animator != null && animator.isHuman ? ContarColumnas(huesosConSenal, null) : 0;
+        animator != null && animator.isHuman ? EsquemaAngulos.Contar((huesosConSenal, animator), TieneSenal, ExisteHueso) : 0;
 
-    private int ContarColumnas(HashSet<HumanBodyBones> huesosConSenal, List<ColumnaAngulo> columnas)
+    private static HumanBodyBones HuesoDeEsquema(HuesoEsquema hueso)
     {
-        int cantidad = 0;
-
-        bool HaySenal(HumanBodyBones a, HumanBodyBones b) => huesosConSenal.Contains(a) && huesosConSenal.Contains(b);
-        bool Existe(HumanBodyBones hueso) => animator.GetBoneTransform(hueso) != null;
-        void Agregar(string nombre, System.Func<float> calcular)
+        switch (hueso)
         {
-            cantidad++;
-            columnas?.Add(new ColumnaAngulo { nombre = nombre + "(deg)", calcular = calcular });
+            case HuesoEsquema.Pelvis: return HumanBodyBones.Hips;
+            case HuesoEsquema.Espalda: return HumanBodyBones.Spine;
+            case HuesoEsquema.MusloIzquierdo: return HumanBodyBones.LeftUpperLeg;
+            case HuesoEsquema.PiernaIzquierda: return HumanBodyBones.LeftLowerLeg;
+            case HuesoEsquema.PieIzquierdo: return HumanBodyBones.LeftFoot;
+            case HuesoEsquema.DedosIzquierdos: return HumanBodyBones.LeftToes;
+            case HuesoEsquema.MusloDerecho: return HumanBodyBones.RightUpperLeg;
+            case HuesoEsquema.PiernaDerecha: return HumanBodyBones.RightLowerLeg;
+            case HuesoEsquema.PieDerecho: return HumanBodyBones.RightFoot;
+            case HuesoEsquema.DedosDerechos: return HumanBodyBones.RightToes;
+            case HuesoEsquema.BrazoIzquierdo: return HumanBodyBones.LeftUpperArm;
+            case HuesoEsquema.AntebrazoIzquierdo: return HumanBodyBones.LeftLowerArm;
+            case HuesoEsquema.ManoIzquierda: return HumanBodyBones.LeftHand;
+            case HuesoEsquema.BrazoDerecho: return HumanBodyBones.RightUpperArm;
+            case HuesoEsquema.AntebrazoDerecho: return HumanBodyBones.RightLowerArm;
+            case HuesoEsquema.ManoDerecha: return HumanBodyBones.RightHand;
+            default: throw new ArgumentOutOfRangeException(nameof(hueso));
         }
+    }
 
+    private Func<float> FuncionAngulo(ColumnaAngular columna)
+    {
         const HumanBodyBones pelvis = HumanBodyBones.Hips, espalda = HumanBodyBones.Spine;
-        bool caderaIzq = HaySenal(pelvis, HumanBodyBones.LeftUpperLeg) && Existe(espalda) && Existe(HumanBodyBones.LeftLowerLeg);
-        bool caderaDer = HaySenal(pelvis, HumanBodyBones.RightUpperLeg) && Existe(espalda) && Existe(HumanBodyBones.RightLowerLeg);
-        float CaderaIzq() => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg);
-        float CaderaDer() => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg);
-        if (caderaIzq && caderaDer) Agregar("Cadera", () => (CaderaIzq() + CaderaDer()) / 2f);
-        else if (caderaIzq) Agregar("Cadera_Izq", CaderaIzq);
-        else if (caderaDer) Agregar("Cadera_Der", CaderaDer);
-
-        AgregarPierna("Izq", HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
-        AgregarPierna("Der", HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
-        AgregarBrazo("Izq", HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
-        AgregarBrazo("Der", HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
-        return cantidad;
-
-        void AgregarPierna(string lado, HumanBodyBones muslo, HumanBodyBones pierna, HumanBodyBones pie, HumanBodyBones dedos)
+        switch (columna)
         {
-            if (HaySenal(muslo, pierna) && Existe(pie))
-                Agregar("Rodilla_" + lado, () => CalcularAnguloRodilla(muslo, pierna, pie));
-            if (HaySenal(pierna, pie))
-                Agregar("Tobillo_" + lado, () => CalcularAnguloTobillo(pierna, pie, dedos));
-        }
-
-        void AgregarBrazo(string lado, HumanBodyBones brazo, HumanBodyBones antebrazo, HumanBodyBones mano)
-        {
-            // El vector torso de esta métrica va de Hips a Spine y lo orienta la pelvis.
-            if (HaySenal(pelvis, brazo) && Existe(espalda) && Existe(antebrazo))
-                Agregar("Hombro_" + lado, () => CalcularAnguloHombro(espalda, pelvis, brazo, antebrazo));
-            if (HaySenal(brazo, antebrazo) && Existe(mano))
-                Agregar("Codo_" + lado, () => CalcularAnguloCodo(brazo, antebrazo, mano));
+            case ColumnaAngular.CaderaPromedio:
+                return () => (CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg) +
+                    CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg)) / 2f;
+            case ColumnaAngular.CaderaIzquierda:
+                return () => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg);
+            case ColumnaAngular.CaderaDerecha:
+                return () => CalcularAnguloCadera(espalda, pelvis, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg);
+            case ColumnaAngular.RodillaIzquierda:
+                return () => CalcularAnguloRodilla(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+            case ColumnaAngular.TobilloIzquierda:
+                return () => CalcularAnguloTobillo(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+            case ColumnaAngular.RodillaDerecha:
+                return () => CalcularAnguloRodilla(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+            case ColumnaAngular.TobilloDerecha:
+                return () => CalcularAnguloTobillo(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+            case ColumnaAngular.HombroIzquierda:
+                return () => CalcularAnguloHombro(espalda, pelvis, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm);
+            case ColumnaAngular.CodoIzquierda:
+                return () => CalcularAnguloCodo(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+            case ColumnaAngular.HombroDerecha:
+                return () => CalcularAnguloHombro(espalda, pelvis, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm);
+            case ColumnaAngular.CodoDerecha:
+                return () => CalcularAnguloCodo(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(columna));
         }
     }
 
@@ -415,9 +363,9 @@ public class GrabadorDatosCSV : MonoBehaviour
             sensores[i] = new SensorDiagnostico
                 { slot = sensor.nombre, mac = sensor.mac, tramasAceptadas = sensor.tramasAceptadas };
         }
-        toma.FijarDiagnostico(new DiagnosticoToma
+        diagnosticoToma = new DiagnosticoToma
         {
-            versionEsquema = 1,
+            versionEsquema = ContratoSesion.VersionDiagnostico,
             versionSinco = Application.version,
             versionUnity = Application.unityVersion,
             puertoAlInicio = puertoObservado,
@@ -431,7 +379,7 @@ public class GrabadorDatosCSV : MonoBehaviour
             alcance = "Ventana del Player hasta detener o decidir el corte. Las tramas aceptadas no son filas del CSV. " +
                 "Los descartes del Player son globales de la conexión durante la ventana (sin avisos conocidos del firmware); " +
                 "no miden pérdidas de radio, firmware, USB ni driver. Las filas recortadas son del grabador."
-        });
+        };
         IniciarGuardado();
     }
 
@@ -480,6 +428,7 @@ public class GrabadorDatosCSV : MonoBehaviour
     private void IniciarGuardado()
     {
         TomaCsv pendiente = toma;
+        DiagnosticoToma diagnostico = diagnosticoToma;
         string registros = RutasMoCap.Registros;
         string videos = RutasMoCap.Videos;
         string id = timestampSesionActual;
@@ -490,7 +439,7 @@ public class GrabadorDatosCSV : MonoBehaviour
             string ruta = PublicarCsv(pendiente, registros, videos, id);
             try
             {
-                PublicarDiagnostico(pendiente, ruta);
+                PublicarDiagnostico(diagnostico, ruta);
                 return (ruta, (string)null);
             }
             catch (Exception ex)
@@ -538,7 +487,7 @@ public class GrabadorDatosCSV : MonoBehaviour
 
     private static bool Existe(string ruta) => File.Exists(ruta) || Directory.Exists(ruta);
 
-    private static void PublicarDiagnostico(TomaCsv pendiente, string rutaCsv)
+    private static void PublicarDiagnostico(DiagnosticoToma diagnostico, string rutaCsv)
     {
         string destino = Path.ChangeExtension(rutaCsv, SufijoDiagnostico);
         string temporal = Path.Combine(Path.GetDirectoryName(rutaCsv), $".diagnostico-{Guid.NewGuid():N}.tmp");
@@ -547,7 +496,11 @@ public class GrabadorDatosCSV : MonoBehaviour
         {
             using (archivo)
             using (var salida = new StreamWriter(archivo))
-                pendiente.EscribirDiagnostico(salida, rutaCsv);
+            {
+                var publicado = diagnostico;
+                publicado.csv = Path.GetFileName(rutaCsv);
+                salida.WriteLine(JsonUtility.ToJson(publicado, true));
+            }
 
             // El CSV ya se publicó. Un destino ocupado entre ambos moves se conserva intacto.
             File.Move(temporal, destino);

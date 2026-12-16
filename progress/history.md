@@ -338,3 +338,8 @@
 ## 2026-12-16 - Evaluación arquitectónica y prioridades deportivas (H-060)
 
 - Revisión `a21712d` leída sin ejecutar Unity, hardware ni usuarios. La deuda principal es el coste de cambiar: contrato de sesión/análisis duplicado entre C# y Python, lógica C# pura sin compilar ni probar en CI, y UI híbrida escena+código con monolitos. Se priorizaron H-061 (habilitador de contrato y pruebas puras), H-062 (primera funcionalidad deportiva: repeticiones, fases y tempo), H-063 (ROM y simetría), H-067 (UI/preferencias), H-064 (historial), H-066 (informe) y H-065 (objetivos por perfil, condicionado a H-047/H-050). [Evaluación](../docs/evaluacion-arquitectura.md) · [Síntesis](../docs/wiki/salud-arquitectonica.md) · [Implementación](impl_H-060.md) · [Revisión aprobada](review_H-060.md).
+
+## 2026-12-16 - Contrato de sesión y lógica pura C# (H-061)
+
+- Se fijó el [contrato v1](../docs/contrato-sesion.md) y se amplió la CI sin Editor para probar cabeceras, plan angular, perfiles, continuidad y compatibilidad del escritor C# con el lector Python. El banco aislado de Unity comprobó perfiles, reinicio, guardado y diagnóstico sobre el candidato corregido. [Implementación y evidencia](impl_H-061.md) · [Revisión aprobada](review_H-061.md).
+- La primera revisión distinguió entre un CSV válido de Captura y un par comparable. Probar dos tomas distintas y una toma de solo telemetría detecta incompatibilidades que pasan al comparar cada CSV consigo mismo. La revisión también conservó la salida parcial de perfiles inválidos y evitó trabajo adicional por fotograma en Preparación.

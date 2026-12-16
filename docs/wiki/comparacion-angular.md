@@ -11,6 +11,10 @@
 
 El resultado no mide precisión angular física ni evalúa técnica o seguridad. El [protocolo con encoder](../protocolo-precision-angular.md) documenta cómo ensayar la precisión de `Codo_Izq(deg)` con referencia independiente; el protocolo por sí solo no aporta mediciones.
 
-En Windows, el analizador autónomo ejecuta DTW y el script Python es el respaldo admitido en entornos que lo incluyen. El diagnóstico de Captura es auxiliar: el analizador consume los CSV. [Contrato CSV y analizador](../../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) · [Publicación de la toma](captura-y-diagnostico.md).
+En Windows, el analizador autónomo ejecuta DTW y el script Python es el respaldo admitido en entornos que lo incluyen. El analizador consume los CSV; el diagnóstico de Captura es auxiliar. [Manual de cálculo y análisis](../../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) · [Publicación de la toma](captura-y-diagnostico.md).
+
+Captura puede guardar solo telemetría. DTW necesita al menos una serie angular comparable en el par, con muestras numéricas y finitas. Los CSV legados pueden omitir el tiempo o incluir campos de telemetría que el lector ignora. El promedio bilateral de cadera se puede derivar si están ambos lados en el mismo archivo; un lateral aislado solo se compara con ese mismo lado. [Requisitos del par y casos legados](../contrato-sesion.md#requisitos-del-par-para-dtw-y-csv-legados).
+
+La [prueba de H-061](../../tests/verificar_contrato.py) usa CSV sintéticos emitidos en C#: verifica las cuatro claves de `__JSON_DATA__` al comparar dos tomas compatibles y comprueba que no hay resultado JSON para pares con solo telemetría en una toma o con ángulos disjuntos.
 
 **Relacionado:** [qué pruebas respaldan la lectura de Resultados](validacion-y-distribucion.md).

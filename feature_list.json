@@ -841,8 +841,8 @@
       "title": "Definir el contrato de sesión y probar la lógica pura C# en CI",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/evaluacion-arquitectura.md", "docs/architecture.md"],
+      "status": "done",
+      "refs": ["docs/contrato-sesion.md", "docs/evaluacion-arquitectura.md", "progress/impl_H-061.md", "progress/review_H-061.md"],
       "acceptance": [
         "El contrato de sesión y análisis queda documentado y versionado: cabeceras CSV admitidas, columnas angulares, SinCargaExterna, .diagnostico.json y campos JSON del analizador; una prueba de contrato comprueba que el escritor C# y el lector Python aceptan el mismo conjunto sin romper CSV legados.",
         "La lógica pura de captura y análisis (al menos esquema y ángulos, perfiles y continuidad) se compila y prueba con dotnet en CI sin Editor, avatar ni hardware; los casos negativos se comprueban en copias aisladas.",

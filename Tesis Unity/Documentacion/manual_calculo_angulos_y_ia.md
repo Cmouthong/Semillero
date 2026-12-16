@@ -1,6 +1,6 @@
 # Registro y análisis de sesiones
 
-Referencia técnica de formatos y auxiliares. Para operar SINCO sigue la [guía de usuario](Perfiles%20de%20ejercicio.md); para instalar y verificar Unity, consulta la [guía técnica](../../docs/architecture.md).
+Referencia técnica de formatos y auxiliares. El formato del CSV, el diagnóstico y la salida JSON del analizador están versionados en el [contrato de sesión y análisis](../../docs/contrato-sesion.md). Para operar SINCO sigue la [guía de usuario](Perfiles%20de%20ejercicio.md); para instalar y verificar Unity, consulta la [guía técnica](../../docs/architecture.md).
 
 ## Qué registra Captura
 

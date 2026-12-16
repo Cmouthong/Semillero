@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - name: Verificar continuidad sin Editor
+      - name: Verificar continuidad y lógica pura sin Editor
         run: dotnet run --project tests/ContinuidadToma.csproj --artifacts-path "$env:RUNNER_TEMP/continuidad"
 
   analizador:
@@ -37,6 +37,9 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tests/requirements-analizador.txt
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - name: Verificar enlaces e índice de la wiki
         run: python -B tests/verificar_wiki.py
       - name: Instalar dependencias del analizador
@@ -47,3 +50,5 @@ jobs:
         run: python -B tests/verificar_referencias.py
       - name: Verificar CSV y DTW
         run: python -B tests/verificar_analizador.py
+      - name: Verificar contrato de sesión C#/Python
+        run: python -B tests/verificar_contrato.py
