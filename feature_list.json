@@ -795,6 +795,20 @@
         "El ciclo distingue entrega directa menor y rama con PR según riesgo y permisos. Define trazabilidad de commits, pruebas, revisión independiente, CI, integración y cierre sin exigir otra cuenta al mantenedor.",
         "Guía y plantillas utilizables desde un clon: comprobar enlaces, formato y recorridos de cambio menor, funcional y contribución externa, incluida CI fallida, sin depender de skills ni publicar artefactos ficticios. Pasa init.ps1."
       ]
+    },
+    {
+      "id": "H-058",
+      "title": "Automatizar controles del arnés, continuidad de captura y referencias de ejercicios",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/verification.md", ".github/workflows/ci.yml", "progress/impl_H-058.md", "progress/review_H-058.md"],
+      "acceptance": [
+        "El arnés rechaza IDs fuera del formato H-### y bloqueos sin causa, con diagnóstico y pruebas negativas sin modificar el backlog real.",
+        "Se detecta en CI una referencia CSV rota y una articulación destacada ausente en el CSV de un perfil. Se valida el catálogo real y casos negativos sin depender del avatar.",
+        "GitHub Actions compila la lógica real de ContinuidadToma y ejecuta sus pruebas C# de límites y pérdidas sin Editor. Se demuestra que un cambio incorrecto del límite falla en copia aislada.",
+        "Se conservan los controles de Windows y del analizador, se usa checkout compatible con Node 24, y la guía de reproducción y el flujo de PR reflejan los controles aplicables."
+      ]
     }
   ]
 }

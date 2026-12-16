@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 
 public static class VerificarContinuidadToma
 {
@@ -11,8 +10,17 @@ public static class VerificarContinuidadToma
         VerificarPerdidaSelectiva();
         VerificarPerdidaSimultanea();
         VerificarEmpate();
-        Debug.Log("[H-037] PASS continuidad de la toma sin escena");
+        const string resultado = "[H-037] PASS continuidad de la toma sin escena";
+#if UNITY_EDITOR
+        UnityEngine.Debug.Log(resultado);
+#else
+        Console.WriteLine(resultado);
+#endif
     }
+
+#if !UNITY_EDITOR
+    public static void Main() => Ejecutar();
+#endif
 
     private static void VerificarPausa()
     {
