@@ -8,7 +8,8 @@ Aplica el [ciclo del arnés](docs/harness.md#ciclo-de-una-feature). El revisor c
 - [ ] `.\init.ps1` devuelve 0 y pasan las pruebas específicas. Si cambia una validación, se comprueba también el rechazo de un caso inválido.
 - [ ] El diff y los archivos nuevos corresponden al alcance; enlaces y referencias entrantes resuelven. No hay secretos ni depuración residual. Se cumplió la [limpieza](AGENTS.md#limpieza-de-verificaciones).
 - [ ] Para `done`, existen informes de implementación y revisión independiente aprobada del cambio final.
-- [ ] Antes de fusionar la PR, pasan los dos [jobs del último cambio](docs/verification.md#ci-y-evidencia-por-área): `harness` (base y continuidad C#) y `analizador` (referencias de perfiles y suite CSV/DTW).
+- [ ] Antes de fusionar la PR, pasan los dos [jobs del último cambio](docs/verification.md#ci-y-evidencia-por-área): `harness` (base y continuidad C#) y `analizador` (wiki, referencias de perfiles y suite CSV/DTW).
+- [ ] Si corresponde [retrospectiva](docs/harness.md#retrospectiva), el líder dejó en el historial el corte y cómo verificar la mejora o por qué no procede.
 - [ ] Al cerrar, backlog y sesión coinciden, hay como máximo una `in_progress`, constan los bloqueos y se añadió el resumen al historial. Se informa el resultado de publicación o su impedimento.
 
 ## Gestor de presets

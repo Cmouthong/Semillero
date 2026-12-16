@@ -809,6 +809,19 @@
         "GitHub Actions compila la lógica real de ContinuidadToma y ejecuta sus pruebas C# de límites y pérdidas sin Editor. Se demuestra que un cambio incorrecto del límite falla en copia aislada.",
         "Se conservan los controles de Windows y del analizador, se usa checkout compatible con Node 24, y la guía de reproducción y el flujo de PR reflejan los controles aplicables."
       ]
+    },
+    {
+      "id": "H-059",
+      "title": "Integrar retrospectivas y mantenimiento verificable de la wiki",
+      "area": "harness",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/harness.md", "docs/wiki/AGENTS.md", "docs/wiki/lecciones-del-arnes.md", "progress/impl_H-059.md", "progress/review_H-059.md"],
+      "acceptance": [
+        "El ciclo identifica cuándo hacer retrospectiva, responsable, evidencia, seguimiento y destino de los hallazgos sin abrir otra tarea activa ni exigir skills o informes rutinarios.",
+        "Se aplica una primera retrospectiva de H-054 a H-058 con fuentes, una mejora comprobable y límites; la wiki enlaza la síntesis reutilizable y registra el cambio sin duplicar contratos ni estados.",
+        "La CI comprueba sin red enlaces relativos e índice de la wiki con casos válidos e inválidos aislados. Se documenta cómo reproducir el control y qué requiere juicio humano. Pasan init.ps1 y las pruebas del área."
+      ]
     }
   ]
 }
