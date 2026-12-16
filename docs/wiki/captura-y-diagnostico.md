@@ -10,6 +10,8 @@ H-051 permite **Continuar con N de M** sin dejar el perfil. Un slot vacío es v�
 
 H-053 guarda un `.diagnostico.json` al lado del CSV con la ventana monotónica, el puerto de inicio, tramas aceptadas por slot, descartes observables del Player, filas publicadas o recortadas y motivo de corte. Cada cifra responde a una pregunta distinta: el tiempo observado puede exceder el tramo válido, las tramas aceptadas pueden superar las filas y los contadores del Player no miden pérdidas en radio, firmware, USB ni driver. Si falla el JSON, el CSV publicado sigue disponible para Comparación. [Esquema, casos y límites](../../progress/impl_H-053.md).
 
+H-061 documenta y versiona el [contrato de sesión y análisis](../../docs/contrato-sesion.md): cabeceras CSV, columnas angulares, `SinCargaExterna`, diagnóstico y campos JSON del analizador. La lógica pura de esquema, cabecera, `TomaCsv` y perfiles vive en módulos sin dependencias de Unity y se compila y prueba con `dotnet` en CI; el adaptador `GrabadorDatosCSV` conserva la captura, las fórmulas y la publicación.
+
 H-049 probó corte y recuperación con tres nodos físicos en modo manual. H-051 comprobó la captura parcial **dentro del perfil** con transporte simulado. H-053 comprobó el diagnóstico con pérdida selectiva simulada. Son ensayos complementarios; consulta [validación y distribución](validacion-y-distribucion.md) para ver lo que queda por probar en hardware.
 
 **Relacionado:** [cómo se compara el CSV guardado](comparacion-angular.md).

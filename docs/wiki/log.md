@@ -15,3 +15,12 @@
 
 - Fuentes: [evaluación arquitectónica](../evaluacion-arquitectura.md), [plan de calidad](../plan-calidad-arquitectura.md), [plan de usabilidad](../plan-usabilidad-frontend.md), [arquitectura](../architecture.md), [backlog](../../feature_list.json), [CI](../../.github/workflows/ci.yml), [manual de cálculo y análisis](../../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) e [informe de implementación de H-060](../../progress/impl_H-060.md).
 - Páginas: [Salud arquitectónica y prioridades deportivas](salud-arquitectonica.md) e [índice](index.md). La síntesis evalúa la revisión `a21712d` mediante lectura de código, documentos y CI, sin ejecutar Unity, hardware ni sesiones con usuarios; declara además las dependencias pendientes de H-047 y H-050.
+
+## [2026-12-16] revisión | Contrato de sesión y lógica pura en CI (H-061)
+
+- Fuentes: [contrato de sesión y análisis](../contrato-sesion.md), [arquitectura](../architecture.md), [verificación](../verification.md), [CI](../../.github/workflows/ci.yml), [ContinuidadToma.csproj](../../tests/ContinuidadToma.csproj), [verificar_contrato.py](../../tests/verificar_contrato.py), [feature_list.json](../../feature_list.json) e informe de implementación [H-061](../../progress/impl_H-061.md).
+- Páginas: [Captura y diagnóstico](captura-y-diagnostico.md), [Comparación angular](comparacion-angular.md) y [Salud arquitectónica y prioridades deportivas](salud-arquitectonica.md). Se actualiza el estado de las deudas 1 y 2 para la implementación de H-061 sin reescribir la evaluación base `a21712d`. H-067 continúa pendiente.
+
+## [2026-12-16] revisión | Qué tomas se pueden comparar (H-061)
+
+- [Comparación angular](comparacion-angular.md) distingue los CSV válidos de Captura de los [requisitos del par para DTW](../contrato-sesion.md#requisitos-del-par-para-dtw-y-csv-legados). La [prueba sintética C#–Python](../../tests/verificar_contrato.py) cubre ambos resultados de la comparación; el esquema de diagnóstico usa los contadores de [Conexion.cs](../../Tesis%20Unity/Assets/Scripts/Conexion.cs).

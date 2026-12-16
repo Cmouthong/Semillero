@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-060 cerrada: [evaluación arquitectónica](../docs/evaluacion-arquitectura.md), [síntesis en la wiki](../docs/wiki/salud-arquitectonica.md), [implementación](impl_H-060.md) y [revisión aprobada](review_H-060.md). Siguiente candidato P1: H-061 (contrato de sesión y lógica pura C# en CI) y después H-062 (repeticiones, fases y tempo); H-067 (UI y preferencias) en paralelo. H-061 a H-067 quedan pendientes en el [backlog](../feature_list.json).
+- **Sin tarea activa.** H-061 cerrada localmente (R2) en `feat/H-061-contrato-sesion`: [contrato v1](../docs/contrato-sesion.md), [implementación](impl_H-061.md) y [revisión aprobada](review_H-061.md). Pasaron PowerShell, .NET, las suites Python y el banco Unity aislado sobre el candidato corregido. La integración sigue la ruta con PR y requiere los dos jobs de CI verdes. Siguientes candidatas: H-062 (repeticiones, fases y tempo) y H-067 (UI y preferencias).
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

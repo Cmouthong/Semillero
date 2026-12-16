@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.RegularExpressions;
 using UnityEngine;
 
 [CreateAssetMenu(fileName = "Nuevo ejercicio", menuName = "MoCap/Perfil de ejercicio")]
 public class PerfilEjercicio : ScriptableObject
 {
-    private static readonly Regex FormatoMac = new Regex(@"^[0-9A-F]{2}(:[0-9A-F]{2}){5}$");
-
     [Serializable]
     private class SlotConfig
     {
@@ -43,80 +39,67 @@ public class PerfilEjercicio : ScriptableObject
     public string Familia => string.IsNullOrWhiteSpace(familia) ? "Otros" : familia;
     public bool AdmiteSinCargaExterna => admiteSinCargaExterna;
 
-    public bool TryValidarReferencia(out string error)
-    {
-        if (referenciaCsv == null || string.IsNullOrWhiteSpace(referenciaCsv.text))
-        {
-            error = $"Falta asignar un CSV de referencia con datos al perfil «{Nombre}».";
-            return false;
-        }
-
-        using (var lector = new StringReader(referenciaCsv.text))
-        {
-            lector.ReadLine();
-            string linea;
-            while ((linea = lector.ReadLine()) != null)
-            {
-                if (string.IsNullOrWhiteSpace(linea)) continue;
-                error = null;
-                return true;
-            }
-        }
-
-        error = $"El CSV de referencia del perfil «{Nombre}» solo tiene cabecera. Añade al menos una muestra.";
-        return false;
-    }
+    public bool TryValidarReferencia(out string error) =>
+        ReglasPerfilEjercicio.TryValidarReferencia(Nombre, referenciaCsv != null ? referenciaCsv.text : null, out error);
 
     public bool TryResolverSlots(SensorConfig configuracion, out List<SensorSlot> resultado, out string error)
     {
         resultado = new List<SensorSlot>();
-        error = $"El perfil «{Nombre}» debe tener seis slots.";
-        if (configuracion == null || slots == null || slots.Length != 6) return false;
+        if (configuracion == null || slots == null)
+        {
+            error = $"El perfil «{Nombre}» debe tener seis slots.";
+            return false;
+        }
 
-        var nombres = new HashSet<string>();
-        var huesos = new HashSet<HumanBodyBones>();
-        var macs = new HashSet<string>();
+        var entradas = new List<EntradaSlotPerfil>(slots.Length);
         foreach (var entrada in slots)
         {
-            var original = configuracion.sensores.Find(slot => slot != null && slot.Nombre == entrada?.slot);
-            if (original == null || string.IsNullOrWhiteSpace(original.Nombre) ||
-                !nombres.Add(original.Nombre) || !huesos.Add(original.HuesoAsociado) ||
-                original.HuesoAsociado < HumanBodyBones.Hips || original.HuesoAsociado >= HumanBodyBones.LastBone)
+            entradas.Add(entrada == null ? null : new EntradaSlotPerfil
             {
-                error = $"Slot o hueso desconocido o repetido en «{Nombre}»: {entrada?.slot}.";
-                return false;
-            }
-
-            string mac = (string.IsNullOrWhiteSpace(entrada.mac) ?
-                configuracion.ObtenerMacPorNumero(entrada.numeroSensor) : entrada.mac)?.Trim().ToUpperInvariant();
-            if (!EsMacValida(mac) || !macs.Add(mac))
-            {
-                error = $"MAC inválida o repetida en «{Nombre}», slot {original.Nombre}.";
-                return false;
-            }
-
-            if (!EsEjeValido(entrada.mapX) || !EsEjeValido(entrada.mapY) || !EsEjeValido(entrada.mapZ))
-            {
-                error = $"Mapa de ejes inválido en «{Nombre}», slot {original.Nombre}.";
-                return false;
-            }
-
-            resultado.Add(new SensorSlot
-            {
-                Nombre = original.Nombre,
-                HuesoAsociado = original.HuesoAsociado,
-                MacAddress = mac,
-                mapX = entrada.mapX,
-                mapY = entrada.mapY,
-                mapZ = entrada.mapZ,
-                mapW = original.mapW
+                Slot = entrada.slot,
+                NumeroSensor = entrada.numeroSensor,
+                Mac = entrada.mac,
+                MapX = entrada.mapX,
+                MapY = entrada.mapY,
+                MapZ = entrada.mapZ
             });
         }
 
-        error = null;
-        return true;
+        var catalogo = new List<SlotCatalogoPerfil>();
+        if (configuracion.sensores != null)
+        {
+            foreach (var sensor in configuracion.sensores)
+            {
+                if (sensor == null) continue;
+                catalogo.Add(new SlotCatalogoPerfil
+                {
+                    Nombre = sensor.Nombre,
+                    Hueso = (int)sensor.HuesoAsociado,
+                    MapW = sensor.mapW
+                });
+            }
+        }
+
+        bool valido = ReglasPerfilEjercicio.TryResolverSlots(Nombre, entradas, catalogo,
+            configuracion.ObtenerMacPorNumero, out var resueltos, out error);
+
+        // La salida pública conserva los slots resueltos antes del primer error.
+        foreach (var resuelto in resueltos)
+        {
+            resultado.Add(new SensorSlot
+            {
+                Nombre = resuelto.Nombre,
+                HuesoAsociado = (HumanBodyBones)resuelto.Hueso,
+                MacAddress = resuelto.Mac,
+                mapX = resuelto.MapX,
+                mapY = resuelto.MapY,
+                mapZ = resuelto.MapZ,
+                mapW = resuelto.MapW
+            });
+        }
+        return valido;
     }
 
-    public static bool EsMacValida(string mac) => mac != null && FormatoMac.IsMatch(mac);
-    public static bool EsEjeValido(string eje) => eje is "x" or "-x" or "y" or "-y" or "z" or "-z";
+    public static bool EsMacValida(string mac) => ReglasPerfilEjercicio.EsMacValida(mac);
+    public static bool EsEjeValido(string eje) => ReglasPerfilEjercicio.EsEjeValido(eje);
 }

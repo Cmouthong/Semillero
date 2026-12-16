@@ -3,9 +3,14 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net$(NETCoreSdkVersion.Split('.')[0]).0</TargetFramework>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <StartupObject>VerificarLogicaPura</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Tesis Unity/Assets/Scripts/ContinuidadToma.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/ContratoSesion.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/TomaCsv.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/ReglasPerfilEjercicio.cs" />
     <Compile Include="VerificarContinuidadToma.cs" />
+    <Compile Include="VerificarLogicaPura.cs" />
   </ItemGroup>
 </Project>

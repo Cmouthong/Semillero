@@ -23,7 +23,7 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 
 [GitHub Actions](../.github/workflows/ci.yml) ejecuta dos jobs en cada `push` y `pull_request`. Antes de fusionar, comprueba ambos sobre la última versión de la PR. Ninguno requiere Editor, avatar ni sensores.
 
-**`harness` (Windows).** Ejecuta la base y después compila `ContinuidadToma.cs` del proyecto junto con `VerificarContinuidadToma.cs`. Reproduce el segundo paso con el SDK .NET 10 o 11 (CI instala 10; el proyecto usa la versión mayor del SDK activo). `init.ps1` no instala ni requiere este SDK.
+**`harness` (Windows).** Ejecuta la base y después compila los módulos puros `ContinuidadToma.cs`, `ContratoSesion.cs`, `TomaCsv.cs` y `ReglasPerfilEjercicio.cs` del proyecto junto con `VerificarContinuidadToma.cs` y `VerificarLogicaPura.cs`. Reproduce el segundo paso con el SDK .NET 10 o 11 (CI instala 10; el proyecto usa la versión mayor del SDK activo). `init.ps1` no instala ni requiere este SDK. El ejecutable sin argumentos prueba continuidad, contrato, esquema y ángulos, cabecera, `TomaCsv` y reglas de perfiles; con `--emitir <carpeta>` escribe `contrato.json` y CSV sintéticos para la prueba Python.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1
@@ -36,7 +36,7 @@ try {
 }
 ```
 
-**`analizador` (Linux).** Comprueba la [navegación de la wiki](#navegación-de-la-wiki), las referencias de perfiles y la suite de CSV, DTW, gráficas e informes. Para repetirlo en un entorno virtual limpio de Python 3.13:
+**`analizador` (Linux).** Comprueba la [navegación de la wiki](#navegación-de-la-wiki), las referencias de perfiles, la suite de CSV, DTW, gráficas e informes y el [contrato de sesión](contrato-sesion.md). Instala el SDK .NET 10 para emitir el contrato C#. Para repetirlo en un entorno virtual limpio de Python 3.13:
 
 ```powershell
 python -B tests/verificar_wiki.py
@@ -45,9 +45,10 @@ python -m pip install --build-constraint tests/requirements-analizador.txt -r te
 $env:MPLBACKEND = 'Agg'
 python -B tests/verificar_referencias.py
 python -B tests/verificar_analizador.py
+python -B tests/verificar_contrato.py
 ```
 
-El control estático lee los `.asset` de `Resources/PerfilesEjercicio`, resuelve `referenciaCsv` por GUID de `.csv.meta` en `Assets` y exige muestras y columnas destacadas exactas. Admite `Cadera(deg)` calculable con **ambos** lados según H-010. También prueba la variante H-045 y errores en datos temporales. PyYAML solo se necesita para este control.
+El control estático lee los `.asset` de `Resources/PerfilesEjercicio`, resuelve `referenciaCsv` por GUID de `.csv.meta` en `Assets` y exige muestras y columnas destacadas exactas. Admite `Cadera(deg)` calculable con **ambos** lados según H-010. También prueba la variante H-045 y errores en datos temporales. PyYAML solo se necesita para este control. `verificar_contrato.py` ejecuta `dotnet run` con artefactos y archivos en un temporal aislado, compara constantes y CSV emitidos con el lector Python, prueba CSV legados y casos negativos, y ejecuta `comparar_sesiones.py`; no toca datos de usuario ni deja temporales.
 
 La importación del proyecto real, el auxiliar empaquetado y las pruebas físicas se verifican aparte según el cambio:
 
@@ -55,7 +56,7 @@ La importación del proyecto real, el auxiliar empaquetado y las pruebas física
 |---|---|
 | Arnés o presets | Prueba del comportamiento que cambió. Si se modifica una validación, comprobar también que un caso inválido falle. |
 | Escenas, scripts o perfiles de Unity | `.\init.ps1 -RequireUnity`, banco de perfiles en una copia aislada y resultado del recorrido afectado en el Editor. |
-| Comparación DTW o compatibilidad de CSV | `python .\tests\verificar_analizador.py`. Si se entrega un auxiliar actualizado, repetir con `--ejecutable`. |
+| Comparación DTW o compatibilidad de CSV | `python .\tests\verificar_analizador.py` y `python -B tests/verificar_contrato.py`. Si se entrega un auxiliar actualizado, repetir con `--ejecutable`. |
 | Firmware, enlace serial o montaje físico | Compilación para la placa afectada y mediciones del banco aplicable: puerto, nodos, muestras, descartes o ángulos, según los criterios de la tarea. |
 | Distribuible de Windows | Build en copia limpia y [prueba del ejecutable e instalador](#distribuible-de-windows). |
 
@@ -135,7 +136,7 @@ El banco crea una copia de Unity con PlayerPrefs independientes. El simulador re
 
 En cada `captura-*.log`, los dos `PASS` de H-034 verifican el cambio del único segmento faltante y el vencimiento de la señal con el puerto abierto, y la actualización de las asignaciones al regresar de Ejes. `-OmitirMontaje` también omite el caso de pérdida de orientación con un montaje aplicado.
 
-`continuidad-toma.log` registra `VerificarContinuidadToma.Ejecutar`, que se ejecuta sin escena antes de perfiles. Verifica los límites de pausa y brecha, el avance de lecturas válidas, la pérdida de orientación, el punto de corte y el motivo ante pérdidas selectivas, simultáneas y empatadas.
+`continuidad-toma.log` registra `VerificarContinuidadToma.Ejecutar`, que se ejecuta sin escena antes de perfiles. Verifica los límites de pausa y brecha, el avance de lecturas válidas, la pérdida de orientación, el punto de corte y el motivo ante pérdidas selectivas, simultáneas y empatadas. En CI, `VerificarLogicaPura.Ejecutar` añade las pruebas puras de contrato, esquema y ángulos, cabecera, `TomaCsv` y `ReglasPerfilEjercicio`, sin Editor, avatar ni hardware.
 
 `trabajo-comparacion.log` registra la prueba de orquestación DTW sin abrir Comparación. Invoca `TrabajoComparacion` con rutas y bytes de CSV, fuerza el respaldo con el analizador Python real y verifica el reporte, las similitudes y los errores por fila. Comprueba además que un nombre embebido inválido no alcanza un archivo preexistente y que cancelar durante un diagnóstico descarta el resultado y limpia el temporal. El mismo banco ejecuta esta prueba antes de cargar las escenas, también sin `-VerificarOverlayComparacion`.
 
@@ -171,7 +172,7 @@ Para H-044, combina `-VerificarOverlayInicio -VerificarOverlayCaptura -Verificar
 
 En el Player Windows x64, repite el selector nativo y pulsa F11 dos veces, comprobando los modos efectivos y el foco. Registra `GetDpiForWindow` para el HWND de Unity y el tamaño cliente junto a `Screen.width`/`Screen.height`. Si el HWND no es consciente de DPI, mide el monitor desde un proceso consciente de DPI y registra la relación entre el tamaño virtualizado y el físico. El entorno Windows debe estar realmente al 125 % (120 DPI) o al 150 % (144 DPI); cambiar la resolución del Game View o el contexto de lectura de DPI por sí solo no cambia el escalado.
 
-Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos.
+Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos. Para el contrato versionado y la comparación C#–Python, ejecuta `python -B tests\verificar_contrato.py`; requiere `dotnet` en `PATH` y las dependencias del analizador.
 
 ### Variante de ejercicio por datos (H-045)
 
