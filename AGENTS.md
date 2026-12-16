@@ -28,6 +28,8 @@ Después de restaurar, abre `Tesis Unity/` con Unity Hub y el Editor de `Project
 
 ## Arnés de trabajo (leer primero)
 
+Para preguntas sobre decisiones, evidencia o límites de SINCO, empieza en la [wiki del proyecto](docs/wiki/index.md). Su [esquema de mantenimiento](docs/wiki/AGENTS.md) explica cuándo actualizarla. El backlog y los informes de verificación conservan su función en el arnés.
+
 Este workspace usa un arnés adaptado de `ejemplo-harness-subagentes-main`:
 
 | Archivo | Rol |
