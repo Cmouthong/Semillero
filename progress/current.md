@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-058 cerrada localmente: [controles de calidad](../docs/verification.md#ci-y-evidencia-por-área), [implementación](impl_H-058.md) y [revisión aprobada](review_H-058.md). Comprobar integración y CI de `main` antes de la siguiente entrega: retrospectivas y mantenimiento del conocimiento.
+- **Sin tarea activa.** H-059 cierra las seis tareas del arnés: [retrospectiva](../docs/wiki/lecciones-del-arnes.md), [implementación](impl_H-059.md) y [revisión aprobada](review_H-059.md). En el próximo [corte](../docs/harness.md#retrospectiva), comprobar el uso del verificador de navegación.
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

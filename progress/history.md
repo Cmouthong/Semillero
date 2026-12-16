@@ -329,3 +329,8 @@
 ## 2026-12-16 - Controles automáticos de calidad (H-058)
 
 - El arnés rechaza IDs inválidos y bloqueos sin causa. La CI añade referencias de ejercicios y continuidad C# sin Editor. En copias aisladas se detectaron un CSV ausente, una columna incorrecta y una regresión en el límite de 250 ms. Pasaron cinco suites y el preflight estático de Unity. [Implementación](impl_H-058.md) · [Revisión aprobada](review_H-058.md).
+
+## 2026-12-16 - Primera retrospectiva H-054–H-058 (H-059)
+
+- Sin acción anterior. Los [informes del tramo](../docs/wiki/lecciones-del-arnes.md) muestran comprobaciones de enlaces repetidas. Se incorporó `python -B tests/verificar_wiki.py` a CI para comprobar rutas, anclas e índice. [Implementación](impl_H-059.md) · [Revisión aprobada](review_H-059.md).
+- En el próximo corte (5–10 entregas o antes por incidente o release), el líder contrastará los informes de cambios de la wiki con la CI: ¿bastó el comando común sin rehacer scripts de navegación? Si no hubo cambios, el efecto queda sin medir. La pertinencia de las fuentes sigue requiriendo lectura.

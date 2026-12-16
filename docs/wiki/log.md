@@ -4,3 +4,9 @@
 
 - Se creó el [índice](index.md) y se sintetizaron la [arquitectura](../architecture.md), el [flujo de SINCO](../app_flow.md), los informes [H-048](../../progress/impl_H-048.md), [H-049](../../progress/impl_H-049.md), [H-051](../../progress/impl_H-051.md) y [H-053](../../progress/impl_H-053.md), el [protocolo de precisión](../protocolo-precision-angular.md) y el [plan de usabilidad](../plan-usabilidad-frontend.md).
 - Páginas: [Captura y diagnóstico](captura-y-diagnostico.md), [Comparación angular](comparacion-angular.md) y [Validación y distribución](validacion-y-distribucion.md). Las conclusiones se basan en los informes rastreados; no se reabrieron los artefactos locales ni se repitieron los ensayos.
+
+## [2026-12-16] ingesta | Retrospectiva del arnés
+
+- Fuentes: informes de implementación [H-054](../../progress/impl_H-054.md), [H-055](../../progress/impl_H-055.md), [H-056](../../progress/impl_H-056.md), [H-057](../../progress/impl_H-057.md) y [H-058](../../progress/impl_H-058.md).
+- Revisiones: [H-054](../../progress/review_H-054.md), [H-055](../../progress/review_H-055.md), [H-056](../../progress/review_H-056.md), [H-057](../../progress/review_H-057.md) y [H-058](../../progress/review_H-058.md).
+- Páginas: [Lecciones del arnés](lecciones-del-arnes.md) e [índice](index.md). Se identificó una comprobación repetida y se delimitó qué evidencia requiere lectura humana.

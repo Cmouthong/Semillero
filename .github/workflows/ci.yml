@@ -37,6 +37,8 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: tests/requirements-analizador.txt
+      - name: Verificar enlaces e índice de la wiki
+        run: python -B tests/verificar_wiki.py
       - name: Instalar dependencias del analizador
         run: |
           python -m pip install pip==25.3

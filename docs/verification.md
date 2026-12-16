@@ -36,9 +36,10 @@ try {
 }
 ```
 
-**`analizador` (Linux).** Comprueba referencias de perfiles y ejecuta la suite de CSV, DTW, gráficas e informes. Para repetirlo en un entorno virtual limpio de Python 3.13:
+**`analizador` (Linux).** Comprueba la [navegación de la wiki](#navegación-de-la-wiki), las referencias de perfiles y la suite de CSV, DTW, gráficas e informes. Para repetirlo en un entorno virtual limpio de Python 3.13:
 
 ```powershell
+python -B tests/verificar_wiki.py
 python -m pip install pip==25.3
 python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt PyYAML==6.0.2
 $env:MPLBACKEND = 'Agg'
@@ -59,6 +60,12 @@ La importación del proyecto real, el auxiliar empaquetado y las pruebas física
 | Distribuible de Windows | Build en copia limpia y [prueba del ejecutable e instalador](#distribuible-de-windows). |
 
 En el informe de revisión, asocia cada criterio de aceptación a un comando u observación y su resultado. Indica qué quedó sin verificar y por qué. Cuando la prueba use telemetría sintética, deja explícito qué parte del recorrido se ejercitó. Para citar CI como evidencia, enlaza una ejecución del mismo commit.
+
+### Navegación de la wiki
+
+Ejecuta `python -B tests/verificar_wiki.py` desde la raíz. Solo usa la biblioteca estándar. Recorre los `.md` de `docs/wiki/`, comprueba los destinos relativos dentro del repositorio y exige un enlace directo desde `index.md` a cada otra página. Una wiki temporal prueba rutas codificadas, anclas locales y externas a la wiki, destinos ausentes o fuera del árbol, anclas rotas y páginas sin entrada.
+
+El control reconoce enlaces Markdown en línea `[texto](ruta#ancla)` y títulos simples con `#` a `######`, incluidas tildes y repeticiones. No consulta URL externas ni interpreta todo Markdown (referencias indirectas, HTML o títulos complejos). La [revisión de fuentes](wiki/AGENTS.md#revisar) comprueba esos formatos, vigencia, cifras y alcance de las conclusiones.
 
 ## Todos los tests
 
