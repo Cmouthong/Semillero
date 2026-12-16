@@ -63,6 +63,8 @@ $required = @(
     'scripts\capturar_preset_ejes.ps1',
     'scripts\presets_ejes.ps1',
     'scripts\unity_preflight.ps1',
+    'scripts\backlog.ps1',
+    'tests\test_backlog.ps1',
     'tests\test_presets.ps1',
     'tests\test_unity_preflight.ps1',
     'tests\run_all.ps1',
@@ -86,45 +88,11 @@ Write-Section "2. feature_list.json"
 $featurePath = Join-Path $root 'feature_list.json'
 if (Test-Path $featurePath) {
     try {
-        $fl = Get-Content $featurePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $features = @($fl.features)
-        if ($features.Count -eq 0) {
-            Write-Fail "feature_list.json no tiene features."
-        }
-        else {
-            $valid = @('pending', 'in_progress', 'done', 'blocked')
-            $ids = @{}
-            $inProgress = 0
-            foreach ($f in $features) {
-                if ([string]::IsNullOrWhiteSpace($f.id)) { Write-Fail "Feature sin id."; continue }
-                if ($ids.ContainsKey($f.id)) { Write-Fail "ID duplicado: $($f.id)" }
-                $ids[$f.id] = $true
-                if ($valid -notcontains $f.status) {
-                    Write-Fail "Estado invalido en $($f.id): $($f.status)"
-                }
-                if ($f.status -eq 'in_progress') { $inProgress++ }
-                if ($f.status -eq 'blocked' -and [string]::IsNullOrWhiteSpace($f.blocked_by)) {
-                    Write-Warn "$($f.id) esta blocked sin blocked_by."
-                }
-                $acceptance = $f.acceptance
-                if ($acceptance -isnot [array] -or $acceptance.Count -eq 0) {
-                    Write-Fail "$($f.id): acceptance debe ser un array no vacio."
-                    continue
-                }
-                foreach ($criterion in $acceptance) {
-                    if ($criterion -isnot [string] -or [string]::IsNullOrWhiteSpace($criterion)) {
-                        Write-Fail "$($f.id): acceptance solo admite cadenas no blancas."
-                        break
-                    }
-                }
-            }
-            if ($inProgress -gt 1) {
-                Write-Fail "Hay $inProgress features in_progress; maximo 1."
-            }
-            else {
-                Write-Ok "$($features.Count) features; in_progress=$inProgress"
-            }
-        }
+        . (Join-Path $root 'scripts\backlog.ps1')
+        $fl = Get-Content $featurePath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        Assert-Backlog $fl
+        $inProgress = @($fl.features | Where-Object status -eq 'in_progress').Count
+        Write-Ok "$($fl.features.Count) features; in_progress=$inProgress"
     }
     catch {
         Write-Fail "feature_list.json invalido: $($_.Exception.Message)"

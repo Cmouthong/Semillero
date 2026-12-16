@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-057 cerrada localmente: [contribución](../CONTRIBUTING.md), [implementación](impl_H-057.md) y [revisión aprobada](review_H-057.md). Comprobar integración y CI de `main` antes de la siguiente entrega: verificaciones automáticas de calidad.
+- **Sin tarea activa.** H-058 cerrada localmente: [controles de calidad](../docs/verification.md#ci-y-evidencia-por-área), [implementación](impl_H-058.md) y [revisión aprobada](review_H-058.md). Comprobar integración y CI de `main` antes de la siguiente entrega: retrospectivas y mantenimiento del conocimiento.
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

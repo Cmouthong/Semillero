@@ -14,27 +14,39 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 
 - PowerShell 5.1+.
 - Archivos base del arnés.
-- `feature_list.json` bien formado, IDs únicos, al menos un criterio de aceptación no vacío por feature y máximo una feature `in_progress`.
+- `feature_list.json` bien formado, IDs únicos `H-###` (tres dígitos ASCII), estados válidos, causa textual no blanca en `blocked_by` para `blocked`, criterios de aceptación no vacíos y máximo una feature `in_progress`.
 - `presets/presets_ejes.json` con 13 slots y ejercicios de 6 slots.
-- `tests/run_all.ps1` ejecuta las pruebas de presets, de verificación estática de Unity y de preparación del avatar.
+- `tests/run_all.ps1` ejecuta las pruebas de backlog (incluidos casos inválidos en memoria), presets, verificación estática de Unity y preparación del avatar.
 - Presencia de `Tesis.exe`, `arduino-cli`, COM3 y COM6 (solo advertencias).
 
 ## CI y evidencia por área
 
-[GitHub Actions](../.github/workflows/ci.yml) ejecuta la verificación base en Windows y la suite del analizador en Linux para cada `push` y `pull_request`. Para reproducir la verificación base desde la raíz del repositorio:
+[GitHub Actions](../.github/workflows/ci.yml) ejecuta dos jobs en cada `push` y `pull_request`. Antes de fusionar, comprueba ambos sobre la última versión de la PR. Ninguno requiere Editor, avatar ni sensores.
+
+**`harness` (Windows).** Ejecuta la base y después compila `ContinuidadToma.cs` del proyecto junto con `VerificarContinuidadToma.cs`. Reproduce el segundo paso con el SDK .NET 10 o 11 (CI instala 10; el proyecto usa la versión mayor del SDK activo). `init.ps1` no instala ni requiere este SDK.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1
+$salida = Join-Path $env:TEMP ([guid]::NewGuid())
+try {
+    dotnet run --project tests/ContinuidadToma.csproj --artifacts-path $salida
+    if ($LASTEXITCODE) { throw 'Fallo de continuidad' }
+} finally {
+    if (Test-Path $salida) { Remove-Item -LiteralPath $salida -Recurse -Force }
+}
 ```
 
-El segundo job verifica CSV, DTW, gráficas e informes con Python 3.13, sin Unity ni hardware. Para repetirlo en un entorno virtual limpio de Python 3.13:
+**`analizador` (Linux).** Comprueba referencias de perfiles y ejecuta la suite de CSV, DTW, gráficas e informes. Para repetirlo en un entorno virtual limpio de Python 3.13:
 
 ```powershell
 python -m pip install pip==25.3
-python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt
+python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt PyYAML==6.0.2
 $env:MPLBACKEND = 'Agg'
+python -B tests/verificar_referencias.py
 python -B tests/verificar_analizador.py
 ```
+
+El control estático lee los `.asset` de `Resources/PerfilesEjercicio`, resuelve `referenciaCsv` por GUID de `.csv.meta` en `Assets` y exige muestras y columnas destacadas exactas. Admite `Cadera(deg)` calculable con **ambos** lados según H-010. También prueba la variante H-045 y errores en datos temporales. PyYAML solo se necesita para este control.
 
 La importación del proyecto real, el auxiliar empaquetado y las pruebas físicas se verifican aparte según el cambio:
 

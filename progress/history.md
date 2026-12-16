@@ -325,3 +325,7 @@
 ## 2026-12-16 - Especificaciones y GitHub Flow (H-057)
 
 - [Contribuir](../CONTRIBUTING.md) enlaza las plantillas de incidencias y PR. El [arnés](../docs/harness.md) distingue cierre local, integración y CI. Se comprobaron las rutas directa, funcional y externa, la respuesta ante CI fallida y 121 referencias locales en un clon aislado. [Implementación](impl_H-057.md) · [Revisión aprobada](review_H-057.md).
+
+## 2026-12-16 - Controles automáticos de calidad (H-058)
+
+- El arnés rechaza IDs inválidos y bloqueos sin causa. La CI añade referencias de ejercicios y continuidad C# sin Editor. En copias aisladas se detectaron un CSV ausente, una columna incorrecta y una regresión en el límite de 250 ms. Pasaron cinco suites y el preflight estático de Unity. [Implementación](impl_H-058.md) · [Revisión aprobada](review_H-058.md).

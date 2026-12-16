@@ -11,12 +11,17 @@ jobs:
   harness:
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verificar el arnes
         shell: powershell
         run: .\init.ps1
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verificar continuidad sin Editor
+        run: dotnet run --project tests/ContinuidadToma.csproj --artifacts-path "$env:RUNNER_TEMP/continuidad"
 
   analizador:
     runs-on: ubuntu-24.04
@@ -24,7 +29,7 @@ jobs:
     env:
       MPLBACKEND: Agg
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
@@ -35,6 +40,8 @@ jobs:
       - name: Instalar dependencias del analizador
         run: |
           python -m pip install pip==25.3
-          python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt
+          python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt PyYAML==6.0.2
+      - name: Verificar referencias de perfiles
+        run: python -B tests/verificar_referencias.py
       - name: Verificar CSV y DTW
         run: python -B tests/verificar_analizador.py
