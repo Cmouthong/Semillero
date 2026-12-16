@@ -334,3 +334,7 @@
 
 - Sin acción anterior. Los [informes del tramo](../docs/wiki/lecciones-del-arnes.md) muestran comprobaciones de enlaces repetidas. Se incorporó `python -B tests/verificar_wiki.py` a CI para comprobar rutas, anclas e índice. [Implementación](impl_H-059.md) · [Revisión aprobada](review_H-059.md).
 - En el próximo corte (5–10 entregas o antes por incidente o release), el líder contrastará los informes de cambios de la wiki con la CI: ¿bastó el comando común sin rehacer scripts de navegación? Si no hubo cambios, el efecto queda sin medir. La pertinencia de las fuentes sigue requiriendo lectura.
+
+## 2026-12-16 - Evaluación arquitectónica y prioridades deportivas (H-060)
+
+- Revisión `a21712d` leída sin ejecutar Unity, hardware ni usuarios. La deuda principal es el coste de cambiar: contrato de sesión/análisis duplicado entre C# y Python, lógica C# pura sin compilar ni probar en CI, y UI híbrida escena+código con monolitos. Se priorizaron H-061 (habilitador de contrato y pruebas puras), H-062 (primera funcionalidad deportiva: repeticiones, fases y tempo), H-063 (ROM y simetría), H-067 (UI/preferencias), H-064 (historial), H-066 (informe) y H-065 (objetivos por perfil, condicionado a H-047/H-050). [Evaluación](../docs/evaluacion-arquitectura.md) · [Síntesis](../docs/wiki/salud-arquitectonica.md) · [Implementación](impl_H-060.md) · [Revisión aprobada](review_H-060.md).

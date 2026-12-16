@@ -10,3 +10,8 @@
 - Fuentes: informes de implementación [H-054](../../progress/impl_H-054.md), [H-055](../../progress/impl_H-055.md), [H-056](../../progress/impl_H-056.md), [H-057](../../progress/impl_H-057.md) y [H-058](../../progress/impl_H-058.md).
 - Revisiones: [H-054](../../progress/review_H-054.md), [H-055](../../progress/review_H-055.md), [H-056](../../progress/review_H-056.md), [H-057](../../progress/review_H-057.md) y [H-058](../../progress/review_H-058.md).
 - Páginas: [Lecciones del arnés](lecciones-del-arnes.md) e [índice](index.md). Se identificó una comprobación repetida y se delimitó qué evidencia requiere lectura humana.
+
+## [2026-12-16] ingesta | Evaluación arquitectónica y prioridades deportivas
+
+- Fuentes: [evaluación arquitectónica](../evaluacion-arquitectura.md), [plan de calidad](../plan-calidad-arquitectura.md), [plan de usabilidad](../plan-usabilidad-frontend.md), [arquitectura](../architecture.md), [backlog](../../feature_list.json), [CI](../../.github/workflows/ci.yml), [manual de cálculo y análisis](../../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) e [informe de implementación de H-060](../../progress/impl_H-060.md).
+- Páginas: [Salud arquitectónica y prioridades deportivas](salud-arquitectonica.md) e [índice](index.md). La síntesis evalúa la revisión `a21712d` mediante lectura de código, documentos y CI, sin ejecutar Unity, hardware ni sesiones con usuarios; declara además las dependencias pendientes de H-047 y H-050.

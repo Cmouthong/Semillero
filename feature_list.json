@@ -822,6 +822,110 @@
         "Se aplica una primera retrospectiva de H-054 a H-058 con fuentes, una mejora comprobable y límites; la wiki enlaza la síntesis reutilizable y registra el cambio sin duplicar contratos ni estados.",
         "La CI comprueba sin red enlaces relativos e índice de la wiki con casos válidos e inválidos aislados. Se documenta cómo reproducir el control y qué requiere juicio humano. Pasan init.ps1 y las pruebas del área."
       ]
+    },
+    {
+      "id": "H-060",
+      "title": "Evaluar la arquitectura y priorizar las próximas funcionalidades deportivas",
+      "area": "docs",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/evaluacion-arquitectura.md", "docs/wiki/salud-arquitectonica.md", "progress/impl_H-060.md", "progress/review_H-060.md"],
+      "acceptance": [
+        "La evaluación describe módulos, interfaces, datos y acoplamientos con evidencia rastreada, distingue observado de inferido y declara límites: sin ejecución de Unity, hardware ni usuarios.",
+        "La deuda técnica se prioriza por impacto en el cambio y se vincula a recomendaciones concretas; las funcionalidades deportivas se ordenan con dependencias, riesgo y criterios observables sin añadir carga externa ni ciclismo.",
+        "La wiki enlaza la síntesis reutilizable, el backlog registra H-060 y las siguientes funcionalidades como pendientes, y pasan init.ps1 y los controles aplicables."
+      ]
+    },
+    {
+      "id": "H-061",
+      "title": "Definir el contrato de sesión y probar la lógica pura C# en CI",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md", "docs/architecture.md"],
+      "acceptance": [
+        "El contrato de sesión y análisis queda documentado y versionado: cabeceras CSV admitidas, columnas angulares, SinCargaExterna, .diagnostico.json y campos JSON del analizador; una prueba de contrato comprueba que el escritor C# y el lector Python aceptan el mismo conjunto sin romper CSV legados.",
+        "La lógica pura de captura y análisis (al menos esquema y ángulos, perfiles y continuidad) se compila y prueba con dotnet en CI sin Editor, avatar ni hardware; los casos negativos se comprueban en copias aisladas.",
+        "Las escenas y flujos existentes conservan sus contratos y pasan init.ps1, las suites actuales y el preflight estático; no se mueven carpetas ni se añade un contenedor global sin necesidad."
+      ]
+    },
+    {
+      "id": "H-062",
+      "title": "Detectar repeticiones, fases y tempo en los cinco ejercicios de fuerza",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "Un módulo de análisis independiente de la UI recibe un CSV y la definición del perfil (articulación principal y fases) y devuelve repeticiones, inicio, fin, duración y tempo por repetición; no modifica la similitud DTW ni exige cambiar la captura.",
+        "Press banca plano, press banca inclinado, press de hombros de pie, sentadilla y peso muerto declaran su articulación principal por datos; un perfil sin esa definición conserva el comportamiento actual y muestra cobertura insuficiente.",
+        "Casos sintéticos con tres repeticiones, pausa, repetición parcial y señal parcial producen el conteo y los avisos esperados; el resultado JSON amplía campos opcionales y el reporte y Resultados los muestran sin romper el respaldo Python ni el auxiliar anterior."
+      ]
+    },
+    {
+      "id": "H-063",
+      "title": "Medir rango de movimiento y simetría bilateral por repetición",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "Por repetición se informa el rango de movimiento (mínimo, máximo y amplitud) de las articulaciones comparables y la diferencia bilateral cuando ambos lados tienen señal; las series ausentes se informan sin inventar valores.",
+        "Casos sintéticos simétrico, asimétrico y con un solo lado verifican los cálculos y la cobertura; el puntaje de similitud DTW no cambia.",
+        "El reporte y Resultados identifican las métricas como descriptivas, no como evaluación técnica o de seguridad, y muestran su procedencia y límites de cobertura."
+      ]
+    },
+    {
+      "id": "H-064",
+      "title": "Conservar un historial local de sesiones y mostrar progreso",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "Un índice local versionado y reconstruible registra sesiones por perfil, fecha, condición sin carga, duración, similitud, cobertura y métricas disponibles; tolera archivos ausentes o corruptos sin perder el resto.",
+        "La interfaz permite ver sesiones por perfil y comparar la evolución de similitud, repeticiones y rango de movimiento; no exige conexión, no sube datos y no modifica CSV, diagnósticos ni PNG existentes.",
+        "Las sesiones antiguas sin métricas nuevas se listan con los datos disponibles; una copia aislada con registros y preferencias de prueba verifica el recorrido sin tocar datos del usuario."
+      ]
+    },
+    {
+      "id": "H-065",
+      "title": "Aplicar objetivos angulares por perfil en la superposición de Captura",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "El perfil puede declarar rangos objetivo opcionales por articulación y fase; sin rangos, la superposición conserva el comportamiento actual.",
+        "La superposición usa los rangos del perfil seleccionado y distingue ausencia de señal y cobertura; no introduce fórmulas de ángulo nuevas ni cambia el CSV.",
+        "El editor valida los rangos y la interfaz aclara que es una guía configurable, no una evaluación de seguridad; la calibración física (H-050) y la validación con usuarios (H-047) siguen siendo límites explícitos."
+      ]
+    },
+    {
+      "id": "H-066",
+      "title": "Exportar un informe de sesión para entrenador o revisión",
+      "area": "unity",
+      "priority": 3,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "Genera un informe autocontenido y sin red con similitud, cobertura, duraciones, repeticiones, rango de movimiento, simetría, procedencia y límites; marca demostraciones y datos parciales.",
+        "Funciona con el analizador Python y el auxiliar autónomo, conserva los PNG y CSV originales y no exige dependencias nuevas no empaquetadas.",
+        "Una prueba con sesión sintética y con CSV legado verifica el contenido y que un fallo del informe no impide la comparación ni el acceso a los artefactos existentes."
+      ]
+    },
+    {
+      "id": "H-067",
+      "title": "Consolidar la composición de UI y el acceso a preferencias",
+      "area": "unity",
+      "priority": 2,
+      "status": "pending",
+      "refs": ["docs/evaluacion-arquitectura.md"],
+      "acceptance": [
+        "La construcción dinámica de UI se limita a listas y estados variables; la disposición estable vive en prefabs o escenas o en un único compositor compartido, sin coordenadas duplicadas entre escenas y scripts.",
+        "Los estilos, el foco y los estados de botón se reutilizan desde un único módulo; las vistas pasan los recorridos de foco y layout existentes en 640 x 480, 1536 x 864 y 3840 x 1080.",
+        "Las claves de PlayerPrefs se centralizan en un adaptador con valores por defecto y pruebas en una clave aislada; las preferencias del usuario no se tocan y se conserva la compatibilidad de H-020."
+      ]
     }
   ]
 }

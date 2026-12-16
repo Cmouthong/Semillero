@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-059 cierra las seis tareas del arnés: [retrospectiva](../docs/wiki/lecciones-del-arnes.md), [implementación](impl_H-059.md) y [revisión aprobada](review_H-059.md). En el próximo [corte](../docs/harness.md#retrospectiva), comprobar el uso del verificador de navegación.
+- **Sin tarea activa.** H-060 cerrada: [evaluación arquitectónica](../docs/evaluacion-arquitectura.md), [síntesis en la wiki](../docs/wiki/salud-arquitectonica.md), [implementación](impl_H-060.md) y [revisión aprobada](review_H-060.md). Siguiente candidato P1: H-061 (contrato de sesión y lógica pura C# en CI) y después H-062 (repeticiones, fases y tempo); H-067 (UI y preferencias) en paralelo. H-061 a H-067 quedan pendientes en el [backlog](../feature_list.json).
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

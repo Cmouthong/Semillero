@@ -120,6 +120,7 @@ Un asset no puede variar el número de seis slots, añadir un slot o hueso fuera
 ## Referencias de trabajo
 
 - [Plan incremental de calidad y arquitectura](plan-calidad-arquitectura.md): prioridades ISO/IEC 25010, secuencia de cambios y criterios para proteger el flujo de captura y comparación.
+- [Evaluación arquitectónica y prioridades deportivas](evaluacion-arquitectura.md): mapa de módulos, deuda técnica priorizada, funcionalidades H-061–H-067 y secuencia recomendada sobre la revisión `a21712d`.
 - [Verificación y evidencia](verification.md): comprobaciones estáticas, banco aislado, suite DTW y criterios de cierre.
 - [Traslado en Windows](traslado-unity.md): recursos de la copia USB y protocolo pendiente del sensor #4.
 - [Manuales y archivos históricos](manuales/README.md): contexto de las entregas anteriores y enlaces a las guías vigentes.
