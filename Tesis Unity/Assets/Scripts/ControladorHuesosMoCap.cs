@@ -111,9 +111,9 @@ public class ControladorHuesosMoCap : MonoBehaviour
         CalcularEjesHingeRodillaYCodo();
         CargarConfiguracionDesdeSO();
 
-        // Desactivar cualquier superposición de arcos o números de ángulos si existiera en el avatar
+        // Las superposiciones del avatar se desactivan salvo la guía optativa de Captura.
         var superposicionExistente = GetComponent<SuperposicionAngulosArticulares>();
-        if (superposicionExistente != null)
+        if (superposicionExistente != null && !superposicionExistente.UsaGuiaDePerfil)
         {
             superposicionExistente.mostrar = false;
             superposicionExistente.mostrarBotonUI = false;

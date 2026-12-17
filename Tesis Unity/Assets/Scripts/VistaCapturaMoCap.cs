@@ -76,6 +76,23 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     private CanvasGroup navegacionLista;
     private CanvasGroup navegacionReintento;
 
+    private SuperposicionAngulosArticulares superposicionGuia;
+    private RectTransform panelMontaje;
+    private RectTransform panelGuia;
+    private Button alternarGuia;
+    private Button elegirFase;
+    private Button paginaGuia;
+    private FaseGuiaAngular[] fasesGuia;
+    private int indiceFase;
+    private int primeraFilaGuia;
+    private IReadOnlyList<RangoGuiaAngular> rangosGuia;
+    private RangoGuiaAngular[] rangosFase = Array.Empty<RangoGuiaAngular>();
+    private readonly TMP_Text[] resumenObjetivos = new TMP_Text[2];
+    private readonly TMP_Text[] rangoObjetivos = new TMP_Text[2];
+    private readonly TMP_Text[] lecturaObjetivos = new TMP_Text[2];
+    private readonly (SuperposicionAngulosArticulares.CoberturaGuia cobertura, int valor)?[] lecturasMostradas =
+        new (SuperposicionAngulosArticulares.CoberturaGuia, int)?[2];
+
     internal TMP_Text EstadoSesion { get; private set; }
     internal Button Comparar { get; private set; }
     internal Selectable FocoPreparacion => configuracion.inputPuertoCOM;
@@ -105,6 +122,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
     private void LateUpdate()
     {
+        MostrarPanelGuia();
         if (configuracion != null && FocoCapturaMoCap.TabPulsado(out bool retroceder))
             FocoCapturaMoCap.RecorrerTab(retroceder, OrdenTab());
     }
@@ -146,6 +164,9 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             yield return sensibilidad;
             yield return botonesVentana[1];
             yield return calibrar;
+            yield return alternarGuia;
+            yield return elegirFase;
+            yield return paginaGuia;
             yield return reintentarCaptura;
             foreach (var sensor in listaCaptura.content.GetComponentsInChildren<Mostrar_dato>())
                 yield return sensor.botonDetalles;
@@ -376,6 +397,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         BotonVentana(vistas, 1, 8, 146, 140);
 
         var montaje = Caja(controlesCaptura, "Montaje de sensores", 0, 200, 156, 196, Superficie, 12);
+        panelMontaje = montaje;
         calibrar = NuevoBoton(montaje, "Calibrar montaje (C)", 8, 8, 140, 28, Tinta, Texto);
         calibrar.onClick.AddListener(solicitarCalibracion);
         Rotulo(montaje, "Ayuda de montaje", "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.",
@@ -433,6 +455,121 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         reiniciarCaptura = reiniciar;
 
         DetalleSensor(sesion);
+        ConstruirGuiaAngular(panel);
+    }
+
+    private void ConstruirGuiaAngular(RectTransform captura)
+    {
+        var perfil = configuracion.PerfilAplicado;
+        if (perfil == null) return;
+        if (!perfil.TryObtenerGuiaAngular(out rangosGuia, out string error))
+        {
+            Debug.LogWarning(error, perfil);
+            return;
+        }
+        if (rangosGuia.Count == 0) return;
+        var animador = grabador.animator != null ? grabador.animator : grabador.GetComponent<Animator>();
+        if (animador == null || !animador.isHuman) return;
+
+        var avatar = animador.gameObject;
+        superposicionGuia = avatar.GetComponent<SuperposicionAngulosArticulares>() ??
+            avatar.AddComponent<SuperposicionAngulosArticulares>();
+        superposicionGuia.ConfigurarGuia(captura.gameObject, grabador, rangosGuia);
+        superposicionGuia.GuiaActualizada += ActualizarLecturasGuia;
+        fasesGuia = new[] { FaseGuiaAngular.SinSeleccion }.Concat(
+            rangosGuia.Select(rango => rango.fase).Distinct().OrderBy(fase => fase)).ToArray();
+
+        alternarGuia = NuevoBoton(controlesCaptura, "Ángulos (F9)", 12, 435, 156, 27, Superficie, Texto);
+        alternarGuia.GetComponentInChildren<TMP_Text>().text = "Mostrar ángulos (F9)";
+        alternarGuia.onClick.AddListener(superposicionGuia.Alternar);
+        panelGuia = Caja(controlesCaptura, "Guía angular", 0, 200, 156, 227, Superficie, 12);
+        panelGuia.GetComponent<Image>().raycastTarget = true;
+        Rotulo(panelGuia, "Título de guía", "Guía configurable", 8, 4, 140, 23, 16, Texto);
+        Rotulo(panelGuia, "Alcance de guía", "No evalúa la técnica\nni la seguridad.", 8, 28, 140, 32, 12, Secundario);
+        elegirFase = NuevoBoton(panelGuia, "Elegir fase", 8, 63, 140, 25, Tinta, Texto);
+        elegirFase.onClick.AddListener(() =>
+        {
+            indiceFase = (indiceFase + 1) % fasesGuia.Length;
+            var fase = fasesGuia[indiceFase];
+            superposicionGuia.ElegirFase(fase);
+            elegirFase.GetComponentInChildren<TMP_Text>().text = indiceFase == 0 ? "Elegir fase" : $"Fase: {fase}  ›";
+            rangosFase = rangosGuia.Where(rango => rango.fase == fase).ToArray();
+            primeraFilaGuia = 0;
+            MostrarObjetivosGuia();
+        });
+        for (int i = 0; i < resumenObjetivos.Length; i++)
+        {
+            int y = 93 + 49 * i;
+            resumenObjetivos[i] = Rotulo(panelGuia, $"Objetivo angular {i + 1}", "", 8, y, 140, 16, 12, Texto);
+            var intervalo = Rotulo(panelGuia, $"Rango angular {i + 1}", "", 8, y + 16, 140, 16, 12, Texto);
+            intervalo.textWrappingMode = TextWrappingModes.NoWrap;
+            intervalo.overflowMode = TextOverflowModes.Overflow;
+            rangoObjetivos[i] = intervalo;
+            lecturaObjetivos[i] = Rotulo(panelGuia, $"Lectura angular {i + 1}", "", 8, y + 32, 140, 16, 11, Secundario);
+        }
+        paginaGuia = NuevoBoton(panelGuia, "Más objetivos", 8, 195, 140, 25, Tinta, Texto);
+        paginaGuia.onClick.AddListener(() =>
+        {
+            primeraFilaGuia += resumenObjetivos.Length;
+            if (primeraFilaGuia >= rangosFase.Length) primeraFilaGuia = 0;
+            MostrarObjetivosGuia();
+        });
+        MostrarObjetivosGuia();
+        panelGuia.gameObject.SetActive(false);
+    }
+
+    private void MostrarPanelGuia()
+    {
+        if (panelGuia == null || panelGuia.gameObject.activeSelf == superposicionGuia.mostrar) return;
+        bool mostrar = superposicionGuia.mostrar;
+        var foco = EventSystem.current?.currentSelectedGameObject;
+        var panelQueSeOculta = mostrar ? panelMontaje : panelGuia;
+        bool restaurarFoco = foco != null && foco.transform.IsChildOf(panelQueSeOculta);
+        panelMontaje.gameObject.SetActive(!mostrar);
+        panelGuia.gameObject.SetActive(mostrar);
+        alternarGuia.GetComponentInChildren<TMP_Text>().text = mostrar ? "Ocultar ángulos (F9)" : "Mostrar ángulos (F9)";
+        if (restaurarFoco) alternarGuia.Select();
+    }
+
+    private void MostrarObjetivosGuia()
+    {
+        for (int i = 0; i < resumenObjetivos.Length; i++)
+        {
+            int indice = primeraFilaGuia + i;
+            var rango = indice < rangosFase.Length ? rangosFase[indice] : null;
+            lecturasMostradas[i] = null;
+            lecturaObjetivos[i].text = "";
+            string nombre = rango == null ? "" : ContratoSesion.ColumnasAngulos[(int)rango.articulacion]
+                .Replace("_", " ").Replace("(deg)", "");
+            resumenObjetivos[i].text = rango != null ? nombre + " · Rango" :
+                indiceFase == 0 && i == 0 ? "Sin fase elegida" : "";
+            rangoObjetivos[i].text = rango != null ? rango.FormatearIntervalo() : "";
+        }
+        paginaGuia.gameObject.SetActive(rangosFase.Length > resumenObjetivos.Length);
+        if (paginaGuia.gameObject.activeSelf)
+        {
+            int paginas = (rangosFase.Length + resumenObjetivos.Length - 1) / resumenObjetivos.Length;
+            paginaGuia.GetComponentInChildren<TMP_Text>().text =
+                $"Más objetivos {primeraFilaGuia / resumenObjetivos.Length + 1}/{paginas}";
+        }
+    }
+
+    private void ActualizarLecturasGuia()
+    {
+        for (int i = 0; i < lecturaObjetivos.Length && primeraFilaGuia + i < rangosFase.Length; i++)
+        {
+            var (cobertura, valor) = superposicionGuia.LecturaGuia(rangosFase[primeraFilaGuia + i].articulacion);
+            var lectura = (cobertura, cobertura == SuperposicionAngulosArticulares.CoberturaGuia.Completa ? valor : 0);
+            if (lecturasMostradas[i] == lectura) continue;
+            lecturasMostradas[i] = lectura;
+            lecturaObjetivos[i].text = cobertura switch
+            {
+                SuperposicionAngulosArticulares.CoberturaGuia.Completa => $"Lectura: {valor}°",
+                SuperposicionAngulosArticulares.CoberturaGuia.Parcial => "Cobertura parcial",
+                SuperposicionAngulosArticulares.CoberturaGuia.SinGeometria => "Lectura no disponible",
+                _ => "Sin señal"
+            };
+        }
     }
 
     private void DetalleSensor(RectTransform sesion)
@@ -573,6 +710,11 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
     internal void MostrarResultadoMontaje(List<(string segmento, EstadoMontaje estado)> resultado)
     {
+        if (superposicionGuia != null && superposicionGuia.mostrar)
+        {
+            superposicionGuia.EstablecerVisible(false);
+            MostrarPanelGuia();
+        }
         var guardados = resultado?.Where(slot => slot.estado == EstadoMontaje.Guardado).ToArray();
         int cantidad = guardados?.Length ?? 0;
         resultadoMontaje.color = cantidad > 0 ? Accion : Alerta;

@@ -9,13 +9,14 @@ param(
     [switch]$OmitirMontaje,
     [switch]$VerificarVariante,
     [string]$AuxiliarActual,
-    [switch]$VerificarHistorial
+    [switch]$VerificarHistorial,
+    [switch]$VerificarGuiaAngular
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$banco = if ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
+$banco = if ($VerificarGuiaAngular) { 'H065' } elseif ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
 $scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\$banco-$id"
 $project = Join-Path $scratch 'Proyecto MoCap'
 $product = "MoCapHarnessH009_$id"
@@ -41,7 +42,7 @@ function Initialize-Banco {
     Copy-Item (Join-Path $PSScriptRoot 'DiagnosticoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\DiagnosticoSerieSimulado.cs')
     Copy-Item (Join-Path $PSScriptRoot 'VerificarHistorial.cs') (Join-Path $project 'Assets\Scripts\VerificarHistorial.cs')
     foreach ($script in @('VerificarPerfilEjercicio.cs', 'VerificarVarianteH045.cs',
-            'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs', 'VerificarVistaHistorial.cs')) {
+            'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs', 'VerificarVistaHistorial.cs', 'VerificarGuiaAngular.cs')) {
         Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $project "Assets\Editor\$script")
     }
 }
@@ -69,22 +70,36 @@ function Invoke-OverlayUnity([string[]]$arguments) {
     # A closed editor can leave scene-recovery state that opens a modal on the next inactive desktop.
     $temp = Join-Path $project 'Temp'
     if (Test-Path $temp) {
-        $dest = if ($VerificarHistorial) { $project } else { $scratch }
+        $dest = if ($VerificarHistorial -or $VerificarGuiaAngular) { $project } else { $scratch }
         Move-Item -LiteralPath $temp -Destination (Join-Path $dest ("Temp-" + [Guid]::NewGuid().ToString('N')))
     }
     & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments -TimeoutMs 220000
 }
 
-if ($VerificarVariante -or $VerificarHistorial) {
+function Disable-BancoVideo {
+    $video = Join-Path $project 'Assets\Scripts\GrabadorVideoMoCap.cs'
+    $content = [IO.File]::ReadAllText($video)
+    $pattern = 'void IniciarGrabacionVideo\(string timestamp = null\)\s*\{'
+    if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one video-start method.' }
+    $content = $content -replace $pattern, '$0
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0) return;'
+    [IO.File]::WriteAllText($video, $content, $utf8)
+}
+
+if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular) {
     $previousMplConfig = $env:MPLCONFIGDIR
     try {
         if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion -or
-            ($VerificarVariante -and $VerificarHistorial)) {
-            throw 'Run variant, history and general overlays separately.'
+            (@(@($VerificarVariante, $VerificarHistorial, $VerificarGuiaAngular) | Where-Object { $_ }).Count -gt 1)) {
+            throw 'Run variant, history, angular guide and general overlays separately.'
         }
         Initialize-Banco
         $env:MPLCONFIGDIR = Join-Path $project '.matplotlib'
-        if ($VerificarHistorial) {
+        if ($VerificarHistorial -or $VerificarGuiaAngular) {
+            if ($VerificarGuiaAngular) { Disable-BancoVideo }
+            $recorrido = if ($VerificarGuiaAngular) { 'guia-angular' } else { 'historial' }
+            $argRecorrido = if ($VerificarGuiaAngular) { '-mocapGuiaAngular' } else { '-mocapHistorial' }
+            $marca = if ($VerificarGuiaAngular) { '[H-065] PASS Guia angular' } else { '[H-064] PASS Historial' }
             # No search database exists in the new copy. Avoid indexing it on Editor startup.
             $userSettings = Join-Path $project 'UserSettings'
             New-Item $userSettings -ItemType Directory -Force | Out-Null
@@ -93,16 +108,16 @@ if ($VerificarVariante -or $VerificarHistorial) {
             $import = Invoke-Unity 'importar' @('-quit')
             if (Select-String -LiteralPath $import -Pattern $exception -Quiet) { throw "Exception in $import" }
             foreach ($size in @('640x480', '1536x864', '3840x1080')) {
-                $log = Join-Path $scratch "historial-$size.log"
+                $log = Join-Path $scratch "$recorrido-$size.log"
                 $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"",
-                    '-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', '-mocapHistorial',
+                    '-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', $argRecorrido,
                     '-mocapInicioOverlay', $size)
                 $code = Invoke-OverlayUnity $arguments
                 if ($code -ne 0 -or (Select-String -LiteralPath $log -Pattern $exception -Quiet) -or
-                    !(Select-String -LiteralPath $log -Pattern "[H-064] PASS Historial $size" -SimpleMatch -Quiet)) {
-                    throw "History $size failed (Unity exit $code). See $log"
+                    !(Select-String -LiteralPath $log -Pattern "$marca $size" -SimpleMatch -Quiet -Encoding UTF8)) {
+                    throw "$recorrido $size failed (Unity exit $code). See $log"
                 }
-                Write-Host "[H-064] PASS Historial $size"
+                Write-Host "$marca $size"
             }
             return
         }
@@ -145,12 +160,9 @@ Copy-Item (Join-Path $PSScriptRoot 'VerificarPresentacionSensores.cs') (Join-Pat
 Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts\VerificarTrabajoComparacion.cs')
 
 # The CSV path is tested in headless mode without frame rendering or video encoding.
+Disable-BancoVideo
 $video = Join-Path $project 'Assets\Scripts\GrabadorVideoMoCap.cs'
 $content = [IO.File]::ReadAllText($video)
-$pattern = 'void IniciarGrabacionVideo\(string timestamp = null\)\s*\{'
-if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one video-start method.' }
-$content = $content -replace $pattern, '$0
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0) return;'
 $pattern = 'void FinalizarVideo\(string idSesion\)\s*\{'
 if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one video-finalization method.' }
 $content = $content -replace $pattern, '$0

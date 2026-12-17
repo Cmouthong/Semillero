@@ -73,7 +73,11 @@ public static partial class VerificarPerfilEjercicio
     {
         Exigir(Application.productName.StartsWith("MoCapHarnessH009", StringComparison.Ordinal) &&
             Environment.GetCommandLineArgs().Contains("-mocapPerfilTest"), "La prueba requiere una copia aislada sin puerto serie.");
-        if (HistorialH064)
+        if (GuiaAngularH065)
+        {
+            PrepararGuiaAngularH065();
+        }
+        else if (HistorialH064)
         {
             PlayerPrefs.DeleteAll();
             PlayerPrefs.SetString("MoCap_COM", PuertoSerieSimulado.Ausente);
@@ -278,7 +282,8 @@ public static partial class VerificarPerfilEjercicio
         var vista = EditorWindow.GetWindow(tipoVista, false, null, true);
         tipoVista.GetMethod("SizeSelectionCallback", instancia).Invoke(vista, new object[] { indice, null });
         vista.Repaint();
-        Siguiente(Menu, HistorialH064 ? IniciarHistorial : OverlayComparacion ? AbrirComparacionH024 : OverlayCaptura ? ProbarOverlayCaptura : Inicio);
+        Siguiente(Menu, GuiaAngularH065 ? ProbarGuiaAngularH065 : HistorialH064 ? IniciarHistorial :
+            OverlayComparacion ? AbrirComparacionH024 : OverlayCaptura ? ProbarOverlayCaptura : Inicio);
     }
 
     private static bool VerificarOverlayReal(Canvas canvas, string etiqueta)

@@ -362,3 +362,8 @@
 
 - El comando común de H-059 bastó para los cambios de navegación de [H-061](impl_H-061.md) y H-064, sin rehacer scripts de enlaces. Se mantiene la comprobación de la wiki en CI.
 - Las revisiones de [H-063](review_H-063.md) y [H-064](review_H-064.md) necesitaron varias rondas para separar entradas legadas válidas de entradas dañadas. En el próximo cambio de lector, el líder incluirá en el encargo un caso legado realista y su variante dañada que conserve la cabecera. En el siguiente corte comprobará en los informes si ambos casos se ejecutaron antes de la primera revisión.
+
+## 2026-12-17 - Guía angular configurable en Captura (H-065)
+
+- La superposición muestra los objetivos de la fase elegida manualmente y distingue lectura completa, parcial y sin señal. El Inspector valida los intervalos. Sin objetivos se conserva la vista anterior. El banco sintético pasó en tres resoluciones y conservó el esquema CSV. [Implementación y evidencia](impl_H-065.md) · [Revisión aprobada](review_H-065.md).
+- Probar un intervalo estrecho con sus dos extremos en el tamaño mínimo detecta pérdidas de precisión que una prueba de formato por separado puede pasar por alto. La guía no evalúa la técnica ni la seguridad; los ensayos de H-047 y H-050 siguen pendientes.

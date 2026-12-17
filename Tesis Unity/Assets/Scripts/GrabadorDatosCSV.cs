@@ -151,6 +151,19 @@ public class GrabadorDatosCSV : MonoBehaviour
         return false;
     }
 
+    internal bool TieneOrientacionVigente(HumanBodyBones hueso, string clave, ControladorHuesosMoCap controlador)
+    {
+        if (configuracionSensores?.sensores == null || controlador == null) return false;
+        foreach (var slot in configuracionSensores.sensores)
+        {
+            string mac = ObtenerMacDelSensor(slot, hueso, clave);
+            if (mac != null && TryLeerSensor(mac, out IMUData datos) &&
+                controlador.PuedeAplicarOrientacion(hueso, mac, datos))
+                return true;
+        }
+        return false;
+    }
+
     private static string ObtenerMacDelSensor(SensorSlot slot, HumanBodyBones bone, string palabraClave)
     {
         string mac = MacConfigurada(slot);

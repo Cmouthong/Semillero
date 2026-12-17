@@ -54,10 +54,58 @@ public static class VerificarLogicaPura
         VerificarCabecera();
         VerificarTomaCsv();
         VerificarReglasPerfil();
+        VerificarGuiaAngular();
         VerificarContinuidadToma.Ejecutar();
         VerificarTrabajoComparacion.VerificarSalida(Console.WriteLine);
         VerificarHistorial.Ejecutar();
         Console.WriteLine("[H-061] PASS contrato de sesion y logica pura");
+    }
+
+    private static void VerificarGuiaAngular()
+    {
+        const string perfil = "Guía sintética";
+        var valido = Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Ida, 0f, 180f);
+        var derecha = Rango(ColumnaAngular.CodoDerecha, FaseGuiaAngular.Ida, 50.5f, 50.5f);
+        var vuelta = Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Vuelta, 10f, 20f);
+        var estrecho = Rango(ColumnaAngular.CodoDerecha, FaseGuiaAngular.Vuelta, 89.999f, 90.001f);
+        var milésima = Rango(ColumnaAngular.RodillaIzquierda, FaseGuiaAngular.Vuelta, 0.001f, 179.999f);
+        foreach (var rangos in new[] { null, Array.Empty<RangoGuiaAngular>(), new[] { valido, derecha, vuelta, estrecho, milésima } })
+        {
+            Exigir(ReglasPerfilEjercicio.TryValidarGuiaAngular(perfil, rangos, out string error) && error == null,
+                $"Se rechazó una guía válida: {error}");
+        }
+        Exigir(estrecho.FormatearIntervalo() == "89.999°–90.001°" &&
+            milésima.FormatearIntervalo() == "0.001°–179.999°" &&
+            valido.FormatearIntervalo() == "0°–180°", "Se redondeó o se cambió la notación de un límite admitido.");
+
+        var invalidos = new (RangoGuiaAngular fila, string esperado)[]
+        {
+            (null, "articulación"),
+            (Rango(ColumnaAngular.CaderaPromedio, FaseGuiaAngular.Ida, 0f, 10f), "lado explícito"),
+            (Rango((ColumnaAngular)99, FaseGuiaAngular.Ida, 0f, 10f), "articulación"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.SinSeleccion, 0f, 10f), "Inicio, Ida o Vuelta"),
+            (Rango(ColumnaAngular.CodoIzquierda, (FaseGuiaAngular)(-1), 0f, 10f), "Inicio, Ida o Vuelta"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 10f, 5f), "mínimo"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, -0.1f, 180f), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 0f, 180.1f), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 0.0001f, 180f), "tres decimales"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 89.999f, 90.0011f), "tres decimales"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, float.NaN, 180f), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 0f, float.NaN), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, float.NegativeInfinity, 180f), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Inicio, 0f, float.PositiveInfinity), "límites finitos"),
+            (Rango(ColumnaAngular.CodoIzquierda, FaseGuiaAngular.Ida, 40f, 90f), "duplicado")
+        };
+        foreach (var (fila, esperado) in invalidos)
+        {
+            Exigir(!ReglasPerfilEjercicio.TryValidarGuiaAngular(perfil, new[] { valido, fila }, out string error) &&
+                error.Contains(perfil) && error.Contains("fila 2") && error.Contains(esperado),
+                $"Falta diagnóstico accionable ({esperado}): {error}");
+        }
+        Console.WriteLine("[H-065] PASS validacion de guia angular");
+
+        static RangoGuiaAngular Rango(ColumnaAngular serie, FaseGuiaAngular fase, float minimo, float maximo) =>
+            new RangoGuiaAngular { articulacion = serie, fase = fase, minimo = minimo, maximo = maximo };
     }
 
     private static void VerificarContrato()
