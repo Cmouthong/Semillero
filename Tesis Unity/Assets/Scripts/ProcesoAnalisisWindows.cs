@@ -17,8 +17,8 @@ internal static class ProcesoAnalisisWindows
     private const uint EntornoUnicode = 0x00000400;
     private const uint SinVentana = 0x08000000;
 
-    public static uint Ejecutar(string exe, string comando, string temporal, string registros, Func<bool> cancelado,
-        out string salida, out string errores)
+    public static uint Ejecutar(string exe, string comando, string temporal, string registros, string definicionRepeticiones,
+        Func<bool> cancelado, out string salida, out string errores)
     {
         salida = errores = "";
         using var job = CreateJobObject(IntPtr.Zero, null);
@@ -42,7 +42,8 @@ internal static class ProcesoAnalisisWindows
             throw new Win32Exception();
         if (cancelado()) return 0;
 
-        using var proceso = Lanzar(exe, comando, temporal, registros, job, lecturaEntrada, escrituraSalida, escrituraErrores);
+        using var proceso = Lanzar(exe, comando, temporal, registros, definicionRepeticiones,
+            job, lecturaEntrada, escrituraSalida, escrituraErrores);
         escrituraSalida.Dispose();
         escrituraErrores.Dispose();
         escrituraEntrada.Dispose();
@@ -89,8 +90,8 @@ internal static class ProcesoAnalisisWindows
         if (!CreatePipe(out lectura, out escritura, ref seguridad, 0)) throw new Win32Exception();
     }
 
-    private static SafeFileHandle Lanzar(string exe, string comando, string temporal, string registros, SafeFileHandle job,
-        SafeFileHandle entrada, SafeFileHandle salida, SafeFileHandle errores)
+    private static SafeFileHandle Lanzar(string exe, string comando, string temporal, string registros, string definicionRepeticiones,
+        SafeFileHandle job, SafeFileHandle entrada, SafeFileHandle salida, SafeFileHandle errores)
     {
         IntPtr lista = IntPtr.Zero, jobPtr = IntPtr.Zero, pipes = IntPtr.Zero, entorno = IntPtr.Zero;
         bool listaInicializada = false;
@@ -123,6 +124,10 @@ internal static class ProcesoAnalisisWindows
             variables["PYTHONIOENCODING"] = "utf-8";
             variables["MPLCONFIGDIR"] = temporal;
             variables["SINCO_REGISTROS"] = registros;
+            const string variablePerfil = "SINCO_PERFIL_REPETICIONES";
+            if (definicionRepeticiones == null) variables.Remove(variablePerfil);
+            else variables[variablePerfil] = definicionRepeticiones.Length <= 4096 && !definicionRepeticiones.Contains('\0')
+                ? definicionRepeticiones : "[]"; // Definición inválida; el análisis base continúa.
             var bloque = new StringBuilder();
             foreach (var par in variables) bloque.Append(par.Key).Append('=').Append(par.Value).Append('\0');
             entorno = Marshal.StringToHGlobalUni(bloque.ToString());

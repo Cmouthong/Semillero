@@ -735,8 +735,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, DescribirOrigen(origenEvaluado), referenciaDelPerfil,
             perfil?.Nombre, perfil?.articulacionesDestacadas);
         string temporales = Path.Combine(Application.temporaryCachePath, "MoCap");
+        string definicionRepeticiones = perfil == null ? "{}" : perfil.SerializarRepeticiones();
         ultimoTrabajo = trabajo = new TrabajoComparacion(refNombre, evalNombre, csv, rutaRegistrosMoCap,
-            temporales, rutaCodigosPython, Debug.LogWarning, csvEvaluado);
+            temporales, rutaCodigosPython, Debug.LogWarning, csvEvaluado, definicionRepeticiones);
         ActualizarAccion(true);
         MostrarSeleccion("Puedes cancelar el análisis o volver al inicio.");
         iniciar?.Select();
@@ -861,7 +862,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         MostrarVista(true);
         graficoSimilitud?.Mostrar(resultado.Importancias, origenAnalisis.Articulaciones);
         MostrarResumen(resultado, origenAnalisis);
-        MostrarTexto($"{resultado.Reporte}\n\n{detalleOrigen}{rutas}", Texto);
+        string avisoTempo = resultado.Repeticiones == null
+            ? "\n\nRepeticiones y tempo: métricas no disponibles en la salida del analizador." : "";
+        MostrarTexto($"{resultado.Reporte}{avisoTempo}\n\n{detalleOrigen}{rutas}", Texto);
         cambiarArchivos?.Select();
     }
 

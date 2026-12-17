@@ -33,6 +33,7 @@ PREFIJO_JSON = "__JSON_DATA__:"
 
 def ejecutar_analizador(registros, referencia, evaluada, codigo=0):
     entorno = dict(os.environ)
+    entorno.pop("SINCO_PERFIL_REPETICIONES", None)
     entorno["PYTHONIOENCODING"] = "utf-8"
     entorno["MPLBACKEND"] = "Agg"
     entorno["SINCO_REGISTROS"] = str(registros)

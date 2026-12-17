@@ -48,7 +48,7 @@ jobs:
           python -m pip install --build-constraint tests/requirements-analizador.txt -r tests/requirements-analizador.txt PyYAML==6.0.2
       - name: Verificar referencias de perfiles
         run: python -B tests/verificar_referencias.py
-      - name: Verificar CSV y DTW
+      - name: Verificar CSV, DTW, repeticiones y tempo
         run: python -B tests/verificar_analizador.py
       - name: Verificar contrato de sesión C#/Python
         run: python -B tests/verificar_contrato.py

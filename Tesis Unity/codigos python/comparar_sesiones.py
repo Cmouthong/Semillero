@@ -4,7 +4,62 @@ import json
 from datetime import datetime
 import pandas as pd
 
+from analizar_repeticiones import VARIABLE_PERFIL, analizar_repeticiones, cobertura_insuficiente
 from calcular_dtw import CADERA_PROMEDIO, COLUMNAS_SESION, DatosComparacionInvalidos, calcular_dtw
+
+
+MOTIVOS_REPETICIONES = {
+    "sin_definicion": "no hay perfil con articulación y fases declaradas",
+    "definicion_invalida": "la definición del perfil no es válida",
+    "tiempo_ausente_o_invalido": "falta tiempo de sesión utilizable",
+    "brecha_tiempo": "el tiempo de sesión contiene una brecha superior a 0.25 s",
+    "principal_ausente": "falta la serie principal declarada",
+    "principal_incompleta": "la serie principal tiene muestras ausentes o inválidas",
+    "fila_desborda_cabecera": "hay filas con más campos que la cabecera",
+    "sin_base": "no se observó la posición base declarada",
+    "csv_no_legible": "no se pudo leer la señal para segmentar",
+    "limite_salida": "el detalle excede el tamaño de reporte del auxiliar",
+}
+
+
+def informe_repeticiones(datos):
+    lineas = ["Repeticiones y tempo (sesión evaluada)"]
+    principal = datos["principal"]
+    if principal:
+        origen = " · promedio de ambos lados" if datos["origen"] == "promedio_bilateral" else ""
+        lineas.append(f"Serie principal: {principal}{origen}.")
+    if datos["estado"] == "cobertura_insuficiente":
+        lineas.append(f"Cobertura insuficiente: {MOTIVOS_REPETICIONES[datos['motivo']]}.")
+    else:
+        lineas.append(f"Cobertura disponible para la serie principal. Repeticiones completas: {len(datos['repeticiones'])}.")
+        for borde in ("inicial", "final"):
+            if datos[f"parcial_{borde}"]:
+                lineas.append(f"Trayectoria parcial {borde} excluida.")
+        for numero, repeticion in enumerate(datos["repeticiones"], 1):
+            fases = repeticion["fases"]
+            # Si alguna fase dura menos de 1 ms, conservar también los límites sin redondearlos a milisegundos.
+            formato = "" if any(fase["duracion"] < 0.001 for fase in fases) else ".3f"
+            tempo = " · ".join(f"{fase['etiqueta']} {fase['duracion']:{formato}} s" for fase in fases)
+            lineas.append(f"{numero}. {repeticion['inicio']:{formato}}–{repeticion['fin']:{formato}} s"
+                          f" ({repeticion['duracion']:{formato}} s): {tempo}.")
+    lineas.append("Métricas descriptivas de una serie angular del avatar.")
+    return "\n".join(lineas)
+
+
+def publicar_repeticiones(mocap_json, csv_evaluado, configuracion):
+    try:
+        definicion = json.loads(configuracion)
+    except (ValueError, RecursionError):
+        datos = cobertura_insuficiente("definicion_invalida")
+    else:
+        datos = analizar_repeticiones(csv_evaluado, definicion)
+    informe = informe_repeticiones(datos)
+    # Dejar margen para las cuatro claves base dentro del límite de stdout de Unity (128 KiB).
+    if len(informe.encode("utf-8")) + len(json.dumps(datos)) > 48 * 1024:
+        datos = cobertura_insuficiente("limite_salida", datos["principal"], datos["origen"])
+        informe = informe_repeticiones(datos)
+    print("\n" + informe)
+    mocap_json["repeticiones"] = datos
 
 
 def duracion_legible(tiempo):
@@ -14,7 +69,7 @@ def duracion_legible(tiempo):
     return f"{duracion:.2f} s" if duracion >= 0.01 else "<0.01 s"
 
 
-def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
+def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path, configuracion_repeticiones=None):
     # 1. Cargar los datasets con resolución flexible de carpetas
     registros_dir = os.path.dirname(os.path.abspath(output_img_path))
     if os.path.basename(registros_dir).lower() in ["graficos", "csv_referencias"]:
@@ -81,6 +136,8 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path):
         "carpeta_graficos": carpeta_sesion,
         "importancias": {col: resultado.similitud for col, resultado in comparacion.articulaciones.items()}
     }
+    if configuracion_repeticiones is not None:
+        publicar_repeticiones(mocap_json, csv_eval_path, configuracion_repeticiones)
     print(f"__JSON_DATA__:{json.dumps(mocap_json)}")
     print("======================================================================\n")
     return True
@@ -233,4 +290,4 @@ if __name__ == "__main__":
     registros_dir = os.path.abspath(os.environ.get("SINCO_REGISTROS") or os.path.join(base_dir, "../Registros_MoCap"))
     img_out = os.path.join(registros_dir, "comparacion_biomecanica.png")
 
-    sys.exit(0 if comparar_sesiones_dtw(csv_ref_name, csv_eval_name, img_out) else 1)
+    sys.exit(0 if comparar_sesiones_dtw(csv_ref_name, csv_eval_name, img_out, os.environ.get(VARIABLE_PERFIL)) else 1)

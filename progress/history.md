@@ -343,3 +343,8 @@
 
 - Se fijó el [contrato v1](../docs/contrato-sesion.md) y se amplió la CI sin Editor para probar cabeceras, plan angular, perfiles, continuidad y compatibilidad del escritor C# con el lector Python. El banco aislado de Unity comprobó perfiles, reinicio, guardado y diagnóstico sobre el candidato corregido. [Implementación y evidencia](impl_H-061.md) · [Revisión aprobada](review_H-061.md).
 - La primera revisión distinguió entre un CSV válido de Captura y un par comparable. Probar dos tomas distintas y una toma de solo telemetría detecta incompatibilidades que pasan al comparar cada CSV consigo mismo. La revisión también conservó la salida parcial de perfiles inválidos y evitó trabajo adicional por fotograma en Preparación.
+
+## 2026-12-16 - Repeticiones, fases y tempo (H-062)
+
+- Los cinco perfiles de fuerza declaran su serie principal y sus fases. Resultados muestra los ciclos completos y sus tiempos cuando hay cobertura. El respaldo Python y el auxiliar nuevo producen las métricas; el anterior conserva la comparación DTW y muestra que no hay métricas. [Implementación y banco aislado](impl_H-062.md) · [Revisión aprobada](review_H-062.md).
+- Probar el mismo CSV desbordado en ambos lectores detectó que DTW y el segmentador podían interpretar columnas distintas. La regresión compara la salida base y exige cobertura insuficiente sin conteo. El banco necesitó un `PATH` de ensayo con un solo `python.exe` para empaquetar su fixture.

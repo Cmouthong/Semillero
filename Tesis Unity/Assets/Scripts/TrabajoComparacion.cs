@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 
-// Opera solo con rutas y bytes. La escena conserva la procedencia para el reporte visible.
+// Opera con rutas, bytes y valores. La escena conserva la procedencia para el reporte visible.
 internal sealed class TrabajoComparacion
 {
     public const string NombreEjecutable = "analizador_mocap_dtw.exe";
@@ -17,7 +17,7 @@ internal sealed class TrabajoComparacion
 
     public TrabajoComparacion(string referencia, string evaluado, byte[] csvPerfil,
         string registros, string temporales, string auxiliares, Action<string> advertir = null,
-        byte[] csvEvaluado = null)
+        byte[] csvEvaluado = null, string definicionRepeticiones = null)
     {
         this.advertir = advertir;
         byte[] copiaCsv = csvPerfil == null ? null : (byte[])csvPerfil.Clone();
@@ -28,7 +28,11 @@ internal sealed class TrabajoComparacion
         {
             ResultadoComparacion resultado = null;
             Exception error = null;
-            try { resultado = Ejecutar(referencia, evaluado, copiaCsv, copiaEvaluado, registros, temporales, auxiliares); }
+            try
+            {
+                resultado = Ejecutar(referencia, evaluado, copiaCsv, copiaEvaluado, registros, temporales, auxiliares,
+                    definicionRepeticiones);
+            }
             catch (Exception e) { error = e; }
 
             // Ejecutar ya terminó la limpieza. La cancelación y la publicación
@@ -50,7 +54,7 @@ internal sealed class TrabajoComparacion
     }
 
     private ResultadoComparacion Ejecutar(string referencia, string evaluado, byte[] csvPerfil, byte[] csvEvaluado,
-        string registros, string temporales, string auxiliares)
+        string registros, string temporales, string auxiliares, string definicionRepeticiones)
     {
         string temporal = null;
         string rutaReferencia = null;
@@ -76,7 +80,8 @@ internal sealed class TrabajoComparacion
             bool tienePython = File.Exists(py);
             if (tieneExe)
             {
-                var resultado = EjecutarAuxiliar(exe, $"\"{exe}\" {argumentos}", temporal, registros, rutaReferencia, rutaEvaluado);
+                var resultado = EjecutarAuxiliar(exe, $"\"{exe}\" {argumentos}", temporal, registros, rutaReferencia, rutaEvaluado,
+                    definicionRepeticiones);
                 if (resultado != null) return resultado;
             }
             if (tienePython && !Cancelado)
@@ -86,7 +91,7 @@ internal sealed class TrabajoComparacion
                 else
                 {
                     var resultado = EjecutarAuxiliar(python, $"\"{python}\" \"{py}\" {argumentos}", temporal, registros,
-                        rutaReferencia, rutaEvaluado);
+                        rutaReferencia, rutaEvaluado, definicionRepeticiones);
                     if (resultado != null) return resultado;
                 }
             }
@@ -212,13 +217,13 @@ internal sealed class TrabajoComparacion
     }
 
     private ResultadoComparacion EjecutarAuxiliar(string exe, string comando, string temporal, string registros,
-        string referencia, string evaluado)
+        string referencia, string evaluado, string definicionRepeticiones)
     {
         try
         {
             if (!Cancelado)
             {
-                uint codigo = ProcesoAnalisisWindows.Ejecutar(exe, comando, temporal, registros, () => Cancelado,
+                uint codigo = ProcesoAnalisisWindows.Ejecutar(exe, comando, temporal, registros, definicionRepeticiones, () => Cancelado,
                     out string salida, out string errores);
                 if (!Cancelado)
                     return SalidaAnalizadorDtw.Interpretar(codigo, salida, errores, comando, referencia, evaluado, advertir);

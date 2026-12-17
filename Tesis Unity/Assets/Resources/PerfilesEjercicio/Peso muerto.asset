@@ -52,6 +52,14 @@ MonoBehaviour:
   - Cadera(deg)
   - Cadera_Izq(deg)
   - Cadera_Der(deg)
+  repeticiones:
+    columnaPrincipal: Cadera(deg)
+    sentido: 1
+    anguloBase: 5
+    toleranciaBase: 12
+    excursionMinima: 30
+    faseIda: Descenso
+    faseVuelta: Ascenso
   vistaInicial: 3
   distanciaCamara: 8.6
   alturaCamara: 2.55

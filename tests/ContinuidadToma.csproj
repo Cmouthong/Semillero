@@ -10,7 +10,10 @@
     <Compile Include="../Tesis Unity/Assets/Scripts/ContratoSesion.cs" />
     <Compile Include="../Tesis Unity/Assets/Scripts/TomaCsv.cs" />
     <Compile Include="../Tesis Unity/Assets/Scripts/ReglasPerfilEjercicio.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/ResultadoComparacion.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/RepeticionesSesion.cs" />
     <Compile Include="VerificarContinuidadToma.cs" />
     <Compile Include="VerificarLogicaPura.cs" />
+    <Compile Include="VerificarTrabajoComparacion.cs" />
   </ItemGroup>
 </Project>

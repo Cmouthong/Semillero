@@ -13,10 +13,15 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from verificar_repeticiones import PERFIL, SERIE, escribir_csv, verificar_repeticiones
 
-def ejecutar(comando, *argumentos, codigo=0, registros=None):
+
+def ejecutar(comando, *argumentos, codigo=0, registros=None, perfil=None):
     entorno = dict(os.environ, PYTHONIOENCODING="utf-8")
     entorno.pop("SINCO_REGISTROS", None)
+    entorno.pop("SINCO_PERFIL_REPETICIONES", None)
+    if perfil is not None:
+        entorno["SINCO_PERFIL_REPETICIONES"] = perfil
     if registros is not None:
         entorno["SINCO_REGISTROS"] = str(registros)
     resultado = subprocess.run([*comando, *map(str, argumentos)], capture_output=True, encoding="utf-8", env=entorno)
@@ -24,13 +29,16 @@ def ejecutar(comando, *argumentos, codigo=0, registros=None):
     return resultado.stdout
 
 
-def verificar(comando, articulaciones, *argumentos, mensajes=(), registros=None):
-    reporte = ejecutar(comando, *argumentos, registros=registros)
+def verificar(comando, articulaciones, *argumentos, mensajes=(), sin_mensajes=(), registros=None, perfil=None):
+    reporte = ejecutar(comando, *argumentos, registros=registros, perfil=perfil)
     for mensaje in mensajes:
         assert mensaje in reporte, reporte
+    for mensaje in sin_mensajes:
+        assert mensaje not in reporte, reporte
     prefijo = "__JSON_DATA__:"
     datos = json.loads(next(linea[len(prefijo):] for linea in reporte.splitlines() if linea.startswith(prefijo)))
-    assert set(datos) == {"similitud", "nombre_sesion", "carpeta_graficos", "importancias"}, datos
+    campos = {"similitud", "nombre_sesion", "carpeta_graficos", "importancias"}
+    assert set(datos) == (campos | {"repeticiones"} if perfil is not None else campos), datos
     assert list(datos["importancias"]) == articulaciones, datos
     assert all(0 <= valor <= 100 for valor in datos["importancias"].values()), datos
     graficas = {ruta.name for ruta in Path(datos["carpeta_graficos"]).glob("*.png")}
@@ -38,6 +46,62 @@ def verificar(comando, articulaciones, *argumentos, mensajes=(), registros=None)
     assert graficas == esperadas | {"comparacion_biomecanica.png"}, graficas
     assert "cadencia" not in reporte.casefold() and "pedaleo" not in reporte.casefold()
     return datos
+
+
+def verificar_cli_repeticiones(comando, registros):
+    evaluada = escribir_csv(registros / "Evaluada_repeticiones.csv")
+    referencia = escribir_csv(registros / "Referencia_repeticiones.csv", [valor + 2 for valor in SERIE[:9]])
+    columnas = [PERFIL["columnaPrincipal"]]
+    legado = verificar(comando, columnas, referencia, evaluada)
+    assert 0 < legado["similitud"] < 100, legado
+    datos = verificar(comando, columnas, referencia, evaluada, perfil=json.dumps(PERFIL), mensajes=[
+        "Repeticiones completas: 3.", "Trayectoria parcial inicial excluida.", "Trayectoria parcial final excluida.",
+        "0.250–1.000 s (0.750 s): Descenso 0.250 s · Pausa 0.250 s · Ascenso 0.250 s.",
+    ])
+    assert len(datos["repeticiones"]["repeticiones"]) == 3, datos
+    iguales = (datos["similitud"], datos["importancias"])
+    assert iguales == (legado["similitud"], legado["importancias"]), datos
+    # La referencia solo interviene en DTW, aunque su CSV tuviera otro número de ciclos.
+    otra_ref = escribir_csv(registros / "Referencia_quieta.csv", [10] * 5)
+    otra = verificar(comando, columnas, otra_ref, evaluada, perfil=json.dumps(PERFIL))
+    assert otra["repeticiones"] == datos["repeticiones"] and otra["similitud"] != datos["similitud"], otra
+    for configuracion, motivo, aviso in [
+        ("{}", "sin_definicion", "no hay perfil"),
+        ("{", "definicion_invalida", "la definición del perfil no es válida"),
+        (json.dumps({**PERFIL, "columnaPrincipal": "Codo_Der(deg)"}), "principal_ausente", "falta la serie principal"),
+    ]:
+        parcial = verificar(comando, columnas, referencia, evaluada, perfil=configuracion,
+                            mensajes=[f"Cobertura insuficiente: {aviso}"])
+        assert parcial["repeticiones"]["motivo"] == motivo and "repeticiones" not in parcial["repeticiones"], parcial
+        assert (parcial["similitud"], parcial["importancias"]) == iguales, parcial
+    print("PASS H-062: CLI e informe aditivos, DTW idéntico y segmentación independiente de la referencia.")
+
+
+def verificar_cli_cobertura_y_precision(comando, registros):
+    referencia = escribir_csv(registros / "Referencia_codo_constante.csv", [10, 10, 10])
+    evaluada = registros / "Evaluada_revision.csv"
+    columnas = [PERFIL["columnaPrincipal"]]
+    perfil = json.dumps(PERFIL)
+    evaluada.write_text("Tiempo(s),Codo_Izq(deg)\n0,10,10\n0.125,50,10\n0.25,10,10\n", encoding="utf-8")
+    legado = verificar(comando, columnas, referencia, evaluada)
+    datos = verificar(comando, columnas, referencia, evaluada, perfil=perfil,
+                      mensajes=["Cobertura insuficiente: hay filas con más campos que la cabecera."],
+                      sin_mensajes=["Repeticiones completas:"])
+    assert datos["similitud"] == legado["similitud"] == 100, datos
+    assert datos["importancias"] == legado["importancias"], datos
+    assert datos["repeticiones"] == {
+        "estado": "cobertura_insuficiente", "principal": columnas[0],
+        "origen": None, "motivo": "fila_desborda_cabecera",
+    }, datos
+
+    evaluada.write_text("Tiempo(s),Codo_Izq(deg)\n0,10\n0.0001,50\n0.0002,10\n", encoding="utf-8")
+    datos = verificar(comando, columnas, referencia, evaluada, perfil=perfil,
+                      mensajes=["0.0–0.0002 s (0.0002 s): Descenso 0.0001 s · Ascenso 0.0001 s."],
+                      sin_mensajes=["0.000–0.000", "(0.000 s)", "Descenso 0.000 s", "Ascenso 0.000 s"])
+    repeticion, = datos["repeticiones"]["repeticiones"]
+    assert (repeticion["inicio"], repeticion["fin"], repeticion["duracion"]) == (0, 0.0002, 0.0002), datos
+    assert [fase["duracion"] for fase in repeticion["fases"]] == [0.0001, 0.0001], datos
+    print("PASS H-062: filas con campos sobrantes sin conteo e intervalos submilisegundo visibles.")
 
 
 def verificar_cadera_larga(comando, registros):
@@ -145,9 +209,13 @@ def main(ejecutable):
             comando = [shutil.copy2(ejecutable, auxiliares)]
         else:
             shutil.copy2(fuente / "calcular_dtw.py", auxiliares)
+            shutil.copy2(fuente / "analizar_repeticiones.py", auxiliares)
             comando = [sys.executable, shutil.copy2(fuente / "comparar_sesiones.py", auxiliares)]
             verificar_calculo(auxiliares)
+            verificar_repeticiones(raiz, recursos, auxiliares)
         ejecutar([sys.executable, generador])
+        verificar_cli_repeticiones(comando, registros)
+        verificar_cli_cobertura_y_precision(comando, registros)
         empuje = ["Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"]
         datos = verificar(comando, empuje)
         assert 0 < datos["similitud"] < 100, datos
