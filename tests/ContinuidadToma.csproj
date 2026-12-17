@@ -13,6 +13,8 @@
     <Compile Include="../Tesis Unity/Assets/Scripts/ResultadoComparacion.cs" />
     <Compile Include="../Tesis Unity/Assets/Scripts/RepeticionesSesion.cs" />
     <Compile Include="../Tesis Unity/Assets/Scripts/MovimientoSesion.cs" />
+    <Compile Include="../Tesis Unity/Assets/Scripts/HistorialSesiones.cs" />
+    <Compile Include="VerificarHistorial.cs" />
     <Compile Include="VerificarContinuidadToma.cs" />
     <Compile Include="VerificarLogicaPura.cs" />
     <Compile Include="VerificarTrabajoComparacion.cs" />

@@ -6,11 +6,13 @@ Mapa de navegación y registro de diseño. Las instrucciones de operación, demo
 Inicio → Preparar captura → Grabar → Sesión guardada → Comparar → Resultados
 Inicio → Comparar archivos existentes ────────────────────┘
 Inicio → Probar sin sensores → Comparación con dos CSV de demostración → Resultados
+Inicio → Historial → Filtrar por perfil → Consultar sesiones por fecha → Inicio
 ```
 
 | Vista | Qué muestra | Acción principal | Qué se conserva |
 |---|---|---|---|
 | Inicio | Ejercicio, familia y condición de carga si corresponde | Preparar captura | Último perfil y su configuración. **Comparar archivos** y **Probar sin sensores** también están disponibles. |
+| Historial | Sesiones locales por fecha, incluidas las que aún no tienen análisis | Filtrar por perfil y contrastar similitud, repeticiones y rango de movimiento | Al volver se conserva la selección de Inicio. Consultar el historial no modifica CSV, diagnósticos ni gráficas. |
 | Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar / Continuar con N de M | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
 | Ajustar ejes | Mapas por segmento y mapa global, desde Preparación o Captura | Guardar ejes y volver / Cancelar | Cancelar descarta el borrador local; ambas acciones devuelven el foco a Ajustar ejes en la vista de origen. |
 | Captura | Avatar, señal, ayuda y resultado de montaje, estado de grabación | Calibrar montaje (C) / Iniciar o detener grabación | La calibración usa la ventana de reposo de H-005 y conserva las referencias anteriores de los segmentos rechazados. |

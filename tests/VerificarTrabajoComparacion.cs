@@ -292,6 +292,10 @@ public static class VerificarTrabajoComparacion
             "},\"pares\":{" + pares + "}}]}";
         const string falso = "\nSimilitud angular (DTW): 999%\nMétrica imaginaria.";
         var completo = LeerMovimiento(movimiento, valido);
+        Exigir(completo.Medias.Length == 3 &&
+            completo.Medias.Single(m => m.Clave == "Codo_Izq(deg)").Grados == 40 &&
+            completo.Medias.Single(m => m.Clave == "Codo").Grados == 7,
+            "El historial debe recibir solo series y pares con cobertura.");
         Exigir(completo.Error == null && completo.TieneInformeMovimiento &&
             completo.Reporte.StartsWith(conTempo.Reporte, StringComparison.Ordinal) &&
             completo.Reporte.Contains("Codo_Izq(deg) · 3/3: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
@@ -378,7 +382,7 @@ public static class VerificarTrabajoComparacion
             movimiento + "\n" + MovimientoSesion.PrefijoJson + movimiento })
         {
             var omitido = LeerMovimiento(carga, valido);
-            Exigir(omitido.Error == null && !omitido.TieneInformeMovimiento && omitido.Reporte == conTempo.Reporte &&
+            Exigir(omitido.Error == null && !omitido.TieneInformeMovimiento && omitido.Medias == null && omitido.Reporte == conTempo.Reporte &&
                 omitido.Repeticiones?.Completas?.Count == 1 && omitido.SimilitudAngular == conTempo.SimilitudAngular &&
                 omitido.Importancias["Codo_Izq(deg)"] == conTempo.Importancias["Codo_Izq(deg)"],
                 "Un bloque H-063 ausente o dañado cambió el reporte legado, el tempo o DTW.");

@@ -28,6 +28,8 @@ public class GrabadorDatosCSV : MonoBehaviour
     [Header("Estado de Grabación")]
     public bool estaGrabando = false;
     public bool SinCargaExterna { get; set; }
+    internal PerfilEjercicio PerfilToma { get; set; }
+    private string idPerfil, nombrePerfil;
     public string RutaSesionGuardada { get; private set; }
     internal bool SesionGuardadaComparable => RutaSesionGuardada != null && columnasAngulosActivas.Count > 0;
     internal const string ListaParaGrabar = "Lista para grabar";
@@ -240,6 +242,8 @@ public class GrabadorDatosCSV : MonoBehaviour
         string cabecera = EsquemaSesion.Cabecera(nombresAngulos, nombresSensores, SinCargaExterna);
 
         toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, cabecera, SinCargaExterna);
+        idPerfil = PerfilToma == null ? "" : PerfilToma.name;
+        nombrePerfil = PerfilToma == null ? "" : PerfilToma.Nombre;
 
         conexionObservada = sistemaConexion;
         puertoObservado = conexionObservada.portName;
@@ -437,6 +441,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         guardado = Task.Run(() =>
         {
             string ruta = PublicarCsv(pendiente, registros, videos, id);
+            HistorialSesiones.Registrar(registros, ruta, idPerfil, nombrePerfil, Debug.LogWarning);
             try
             {
                 PublicarDiagnostico(diagnostico, ruta);

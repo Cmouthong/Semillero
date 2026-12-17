@@ -23,6 +23,7 @@ internal sealed class ResultadoComparacion
     public string DuracionEvaluada { get; }
     public RepeticionesSesion Repeticiones { get; }
     public bool TieneInformeMovimiento { get; }
+    public MediaMovimiento[] Medias { get; }
     public bool Cancelado { get; }
 
     public ResultadoComparacion(string rutaReferencia = null, string rutaEvaluado = null, string error = null,
@@ -30,7 +31,7 @@ internal sealed class ResultadoComparacion
         IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false,
         double? similitudAngular = null, (int comparadas, int total)? cobertura = null,
         string duracionReferencia = null, string duracionEvaluada = null, RepeticionesSesion repeticiones = null,
-        bool tieneInformeMovimiento = false)
+        bool tieneInformeMovimiento = false, MediaMovimiento[] medias = null)
     {
         RutaReferencia = rutaReferencia;
         RutaEvaluado = rutaEvaluado;
@@ -45,6 +46,7 @@ internal sealed class ResultadoComparacion
         DuracionEvaluada = duracionEvaluada;
         Repeticiones = repeticiones;
         TieneInformeMovimiento = tieneInformeMovimiento;
+        Medias = medias;
         Cancelado = cancelado;
     }
 }
@@ -148,10 +150,11 @@ internal static class SalidaAnalizadorDtw
         var repeticiones = RepeticionesSesion.Leer(raiz?.Element("repeticiones"));
         if (repeticiones != null && reporteTempo.Length != 0)
             informe += "\n\n" + reporteTempo.ToString().Trim();
+        MediaMovimiento[] medias = null;
         string movimiento = bloquesMovimiento == 1 && jsonMovimiento.Length <= 48 * 1024 &&
             MovimientoSesion.EsObjetoJsonCompleto(jsonMovimiento)
             ? MovimientoSesion.LeerInforme(LeerJson(jsonMovimiento,
-                new XmlDictionaryReaderQuotas { MaxDepth = MovimientoSesion.ProfundidadJson }), repeticiones)
+                new XmlDictionaryReaderQuotas { MaxDepth = MovimientoSesion.ProfundidadJson }), repeticiones, out medias)
             : null;
         if (movimiento != null)
             informe += "\n\n" + movimiento;
@@ -160,7 +163,7 @@ internal static class SalidaAnalizadorDtw
             similitudAngular: similitud is >= 0d and <= 100d ? similitud : null, cobertura: cobertura,
             duracionReferencia: DuracionPublicada(duraciones.Groups[1]),
             duracionEvaluada: DuracionPublicada(duraciones.Groups[2]), repeticiones: repeticiones,
-            tieneInformeMovimiento: movimiento != null);
+            tieneInformeMovimiento: movimiento != null, medias: medias);
     }
 
     private static string DuracionPublicada(Group campo) =>

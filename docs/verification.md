@@ -188,6 +188,24 @@ En el Player Windows x64, repite el selector nativo y pulsa F11 dos veces, compr
 
 Para comprobar los resultados de DTW con los ejemplos y CSV antiguos, ejecuta `python .\tests\verificar_analizador.py`. Añade `--ejecutable <ruta-al-analizador_mocap_dtw.exe>` para repetir la prueba con una copia del auxiliar empaquetado. La prueba cubre una muestra frente a sí misma y frente a varias, y sigue rechazando CSV sin muestras o con valores no finitos. Para el contrato versionado y la comparación C#–Python, ejecuta `python -B tests\verificar_contrato.py`; requiere `dotnet` en `PATH` y las dependencias del analizador.
 
+### Historial local (H-064)
+
+La prueba pura de `ContinuidadToma.csproj` (comando con `--artifacts-path` en [CI y evidencia por área](#ci-y-evidencia-por-área)) usa un directorio temporal. Exige `[H-064] PASS indice` y comprueba versión, orden, condición, duración, métricas, exclusión de errores, cancelaciones y rutas externas, reconstrucción sin índice, ficha dañada, CSV ausente o ilegible y conservación de bytes. El lector H-063 comprueba además las medias y el descarte completo del bloque inválido. El banco general de perfiles comprueba la ficha al guardar y comparar una captura real del simulador y al elegir un sustituto homónimo en otra carpeta (`[H-064] PASS ficha de captura`).
+
+`[H-064] PASS corrupcion angular` comprueba que una cabecera válida con la única serie rota o truncada mantiene el aviso y el respaldo byte por byte antes y después de borrar el índice. Incluye dos series con huecos alternos y controles positivos de telemetría y legado sin reloj con otra serie incompleta.
+
+`[H-064] PASS duplicadas` cubre ambigüedad de cabeceras, filas sobrantes en anchura, comillas inválidas y telemetría insuficiente con la misma comprobación de recuperación. Verifica también números y cabeceras entrecomillados, líneas en blanco, comas, comillas escapadas y saltos dentro de campos auxiliares, filas cortas, signos, exponentes, ángulos fuera de 0–180° y reloj ausente o regresivo.
+
+`[H-064] PASS perfiles` comprueba dos perfiles distintos y una reevaluación manual, el legado sin reloj, la sustitución del CSV sin volver a registrarlo y una cola con E/S retenida. La prueba detiene una lectura en su aviso de escritura fallida, admite otras publicaciones y una consulta, cambia un CSV antes de liberar la cola y comprueba que solo se aplica el resultado vigente. El banco general espera la publicación asíncrona antes de cotejar la ficha en disco.
+
+Para probar solo la vista, con el avatar preparado y la sesión de Windows desbloqueada:
+
+```powershell
+.\tests\run_perfil_ejercicio.ps1 -VerificarHistorial
+```
+
+El modo independiente importa una copia con identidad de prueba. En un escritorio inactivo, crea registros sintéticos, elimina el índice de prueba y recorre Inicio → Historial → páginas y filtro → Sin perfil → Inicio. Comprueba geometría del Canvas Overlay, texto, foco, Tab y Mayús+Tab, métricas de dos fechas, CSV antiguo y dañado, preferencias de prueba y bytes de CSV, diagnóstico y PNG. No requiere sensores ni Python. Busca `[H-064] PASS Historial` en `historial-640x480.log`, `historial-1536x864.log` e `historial-3840x1080.log`. La carpeta `H064-…` anunciada conserva logs y capturas; el bloque `finally` retira proyecto, cachés y preferencias de esa copia.
+
 ### Variante de ejercicio por datos (H-045)
 
 Con el avatar preparado, `.\init.ps1 -RequireUnity` aprobado y las dependencias de DTW disponibles para `python.exe`, ejecuta:

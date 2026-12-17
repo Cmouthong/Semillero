@@ -7,6 +7,15 @@ public class ConfigurarEscenaEjercicio : MonoBehaviour
     private const string Carpeta = "PerfilesEjercicio";
     private const string ClaveSeleccion = "MoCap_PerfilEjercicio";
     private static bool sinCargaExterna;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void PrepararCierreHistorial()
+    {
+        Application.quitting -= CompletarHistorial;
+        Application.quitting += CompletarHistorial;
+    }
+
+    private static void CompletarHistorial() => HistorialSesiones.Pendiente.GetAwaiter().GetResult();
     private static (string ruta, PerfilEjercicio perfil, TextAsset evaluadoDemo) sesionParaComparar;
 
     [SerializeField] private GestorConfiguracionInicial captura;

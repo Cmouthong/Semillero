@@ -14,6 +14,7 @@ internal sealed class TrabajoComparacion
     private volatile bool cancelado;
     public bool Cancelado => cancelado;
     public Task<ResultadoComparacion> Tarea { get; }
+    public (long bytes, long modificadoUtc)? OrigenEvaluado { get; private set; }
 
     public TrabajoComparacion(string referencia, string evaluado, byte[] csvPerfil,
         string registros, string temporales, string auxiliares, Action<string> advertir = null,
@@ -64,6 +65,11 @@ internal sealed class TrabajoComparacion
             if (Cancelado) return null;
             var invalido = ValidarArchivos();
             if (invalido != null) return invalido;
+            if (csvEvaluado == null)
+            {
+                var archivo = new FileInfo(rutaEvaluado);
+                if (archivo.Exists) OrigenEvaluado = (archivo.Length, archivo.LastWriteTimeUtc.Ticks);
+            }
 
             temporal = Path.Combine(temporales, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temporal);

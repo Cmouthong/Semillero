@@ -101,12 +101,12 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private sealed class ProcedenciaComparacion
     {
-        public readonly string Referencia, Evaluado, TipoReferencia, TipoEvaluado, Perfil;
+        public readonly string Referencia, Evaluado, TipoReferencia, TipoEvaluado, Perfil, IdPerfilCiclos;
         public readonly bool ReferenciaDelPerfil;
         public readonly string[] Articulaciones;
 
         public ProcedenciaComparacion(string referencia, string evaluado, string tipo, string tipoEvaluado, bool referenciaDelPerfil,
-            string perfil, string[] articulaciones)
+            string perfil, string[] articulaciones, string idPerfilCiclos)
         {
             Referencia = referencia;
             Evaluado = evaluado;
@@ -114,6 +114,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             TipoEvaluado = tipoEvaluado;
             ReferenciaDelPerfil = referenciaDelPerfil;
             Perfil = perfil;
+            IdPerfilCiclos = idPerfilCiclos;
             Articulaciones = articulaciones == null ? null : (string[])articulaciones.Clone();
         }
     }
@@ -732,10 +733,10 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             : referenciaDelPerfil ? "Referencia del perfil" : DescribirOrigen(origenBase);
         byte[] csv = referenciaDelPerfil ? perfil.referenciaCsv.bytes : null;
         byte[] csvEvaluado = origenEvaluado == OrigenCsv.Demostracion ? evaluadoDemo.bytes : null;
-        procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, DescribirOrigen(origenEvaluado), referenciaDelPerfil,
-            perfil?.Nombre, perfil?.articulacionesDestacadas);
         string temporales = Path.Combine(Application.temporaryCachePath, "MoCap");
         string definicionRepeticiones = perfil == null ? "{}" : perfil.SerializarRepeticiones();
+        procedencia = new ProcedenciaComparacion(refNombre, evalNombre, tipo, DescribirOrigen(origenEvaluado), referenciaDelPerfil,
+            perfil?.Nombre, perfil?.articulacionesDestacadas, definicionRepeticiones == "{}" ? null : perfil.name);
         ultimoTrabajo = trabajo = new TrabajoComparacion(refNombre, evalNombre, csv, rutaRegistrosMoCap,
             temporales, rutaCodigosPython, Debug.LogWarning, csvEvaluado, definicionRepeticiones);
         ActualizarAccion(true);
@@ -852,6 +853,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             return;
         }
 
+        if (origenAnalisis.TipoEvaluado != AvisoEvaluadaDemo && anterior.OrigenEvaluado.HasValue)
+            _ = HistorialSesiones.Actualizar(rutaRegistrosMoCap, resultado, origenAnalisis.IdPerfilCiclos,
+                Debug.LogWarning, anterior.OrigenEvaluado);
         string origen = origenAnalisis.ReferenciaDelPerfil
             ? $"{origenAnalisis.Perfil} · {origenAnalisis.Referencia}" : Path.GetFileName(resultado.RutaReferencia);
         string detalleOrigen = $"{origenAnalisis.TipoReferencia}\n{origen}\n\nSesión evaluada\n" +
