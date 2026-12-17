@@ -184,7 +184,9 @@ $log = Invoke-Unity 'trabajo-comparacion' @('-executeMethod', 'VerificarTrabajoC
 if (-not (Select-String -Path $log -Pattern '[H-033] PASS orquestacion DTW' -SimpleMatch -Quiet) -or
     -not (Select-String -Path $log -Pattern '[H-043] PASS lector' -SimpleMatch -Quiet) -or
     -not (Select-String -Path $log -Pattern '[H-062] PASS lector' -SimpleMatch -Quiet) -or
-    -not (Select-String -Path $log -Pattern '[H-062] PASS respaldo' -SimpleMatch -Quiet)) {
+    -not (Select-String -Path $log -Pattern '[H-062] PASS respaldo' -SimpleMatch -Quiet) -or
+    -not (Select-String -Path $log -Pattern '[H-063] PASS lector' -SimpleMatch -Quiet) -or
+    -not (Select-String -Path $log -Pattern '[H-063] PASS respaldo' -SimpleMatch -Quiet)) {
     throw "Missing DTW or result reader PASS in $log"
 }
 Write-Host '[H-033] PASS orquestacion DTW'
@@ -283,11 +285,12 @@ if ($VerificarOverlayComparacion) {
             @(Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch).Count -lt 2 -or
             ($size -eq '640x480' -and (
                  -not (Select-String -Path $log -Pattern '[H-043] PASS duraciones cortas' -SimpleMatch -Quiet) -or
-                 -not (Select-String -Path $log -Pattern '[H-062] PASS Resultados' -SimpleMatch -Quiet) -or
-                 ($AuxiliarActual -and
-                     -not (Select-String -Path $log -Pattern '[H-062] PASS Resultados auxiliar actual' -SimpleMatch -Quiet)) -or
-                ($AuxiliarAnterior -and
-                    -not (Select-String -Path $log -Pattern '[H-043] PASS auxiliar anterior' -SimpleMatch -Quiet))))) {
+                  -not (Select-String -Path $log -Pattern '[H-062] PASS Resultados' -SimpleMatch -Quiet) -or
+                  -not (Select-String -Path $log -Pattern '[H-063] PASS Resultados respaldo Python' -SimpleMatch -Quiet) -or
+                  ($AuxiliarActual -and
+                      -not (Select-String -Path $log -Pattern '[H-063] PASS Resultados auxiliar actual' -SimpleMatch -Quiet)) -or
+                  ($AuxiliarAnterior -and
+                      -not (Select-String -Path $log -Pattern '[H-063] PASS auxiliar anterior' -SimpleMatch -Quiet))))) {
             throw "Comparacion Overlay $size failed (Unity exit $code). See $log"
         }
         Write-Host "[H-024] PASS Overlay $size"

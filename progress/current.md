@@ -1,6 +1,6 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-062 cerrada localmente (R3): repeticiones, fases y tempo en los cinco perfiles de fuerza. Pasaron la [revisión independiente](review_H-062.md), las suites y el [banco de Resultados](impl_H-062.md#comprobación-final-del-líder) con Python y los auxiliares actual y anterior. Integración por PR con ambos jobs de CI verdes. Siguientes candidatas: H-063 (ROM y simetría) y H-067 (UI y preferencias).
+- **Sin tarea activa.** H-063 cerrada localmente (R3): rango de movimiento y diferencia bilateral por repetición sobre los límites de H-062. Pasaron la [revisión independiente](review_H-063.md), las suites y el [banco de Resultados](impl_H-063.md#verificación-final-del-líder) con Python, el auxiliar nuevo y el anterior (`H009-592abe63`). Integración por [PR #6](https://github.com/Cmouthong/Semillero/pull/6) con [ambos jobs de CI verdes](https://github.com/Cmouthong/Semillero/actions/runs/49959334409). Siguientes candidatas: H-064 (historial local) y H-067 (UI y preferencias).
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 

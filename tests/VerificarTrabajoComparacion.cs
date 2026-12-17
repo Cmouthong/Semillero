@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 #if UNITY_EDITOR
 using System.IO;
 using System.Text;
@@ -50,7 +51,7 @@ public static class VerificarTrabajoComparacion
 
             var perfil = Resources.Load<PerfilEjercicio>("PerfilesEjercicio/Press banca plano");
             Exigir(perfil != null, "Falta el perfil de prueba.");
-            const string ciclo = "Tiempo(s),Codo_Izq(deg)\n0,10\n0.125,50\n0.25,50\n0.375,50\n0.5,10\n";
+            const string ciclo = "Tiempo(s),Codo_Izq(deg),Codo_Der(deg)\n0,10,17\n0.125,50,57\n0.25,50,57\n0.375,50,57\n0.5,10,17\n";
             File.WriteAllText(evaluado, ciclo);
             var legado = Analizar(referencia, evaluado);
             resultado = Analizar(referencia, evaluado, definicion: perfil.SerializarRepeticiones());
@@ -61,12 +62,20 @@ public static class VerificarTrabajoComparacion
                 tempo?.Completas?.Count == 1 && tempo.Completas[0].Fases[1].Tipo == "pausa" &&
                 resultado.Reporte.Contains("Repeticiones completas: 1."),
                 $"El respaldo no publicó el tempo del perfil junto al DTW intacto: {resultado.Error ?? resultado.Reporte}");
+            Exigir(!legado.TieneInformeMovimiento && resultado.TieneInformeMovimiento &&
+                resultado.Reporte.Contains("Codo_Izq(deg) · 5/5: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+                resultado.Reporte.Contains("Codo · diferencia bilateral media · 5/5: 7.00°."),
+                "El respaldo no publicó el ROM y la diferencia bilateral validados.");
             resultado = Analizar(referencia, evaluado, definicion: "{}");
             Exigir(resultado.Error == null && resultado.Repeticiones?.MotivoCoberturaInsuficiente == "sin_definicion" &&
                 resultado.SimilitudAngular == legado.SimilitudAngular &&
                 resultado.Reporte.Contains("Cobertura insuficiente: no hay perfil"),
                 "El modo sin definición no mantuvo DTW y su aviso de cobertura.");
             Debug.Log("[H-062] PASS respaldo con el perfil serializado, sin definición y DTW idéntico");
+            Exigir(resultado.TieneInformeMovimiento &&
+                resultado.Reporte.Contains("Sin métricas: no hay límites de repeticiones con cobertura disponible."),
+                "El respaldo no indicó por qué no hay ROM ni diferencia bilateral.");
+            Debug.Log("[H-063] PASS respaldo con ROM, diferencia bilateral y cobertura sin definición");
 
             VerificarNombresEmbebidos();
 
@@ -272,8 +281,119 @@ public static class VerificarTrabajoComparacion
         }
         informar("[H-062] PASS lector: auxiliar legado, tempo tipado, campo opcional inválido y DTW intacto");
 
+        const string izquierda = "{\"validas\":3,\"minimo\":10,\"maximo\":50,\"amplitud\":40}";
+        const string derecha = "{\"validas\":3,\"minimo\":17,\"maximo\":57,\"amplitud\":40}";
+        const string ausente = "{\"validas\":0,\"motivo\":\"columna_ausente\"}";
+        string series = string.Join(",", ContratoSesion.ColumnasAngulos.Select(columna =>
+            $"\"{columna}\":" + (columna == "Codo_Izq(deg)" ? izquierda : columna == "Codo_Der(deg)" ? derecha : ausente)));
+        const string pares = "\"Cadera\":{\"validas\":0},\"Rodilla\":{\"validas\":0},\"Tobillo\":{\"validas\":0}," +
+            "\"Hombro\":{\"validas\":0},\"Codo\":{\"validas\":3,\"diferencia_media\":7}";
+        string movimiento = "{\"estado\":\"disponible\",\"repeticiones\":[{\"muestras\":3,\"series\":{" + series +
+            "},\"pares\":{" + pares + "}}]}";
+        const string falso = "\nSimilitud angular (DTW): 999%\nMétrica imaginaria.";
+        var completo = LeerMovimiento(movimiento, valido);
+        Exigir(completo.Error == null && completo.TieneInformeMovimiento &&
+            completo.Reporte.StartsWith(conTempo.Reporte, StringComparison.Ordinal) &&
+            completo.Reporte.Contains("Codo_Izq(deg) · 3/3: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+            completo.Reporte.Contains("Codo · diferencia bilateral media · 3/3: 7.00°.") &&
+            completo.Reporte.Contains("Cadera · diferencia bilateral media · 0/3: no disponible") &&
+            completo.Reporte.Contains("no evalúan técnica ni seguridad") &&
+            !completo.Reporte.Contains("Métrica imaginaria."),
+            "No se reconstruyó el informe H-063 desde números y cobertura validados.");
+        Exigir(LeerMovimiento("{\"estado\":\"limite_salida\"}", valido).Reporte.Contains("el detalle excede") &&
+            LeerMovimiento("{\"estado\":\"sin_cobertura_repeticiones\"}", insuficiente).Reporte.Contains("no hay límites") &&
+            LeerMovimiento("{\"estado\":\"disponible\",\"repeticiones\":[]}", disponible + "[]}").Reporte.Contains("cero repeticiones"),
+            "Se confundieron presupuesto agotado, cobertura insuficiente y cero repeticiones observadas.");
+        Exigir(!legado.TieneInformeMovimiento && !conTempo.TieneInformeMovimiento,
+            "Se atribuyeron métricas de movimiento a auxiliares anteriores.");
+        const string fasesConPausa = "[{\"tipo\":\"ida\",\"etiqueta\":\"Descenso\",\"inicio\":0,\"fin\":0.125,\"duracion\":0.125}," +
+            "{\"tipo\":\"pausa\",\"etiqueta\":\"Pausa\",\"inicio\":0.125,\"fin\":0.375,\"duracion\":0.25}," +
+            "{\"tipo\":\"vuelta\",\"etiqueta\":\"Ascenso\",\"inicio\":0.375,\"fin\":0.5,\"duracion\":0.125}]";
+        string tempoConPausa = valido.Replace(fases, fasesConPausa);
+        string cuatroFilas = movimiento.Replace("\"muestras\":3", "\"muestras\":4").Replace("\"validas\":3", "\"validas\":4");
+        var conPausa = LeerMovimiento(cuatroFilas, tempoConPausa);
+        Exigir(conPausa.TieneInformeMovimiento && conPausa.Repeticiones?.Completas?[0].Fases.Count == 3 &&
+            conPausa.Reporte.Contains("Codo · diferencia bilateral media · 4/4: 7.00°."),
+            "El caso nominal con pausa y cuatro límites distintos perdió H-063.");
+
+        const string derechaSeparada = "{\"validas\":3,\"minimo\":60.2,\"maximo\":100.2,\"amplitud\":40}";
+        string separados = movimiento.Replace(derecha, derechaSeparada);
+        Exigir(LeerMovimiento(separados.Replace("diferencia_media\":7", "diferencia_media\":50.2"), valido).TieneInformeMovimiento,
+            "Una diferencia de rangos disjuntos dentro de sus cotas se rechazó.");
+        // Filas realizables: (0.1, 0.3), (0.6, 0.6), (0.3, 0.3). Solo la primera aporta a la media.
+        string casiEnLaCota = movimiento.Replace(izquierda, "{\"validas\":3,\"minimo\":0.1,\"maximo\":0.6,\"amplitud\":0.5}")
+            .Replace(derecha, "{\"validas\":3,\"minimo\":0.3,\"maximo\":0.6,\"amplitud\":0.3}")
+            .Replace("diferencia_media\":7", "diferencia_media\":0.0666666666666666");
+        Exigir(LeerMovimiento(casiEnLaCota, valido).TieneInformeMovimiento,
+            "El redondeo binario en la cota inferior descartó el informe.");
+        var simetrico = LeerMovimiento(movimiento.Replace(derecha, izquierda).Replace("diferencia_media\":7", "diferencia_media\":0"), valido);
+        Exigir(simetrico.TieneInformeMovimiento &&
+            simetrico.Reporte.Contains("Codo_Der(deg) · 3/3: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+            simetrico.Reporte.Contains("Codo · diferencia bilateral media · 3/3: 0.00°."),
+            "El control simétrico perdió la diferencia nula o las claves canónicas del mapa JSON/XML.");
+        string sintaxisValida = " \t" + movimiento.Replace("\"Codo_Izq(deg)\"", "\"Codo_Izq\\u0028deg)\"")
+            .Replace("diferencia_media\":7", "diferencia_media\":7e+0") + " \r";
+        Exigir(LeerMovimiento(sintaxisValida, valido).Reporte == completo.Reporte,
+            "Se rechazó JSON válido con escapes, exponente y espacios de la línea de transporte.");
+
+        var mutaciones = new[]
+        {
+            ("coma final en objeto", movimiento.Substring(0, movimiento.Length - 1) + ",}", valido),
+            ("segundo objeto", movimiento + " {}", valido),
+            ("coma final en arreglo", movimiento.Replace("}]}", "},]}"), valido),
+            ("número JSON con cero inicial", movimiento.Replace("\"muestras\":3", "\"muestras\":03"), valido),
+            ("separador no admitido por JSON", movimiento + "\u00A0", valido),
+            ("metadato de tipo en la raíz", "{\"__type\":\"extra\"," + movimiento.Substring(1), valido),
+            ("metadato de tipo anidado", movimiento.Replace(izquierda, "{\"__type\":\"extra\"," + izquierda.Substring(1)), valido),
+            ("diferencia mayor a la cota de 47°", movimiento.Replace("diferencia_media\":7", "diferencia_media\":180"), valido),
+            ("diferencia menor a la cota de rangos disjuntos", separados, valido),
+            ("diferencia nula con extremos distintos", movimiento.Replace("diferencia_media\":7", "diferencia_media\":0"), valido),
+            ("diferencia nula con máximos iguales y mínimos distintos", movimiento
+                .Replace(derecha, "{\"validas\":3,\"minimo\":17,\"maximo\":50,\"amplitud\":33}")
+                .Replace("diferencia_media\":7", "diferencia_media\":0"), valido),
+            ("diferencia nula con mínimos iguales y máximos distintos", movimiento
+                .Replace(derecha, "{\"validas\":3,\"minimo\":10,\"maximo\":57,\"amplitud\":47}")
+                .Replace("diferencia_media\":7", "diferencia_media\":0"), valido),
+            ("cuatro límites en tres filas", movimiento, tempoConPausa),
+        };
+        var aceptadas = mutaciones.Where(caso =>
+        {
+            var (nombre, carga, tempo) = caso;
+            var previo = LeerTempo(tempo);
+            var resultado = LeerMovimiento(carga, tempo);
+            Exigir(resultado.Error == null && resultado.SimilitudAngular == previo.SimilitudAngular &&
+                resultado.Importancias["Codo_Izq(deg)"] == previo.Importancias["Codo_Izq(deg)"] &&
+                resultado.Repeticiones?.Completas?.Count == 1 &&
+                resultado.Repeticiones.Completas[0].Fases.SequenceEqual(previo.Repeticiones.Completas[0].Fases),
+                $"La mutación «{nombre}» alteró DTW o tempo.");
+            return resultado.TieneInformeMovimiento || resultado.Reporte != previo.Reporte;
+        }).Select(caso => caso.Item1).ToArray();
+        Exigir(aceptadas.Length == 0, "H-063 aceptó mutaciones: " + string.Join(", ", aceptadas));
+
+        foreach (string carga in new[] { null, "{", "null", "{\"estado\":\"desconocido\"}",
+            "{\"estado\":\"disponible\",\"repeticiones\":[]}", movimiento.Replace("amplitud\":40", "amplitud\":0"),
+            movimiento.Replace("amplitud\":40", "amplitud\":1e999"), movimiento.Replace("diferencia_media\":7", "diferencia_media\":181"),
+            movimiento.Replace("\"Codo\":{\"validas\":3", "\"Codo\":{\"validas\":2"), movimiento.Replace("muestras\":3", "muestras\":2"),
+            movimiento.Replace(izquierda, ausente), movimiento.Replace("columna_ausente", "mensaje inyectado"),
+            movimiento + "\n" + MovimientoSesion.PrefijoJson + movimiento })
+        {
+            var omitido = LeerMovimiento(carga, valido);
+            Exigir(omitido.Error == null && !omitido.TieneInformeMovimiento && omitido.Reporte == conTempo.Reporte &&
+                omitido.Repeticiones?.Completas?.Count == 1 && omitido.SimilitudAngular == conTempo.SimilitudAngular &&
+                omitido.Importancias["Codo_Izq(deg)"] == conTempo.Importancias["Codo_Izq(deg)"],
+                "Un bloque H-063 ausente o dañado cambió el reporte legado, el tempo o DTW.");
+        }
+        var sinTempo = LeerMovimiento(movimiento, desconocido);
+        Exigir(sinTempo.Reporte == legado.Reporte && !sinTempo.TieneInformeMovimiento,
+            "Un ciclo H-063 sin límites H-062 válidos se mostró como resultado.");
+        informar("[H-063] PASS lector: reporte validado, H-061/H-062 intactos y extensión ausente o dañada");
+
         ResultadoComparacion LeerTempo(string carga, string seccion = titulo) =>
             Leer(detalle + seccion, "{" + extension + carga + "," + importancias + ",\"similitud\":80.125}");
+
+        ResultadoComparacion LeerMovimiento(string carga, string tempo) =>
+            LeerTempo(tempo, titulo + (carga == null ? "" : "\n" + MovimientoSesion.PrefijoJson + carga) +
+                "\n" + MovimientoSesion.TituloInforme + falso);
 
         static ResultadoComparacion Leer(string informe, string json) =>
             SalidaAnalizadorDtw.Interpretar(0, informe + "\n__JSON_DATA__:" + json, "",

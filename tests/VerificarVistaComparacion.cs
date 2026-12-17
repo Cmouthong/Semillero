@@ -52,6 +52,8 @@ public static partial class VerificarPerfilEjercicio
         string modo = Path.Combine(carpeta, "h024-modo.txt");
         string pids = Path.Combine(carpeta, "h024-procesos.txt");
         string evidencia = Environment.GetEnvironmentVariable("MOCAP_H024_EVIDENCIA");
+        string cicloConPausa = Path.Combine(Registros(), "Ciclo sintético con pausa.csv");
+        const string avisoMovimientoLegado = "Rango de movimiento y diferencia bilateral: métricas no disponibles";
         string otraRef = Path.Combine(Registros(), "Referencia bloqueada.csv");
         string sinDatos = Path.Combine(Registros(), "Sin muestras.csv");
         const string cancelar = "Cancelar análisis";
@@ -378,24 +380,23 @@ public static partial class VerificarPerfilEjercicio
                         Debug.Log("[H-043] PASS duraciones cortas 640x480: <0.01 s en referencia, evaluada y ambas.");
                         SometerComparacion("Cambiar archivos");
                         comparador.inputArchivoBase.text = referencia;
-                         ProbarTempo();
+                        ProbarTempo();
                     });
                 });
             }
         }
 
-        void ProbarTempo()
+        void ProbarTempo(bool usarActual = false)
         {
-            string ciclo = Path.Combine(Registros(), "Ciclo sintético con pausa.csv");
-            File.WriteAllText(ciclo, "Tiempo(s),Codo_Izq(deg)\n0,10\n0.125,50\n0.25,50\n0.375,50\n0.5,10\n");
+            File.WriteAllText(cicloConPausa,
+                "Tiempo(s),Codo_Izq(deg),Codo_Der(deg)\n0,10,17\n0.125,50,57\n0.25,50,57\n0.375,50,57\n0.5,10,17\n");
             string actual = Environment.GetEnvironmentVariable("MOCAP_H062_AUXILIAR");
-            bool usarActual = !string.IsNullOrEmpty(actual);
             if (usarActual)
             {
                 File.Copy(actual, exe, true);
                 File.Move(py, py + ".guardado");
             }
-            ElegirCsv("Elegir sesión evaluada", ciclo);
+            ElegirCsv("Elegir sesión evaluada", cicloConPausa);
             SometerComparacion(iniciar);
             EsperarAnalisis(() =>
             {
@@ -405,11 +406,27 @@ public static partial class VerificarPerfilEjercicio
                     reporte.Contains("Repeticiones completas: 1.") &&
                     reporte.Contains("0.000–0.500 s (0.500 s): Descenso 0.125 s · Pausa 0.250 s · Ascenso 0.125 s."),
                     $"Resultados no mostró un único detalle de tempo: {reporte}");
-                File.WriteAllText(Path.Combine(evidencia, "tempo-h062.txt"), reporte);
+                const string movimiento = "Rango de movimiento y diferencia bilateral (sesión evaluada)";
+                Exigir(reporte.Contains(movimiento) && reporte.IndexOf(movimiento) == reporte.LastIndexOf(movimiento) &&
+                    reporte.Contains("Codo_Izq(deg) · 5/5: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+                    reporte.Contains("Codo · diferencia bilateral media · 5/5: 7.00°.") &&
+                    reporte.Contains("Cadera · diferencia bilateral media · 0/5: no disponible") &&
+                    reporte.Contains("CSV de la sesión evaluada") && reporte.Contains(Path.GetFileName(cicloConPausa)) &&
+                    reporte.Contains("no evalúan técnica ni seguridad") && !reporte.Contains("SINCO_MOVIMIENTO_V1"),
+                    $"Resultados no presentó ROM, diferencia y límites en el informe: {reporte}");
+                VerificarDesplazamientoReporte(comparador);
+                if (!usarActual) File.WriteAllText(Path.Combine(evidencia, "tempo-h062.txt"), reporte);
+                File.WriteAllText(Path.Combine(evidencia, usarActual ? "movimiento-h063-actual.txt" : "movimiento-h063-python.txt"), reporte);
                 if (usarActual) File.Move(py + ".guardado", py);
                 string rutaAuxiliar = usarActual ? "auxiliar actual" : "respaldo Python";
                 Debug.Log($"[H-062] PASS Resultados {rutaAuxiliar}: una repetición, pausa y cobertura de la serie principal");
+                Debug.Log($"[H-063] PASS Resultados {rutaAuxiliar}: ROM, diferencia bilateral, cobertura e informe desplazable");
                 SometerComparacion("Cambiar archivos");
+                if (!usarActual && !string.IsNullOrEmpty(actual))
+                {
+                    ProbarTempo(true);
+                    return;
+                }
                 ElegirCsv("Elegir sesión evaluada", evaluado);
                 GameObject.Find(iniciar).GetComponent<Button>().Select();
                 ProbarInformeLegado();
@@ -430,7 +447,8 @@ public static partial class VerificarPerfilEjercicio
                 Exigir(informe.Replace("\r\n", "\n").StartsWith(
                         "Similitud angular (DTW): 73.25%\nDetalle legado: se comparó el codo izquierdo.",
                          StringComparison.Ordinal) &&
-                     informe.Contains("Repeticiones y tempo: métricas no disponibles") &&
+                      informe.Contains("Repeticiones y tempo: métricas no disponibles") &&
+                      informe.Contains(avisoMovimientoLegado) &&
                      !informe.Contains("Repeticiones completas:") &&
                     Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                     $"El lector perdió el informe o la barra del auxiliar sin campos de resumen en JSON: {informe}");
@@ -469,11 +487,13 @@ public static partial class VerificarPerfilEjercicio
             {
                 VerificarResumen("100 %", "1 de 4", "2.00 s", "duración no disponible");
                 var nuevos = Directory.GetFiles(graficos, "*.png", SearchOption.AllDirectories).Except(anteriores).ToArray();
+                string informe = comparador.textResultados.text;
+                bool tieneTempo = informe.Contains("Cobertura insuficiente: falta tiempo de sesión utilizable.");
                 Exigir(nuevos.Length == 2 && nuevos.Any(p => Path.GetFileName(p) == "comparacion_biomecanica.png") &&
-                     comparador.textResultados.text.Contains("Las gráficas usan el número de muestra") &&
-                     comparador.textResultados.text.Contains("Repeticiones y tempo: métricas no disponibles") &&
-                     !comparador.textResultados.text.Contains("Repeticiones completas:") &&
-                    comparador.textResultados.text.Contains("Sin comparar de la referencia: Hombro Izq, Hombro Der, Codo Der."),
+                      informe.Contains("Las gráficas usan el número de muestra") && informe.Contains(avisoMovimientoLegado) &&
+                      (tieneTempo || informe.Contains("Repeticiones y tempo: métricas no disponibles")) &&
+                      !informe.Contains("Repeticiones completas:") &&
+                      informe.Contains("Sin comparar de la referencia: Hombro Izq, Hombro Der, Codo Der."),
                     "El auxiliar anterior perdió PNG, reporte o cobertura parcial.");
                 var artefactos = Directory.CreateDirectory(Path.Combine(evidencia, "auxiliar-anterior"));
                 foreach (string png in nuevos) File.Copy(png, Path.Combine(artefactos.FullName, Path.GetFileName(png)));
@@ -483,13 +503,35 @@ public static partial class VerificarPerfilEjercicio
                 Debug.Log("[H-043] PASS auxiliar anterior 640x480: 100 %, 1 de 4, 2.00 s y duración no disponible; dos PNG.");
                 Siguiente(Comparacion, () =>
                 {
-                    File.Delete(exe);
-                    File.Move(py + ".guardado", py);
                     SometerComparacion("Cambiar archivos");
-                    ElegirCsv("Elegir sesión evaluada", evaluado);
-                    SalirConResultadoPendiente();
+                    if (!tieneTempo)
+                    {
+                        CerrarAuxiliarAnterior("sin extensión de tempo");
+                        return;
+                    }
+                    ElegirCsv("Elegir sesión evaluada", cicloConPausa);
+                    SometerComparacion(iniciar);
+                    EsperarAnalisis(() =>
+                    {
+                        string conTempo = comparador.textResultados.text;
+                        Exigir(conTempo.Contains("Repeticiones completas: 1.") && conTempo.Contains("Pausa 0.250 s") &&
+                            conTempo.Contains(avisoMovimientoLegado) && !conTempo.Contains("ROM mín."),
+                            "Un auxiliar con H-062 perdió el tempo o mostró un ROM que no publicó.");
+                        File.WriteAllText(Path.Combine(artefactos.FullName, "informe-con-tempo.txt"), conTempo);
+                        SometerComparacion("Cambiar archivos");
+                        CerrarAuxiliarAnterior("con tempo H-062");
+                    });
                 });
             });
+
+            void CerrarAuxiliarAnterior(string tipo)
+            {
+                File.Delete(exe);
+                File.Move(py + ".guardado", py);
+                Debug.Log($"[H-063] PASS auxiliar anterior {tipo}: métricas nuevas no disponibles; informe conservado");
+                ElegirCsv("Elegir sesión evaluada", evaluado);
+                SalirConResultadoPendiente();
+            }
         }
 
         void VerificarResumen(string similitud, string cobertura, string tiempoRef, string tiempoEval,

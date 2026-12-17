@@ -1,0 +1,43 @@
+# H-063 · Rango de movimiento y diferencia bilateral por repetición
+
+Riesgo R3: extensión opcional entre analizador y Resultados. Rama `feat/H-063-rom-simetria`, base `79dd350`. Cotejo manual del contrato H-061/H-062 y sus bancos existentes.
+
+## Implementación
+
+- `Tesis Unity/codigos python/analizar_repeticiones.py` reutiliza la lectura de H-062 y sus índices de inicio/fin inclusivos. ROM y diferencia bilateral se calculan sobre el CSV evaluado; no dependen de las columnas de la referencia. Solo se publica una medida cuando todas las filas del ciclo son válidas para la serie o para ambos lados. El promedio de cadera publicado tiene ROM propio; el promedio legado usado en segmentación conserva su procedencia H-062 y no se presenta como columna disponible para ROM.
+- `Tesis Unity/codigos python/comparar_sesiones.py` emite el informe y un bloque JSON opcional por stdout bajo la misma configuración de H-062. Un presupuesto independiente descarta el detalle completo de H-063 si excede 48 KiB. Se mantienen la línea JSON y el formato de H-061/H-062, y las cuatro claves base cuando se llama sin integración.
+- `Tesis Unity/Assets/Scripts/MovimientoSesion.cs` y su `.meta`, `ResultadoComparacion.cs` y `ComparadorSesionesMoCap.cs` validan el bloque independiente y componen el texto en el informe desplazable de Resultados. Los motivos y las cifras mostradas se generan a partir de los datos validados. En ausencia de un bloque válido se conserva el informe base y el tempo disponible.
+- Pruebas en `tests/verificar_analizador.py`, `tests/VerificarTrabajoComparacion.cs`, `tests/ContinuidadToma.csproj`, `tests/VerificarVistaComparacion.cs` y `tests/run_perfil_ejercicio.ps1`. Contrato y recorrido en `docs/contrato-sesion.md`, `docs/verification.md`, `docs/evaluacion-arquitectura.md` y `Tesis Unity/Documentacion/manual_calculo_angulos_y_ia.md`. No se añadió un módulo Python: las listas de copia para el respaldo y los imports de PyInstaller siguen incluyendo los archivos utilizados.
+
+## Verificación por criterio
+
+| Criterio | Comando y resultado |
+|---|---|
+| Mínimo, máximo y amplitud por ciclo completo; diferencia bilateral y cobertura | `python -B tests/verificar_analizador.py` pasó: simétrico 0°, asimétrico 7° con ambas amplitudes de 40°, unilateral, cadera agregada y legado bilateral, cabecera duplicada, fila corta, no finitos y fuera de dominio, muestra inválida en el límite inclusivo, valores inválidos fuera del ciclo, cero ciclos y falta de cobertura. Se cotejaron coincidencias por fila y media no ponderada con intervalos irregulares. |
+| DTW intacto e independencia de la referencia | La misma suite pasó con dos referencias que cambian la similitud y el conjunto de series DTW; el bloque H-063 se mantiene idéntico. Activar la integración sobre el mismo par conserva similitud/importancias. La CLI sin integración mantiene solo las cuatro claves base. Una sesión de 40 ciclos conserva todo el tempo si H-063 rebasa su presupuesto. `python -B tests/verificar_repeticiones.py` y `python -B tests/verificar_contrato.py` pasaron: cinco perfiles, casos H-062, cuatro CSV C# y compatibilidad H-061/CSV legado. |
+| Informe y Resultados descriptivos, procedencia y cobertura | `dotnet run --project tests/ContinuidadToma.csproj --artifacts-path <temporal>` pasó en SDK 11. Valida el informe reconstruido, unidades, cobertura, texto descriptivo, ausencia de H-063 con auxiliares previos y preservación exacta de DTW/tempo/informe ante bloques mal formados, campos inconsistentes y texto no validado. La suite Python coteja el texto de consola. Se añadió la comprobación de Resultados a 640 × 480 al banco aislado de Comparación. |
+
+También pasaron `.\init.ps1 -RequireUnity` de inicio y cierre, `python -B tests/verificar_wiki.py`, `python -B tests/verificar_referencias.py`, el análisis sintáctico PowerShell de `tests/run_perfil_ejercicio.ps1` y `git diff --check` acotado a H-063. Las pruebas Python usaron Python 3.13 con las dependencias ya disponibles en un entorno virtual; la caché de Matplotlib, los datos de ensayo y los artefactos .NET se aislaron y se eliminaron tras las ejecuciones.
+
+## Corrección tras revisión
+
+- `ResultadoComparacion.cs` valida la sintaxis de un único objeto JSON H-063 completo antes de pasar la carga al lector JSON/XML. La validación acotada usa APIs existentes, solo se aplica a la línea H-063 y no altera el lector de DTW/tempo.
+- `MovimientoSesion.cs` exige tantas filas como límites de fase distintos de H-062: inicio más un fin por fase. La diferencia bilateral media debe quedar entre la separación mínima de los intervalos de los lados (cero si se solapan) y la máxima separación entre extremos opuestos, con tolerancia de `1e-9°`. Se conserva la comprobación del ROM `máximo − mínimo`. No cambiaron el cálculo Python ni H-062.
+- `dotnet run --project tests/ContinuidadToma.csproj --artifacts-path <temporal>` reprodujo antes del arreglo la coma final, el objeto adicional, la diferencia de 180° con máximo de 47° y el ciclo imposible de cuatro límites en tres filas. Con el arreglo, pasó en SDK 11: las mutaciones se descartan y dejan iguales el reporte previo, DTW, importancias y fases H-062. También pasan el descarte por cota inferior disjunta, JSON numérico mal formado y el caso nominal de cuatro filas con pausa, además de una cota con redondeo binario y JSON válido con escape y exponente. El preflight de Unity y `git diff --check` acotado a H-063 volvieron a pasar.
+- Volvieron a pasar `python -B tests/verificar_repeticiones.py`, `python -B tests/verificar_contrato.py` y `python -B tests/verificar_analizador.py`. Se eliminaron los temporales de esta corrección.
+
+## Corrección tras segunda revisión
+
+- La cota inferior de la diferencia bilateral es el máximo entre la separación de los intervalos, la diferencia absoluta entre mínimos dividida por el número de filas y la diferencia absoluta entre máximos dividida por el número de filas. Cada diferencia de extremos aporta una cota independiente: no se suman y se mantiene la tolerancia de `1e-9°`.
+- La lectura H-063 descarta atributos ajenos al mapeo JSON/XML en todo el bloque. El metadato `__type` se rechaza en la raíz y en objetos anidados; las claves de mapa con nombres XML válidos como `Codo` y las que se mapean mediante `item` como `Codo_Der(deg)` se conservan. No cambió la lectura de DTW o H-062, ni el analizador Python.
+- El banco .NET reprodujo los dos hallazgos antes de corregirlos y pasó después con `dotnet run --project tests/ContinuidadToma.csproj --artifacts-path <temporal>`. Se cotejaron el rechazo de la diferencia nula con extremos distintos, la simetría válida de 0°, el redondeo a partir de tres filas realizables y la conservación de informe, DTW y fases al descartar cargas con metadatos. `.\init.ps1 -RequireUnity` pasó al inicio y al cierre. Se retiraron los artefactos .NET de la prueba.
+
+## Evidencia pendiente
+
+No se ejecutó el Editor ni se empaquetaron binarios en esta implementación. El líder puede reproducir el banco en copia aislada con `.\tests\run_perfil_ejercicio.ps1 -OmitirMontaje -VerificarOverlayComparacion -AuxiliarActual <candidato> -AuxiliarAnterior <binario-anterior>` y `python -B tests/verificar_analizador.py --ejecutable <candidato>`. El recorrido exige tanto el respaldo Python como el candidato autónomo si se aporta. Para auxiliares con H-062 comprueba también el tempo anterior con una pausa de 0.250 s; para uno sin H-062 comprueba la indisponibilidad sin mostrar conteo. Los marcadores y los nombres de los informes de evidencia están en `docs/verification.md`. No se hicieron mediciones físicas; las métricas describen los ángulos del avatar.
+
+## Verificación final del líder
+
+- `python -B tests/verificar_analizador.py --ejecutable <candidato>` pasó con el auxiliar final (SHA-256 `CB238B5898A8ACBADCC919B1AF941C55ABFB3F1E0FC3A23211AC238BC0C6DEC3`). El auxiliar anterior se compiló desde `79dd350` (SHA-256 `EF59B9C2754C4456F08F6D3AEEA578B72D956C90F86C4D9E154B137E5933B73E`).
+- `.\tests\run_perfil_ejercicio.ps1 -OmitirMontaje -VerificarOverlayComparacion -AuxiliarActual <candidato> -AuxiliarAnterior <anterior>` devolvió 0 con Unity 6000.5.8f1 en copia aislada. Pasaron importación, compilación, perfiles, reinicio y la vista de Comparación en 640×480, 1536×864 y 3840×1080. La prueba de Resultados a 640×480 comprobó ROM, diferencia bilateral, cobertura e informe desplazable con Python y el ejecutable actual. El auxiliar anterior conservó el tempo H-062 y el informe, con aviso de métricas nuevas no disponibles.
+- Logs, informes `movimiento-h063-actual.txt` y `movimiento-h063-python.txt` y capturas: `%LOCALAPPDATA%\Temp\opencode\H009-592abe63`. El banco no cubre montaje, mediciones físicas ni instalador.
