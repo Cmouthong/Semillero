@@ -58,11 +58,15 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     private static readonly Color Verde = new Color(0.15f, 0.95f, 0.35f, 1f);
     private static readonly Color Amarillo = new Color(1.00f, 0.88f, 0.10f, 1f);
     private static readonly Color Rojo = new Color(1.00f, 0.25f, 0.20f, 1f);
+    private static readonly Color Neutro = new Color(0.92f, 0.95f, 0.98f, 1f);
 
     private enum Tipo { Cadera, Rodilla, Tobillo, Hombro, Codo }
 
+    internal enum CoberturaGuia { SinSenal, Parcial, SinGeometria, Completa }
+
     private class Articulacion
     {
+        public ColumnaAngular serie;
         public string etiqueta;
         public Tipo tipo;
         public bool esLadoDerecho;
@@ -97,6 +101,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         public int ultimoModoAlineacion = -1; // 0=SobreBrazo, 1=ColumnaIzq, 2=ColumnaDer
         public float ultimoTamanoFuente = -1f;
         public bool visible = true;
+        public CoberturaGuia cobertura;
     }
 
     private readonly List<Articulacion> articulaciones = new List<Articulacion>();
@@ -120,8 +125,40 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     private bool alternarPendiente = false;
     private float proximaBusquedaReferencias = 0f;
     private GUIStyle estiloBotonAngulos;
+    private GameObject panelGuia;
+    private ControladorHuesosMoCap poseGuia;
+    private IReadOnlyList<RangoGuiaAngular> rangosGuia;
+    internal bool UsaGuiaDePerfil => rangosGuia != null;
+    private readonly HashSet<ColumnaAngular> objetivosFase = new HashSet<ColumnaAngular>();
+    internal event System.Action GuiaActualizada;
 
     private const string PrefsKey = "MoCap_AngulosOverlay";
+
+    internal void ConfigurarGuia(GameObject panel, GrabadorDatosCSV registro, IReadOnlyList<RangoGuiaAngular> rangos)
+    {
+        panelGuia = panel;
+        grabador = registro;
+        poseGuia = GetComponent<ControladorHuesosMoCap>();
+        rangosGuia = rangos;
+        mostrar = false;
+        mostrarBotonUI = false;
+        enabled = true;
+    }
+
+    internal void ElegirFase(FaseGuiaAngular fase)
+    {
+        objetivosFase.Clear();
+        foreach (var rango in rangosGuia)
+            if (rango.fase == fase) objetivosFase.Add(rango.articulacion);
+    }
+
+    internal (CoberturaGuia cobertura, int valor) LecturaGuia(ColumnaAngular serie)
+    {
+        if (camara == null) return (CoberturaGuia.SinGeometria, 0);
+        foreach (var a in articulaciones)
+            if (a.serie == serie) return (a.cobertura, a.ultimoEntero);
+        return (CoberturaGuia.SinGeometria, 0);
+    }
 
     void Start()
     {
@@ -147,7 +184,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
 
         bufferArco = new Vector3[segmentosArco + 1];
 
-        if (PlayerPrefs.HasKey(PrefsKey))
+        if (!UsaGuiaDePerfil && PlayerPrefs.HasKey(PrefsKey))
         {
             mostrar = PlayerPrefs.GetInt(PrefsKey, 1) == 1;
         }
@@ -204,38 +241,39 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
 
     private void ConstruirArticulaciones()
     {
-        Agregar("Hombro Izq", Tipo.Hombro, false, 0, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
+        Agregar(ColumnaAngular.HombroIzquierda, "Hombro Izq", Tipo.Hombro, false, 0, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
             HumanBodyBones.LeftUpperArm, "brazo i");
-        Agregar("Hombro Der", Tipo.Hombro, true, 0, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
+        Agregar(ColumnaAngular.HombroDerecha, "Hombro Der", Tipo.Hombro, true, 0, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
             HumanBodyBones.RightUpperArm, "brazo d");
 
-        Agregar("Codo Izq", Tipo.Codo, false, 1, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.CodoIzquierda, "Codo Izq", Tipo.Codo, false, 1, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LastBone,
             HumanBodyBones.LeftUpperArm, "brazo i", HumanBodyBones.LeftLowerArm, "antebrazo i");
-        Agregar("Codo Der", Tipo.Codo, true, 1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.CodoDerecha, "Codo Der", Tipo.Codo, true, 1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.LastBone,
             HumanBodyBones.RightUpperArm, "brazo d", HumanBodyBones.RightLowerArm, "antebrazo d");
 
-        Agregar("Cadera Izq", Tipo.Cadera, false, 2, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
+        Agregar(ColumnaAngular.CaderaIzquierda, "Cadera Izq", Tipo.Cadera, false, 2, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
             HumanBodyBones.LeftUpperLeg, "muslo i");
-        Agregar("Cadera Der", Tipo.Cadera, true, 2, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+        Agregar(ColumnaAngular.CaderaDerecha, "Cadera Der", Tipo.Cadera, true, 2, HumanBodyBones.Spine, HumanBodyBones.Hips, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
             HumanBodyBones.RightUpperLeg, "muslo d");
 
-        Agregar("Rodilla Izq", Tipo.Rodilla, false, 3, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.RodillaIzquierda, "Rodilla Izq", Tipo.Rodilla, false, 3, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LastBone,
             HumanBodyBones.LeftUpperLeg, "muslo i", HumanBodyBones.LeftLowerLeg, "pierna i");
-        Agregar("Rodilla Der", Tipo.Rodilla, true, 3, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.RodillaDerecha, "Rodilla Der", Tipo.Rodilla, true, 3, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.LastBone,
             HumanBodyBones.RightUpperLeg, "muslo d", HumanBodyBones.RightLowerLeg, "pierna d");
 
-        Agregar("Tobillo Izq", Tipo.Tobillo, false, 4, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.TobilloIzquierda, "Tobillo Izq", Tipo.Tobillo, false, 4, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, HumanBodyBones.LastBone,
             HumanBodyBones.LeftLowerLeg, "pierna i", HumanBodyBones.LeftFoot, "pie i");
-        Agregar("Tobillo Der", Tipo.Tobillo, true, 4, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes, HumanBodyBones.LastBone,
+        Agregar(ColumnaAngular.TobilloDerecha, "Tobillo Der", Tipo.Tobillo, true, 4, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes, HumanBodyBones.LastBone,
             HumanBodyBones.RightLowerLeg, "pierna d", HumanBodyBones.RightFoot, "pie d");
     }
 
-    private void Agregar(string etiqueta, Tipo tipo, bool esLadoDerecho, int ordenAnatomico,
+    private void Agregar(ColumnaAngular serie, string etiqueta, Tipo tipo, bool esLadoDerecho, int ordenAnatomico,
         HumanBodyBones h1, HumanBodyBones h2, HumanBodyBones h3, HumanBodyBones h4,
         HumanBodyBones sensorA, string claveA, HumanBodyBones sensorB = HumanBodyBones.LastBone, string claveB = null)
     {
         Articulacion a = new Articulacion
         {
+            serie = serie,
             etiqueta = etiqueta,
             tipo = tipo,
             esLadoDerecho = esLadoDerecho,
@@ -339,13 +377,17 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     public void EstablecerVisible(bool visible)
     {
         mostrar = visible;
-        PlayerPrefs.SetInt(PrefsKey, mostrar ? 1 : 0);
-        PlayerPrefs.Save();
+        if (!UsaGuiaDePerfil)
+        {
+            PlayerPrefs.SetInt(PrefsKey, mostrar ? 1 : 0);
+            PlayerPrefs.Save();
+        }
         Debug.Log($"<color=cyan>[ANGULOS OVERLAY]</color> Visibilidad cambiada a: {(mostrar ? "VISIBLE" : "OCULTO")}");
     }
 
     void Update()
     {
+        if (panelGuia != null && !panelGuia.activeInHierarchy) return;
 #if ENABLE_INPUT_SYSTEM
         try
         {
@@ -373,9 +415,11 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
 
         RefrescarReferencias(false);
 
-        if (!mostrar || camara == null)
+        bool conGuia = panelGuia != null;
+        if (!mostrar || (conGuia && !panelGuia.activeInHierarchy) || camara == null)
         {
             if (raizOverlay.activeSelf) raizOverlay.SetActive(false);
+            if (mostrar && conGuia && panelGuia.activeInHierarchy) GuiaActualizada?.Invoke();
             return;
         }
         if (!raizOverlay.activeSelf) raizOverlay.SetActive(true);
@@ -386,7 +430,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         }
 
         bool mostrarTodas = !soloArticulacionesConSensorActivo;
-        if (!mostrarTodas)
+        if (!conGuia && !mostrarTodas)
         {
             bool algunaActiva = false;
             for (int i = 0; i < articulaciones.Count; i++)
@@ -409,8 +453,14 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         for (int i = 0; i < articulaciones.Count; i++)
         {
             Articulacion a = articulaciones[i];
-            if (ActualizarGeometriaArticulacion(a, mostrarTodas, tc, xCentroCam, invertirLadosEnPantalla, out bool vaIzquierdaPantalla))
+            if (conGuia && !PrepararLecturaGuia(a))
             {
+                AplicarVisibilidad(a, false);
+                continue;
+            }
+            if (ActualizarGeometriaArticulacion(a, conGuia || mostrarTodas, tc, xCentroCam, invertirLadosEnPantalla, out bool vaIzquierdaPantalla))
+            {
+                if (conGuia) a.cobertura = CoberturaGuia.Completa;
                 if (vaIzquierdaPantalla)
                     grupoIzquierdaPantalla.Add(a);
                 else
@@ -420,6 +470,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
 
         ResolverColumnaExterior(grupoIzquierdaPantalla, tc, true);
         ResolverColumnaExterior(grupoDerechaPantalla, tc, false);
+        if (conGuia) GuiaActualizada?.Invoke();
     }
 
     private Vector3 ProyectarFrenteAMalla(Vector3 puntoMundo, Vector3 posCam)
@@ -445,6 +496,27 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         if (grabador == null) return true;
         if (!grabador.TieneSensorActivoYTransmitiendo(a.sensorA, a.claveA)) return false;
         if (a.requiereB && !grabador.TieneSensorActivoYTransmitiendo(a.sensorB, a.claveB)) return false;
+        return true;
+    }
+
+    private bool PrepararLecturaGuia(Articulacion a)
+    {
+        a.cobertura = CoberturaGuia.SinSenal;
+        if (!objetivosFase.Contains(a.serie) || grabador == null) return false;
+
+        bool senalA = grabador.TieneOrientacionVigente(a.sensorA, a.claveA, poseGuia);
+        // A diferencia del filtro visual legado, el vector del torso requiere pelvis
+        // para cadera y hombro, tal como en EsquemaAngulos.
+        bool senalB = a.requiereB
+            ? grabador.TieneOrientacionVigente(a.sensorB, a.claveB, poseGuia)
+            : grabador.TieneOrientacionVigente(HumanBodyBones.Hips, "cadera", poseGuia);
+        if (!senalA && !senalB) return false;
+        if (!senalA || !senalB)
+        {
+            a.cobertura = CoberturaGuia.Parcial;
+            return false;
+        }
+        a.cobertura = CoberturaGuia.SinGeometria;
         return true;
     }
 
@@ -544,6 +616,11 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         a.verticeMundo = j;
 
         float angulo = Vector3.Angle(u, v);
+        if (panelGuia != null && (float.IsNaN(angulo) || float.IsInfinity(angulo)))
+        {
+            AplicarVisibilidad(a, false);
+            return false;
+        }
         Vector3 uN = u.normalized;
         Vector3 vN = v.normalized;
 
@@ -631,12 +708,12 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         a.referencia.widthMultiplier = grosor * 0.55f;
 
         // Color y texto (solo se regenera la malla de TextMeshPro cuando cambia el entero en grados)
-        int nivel = NivelPorRango(angulo, RangoVerde(a.tipo));
+        int nivel = panelGuia != null ? 3 : NivelPorRango(angulo, RangoVerde(a.tipo));
         int entero = Mathf.RoundToInt(angulo);
         if (nivel != a.ultimoNivel)
         {
             a.ultimoNivel = nivel;
-            Color c = ColorDeNivel(nivel);
+            Color c = nivel == 3 ? Neutro : ColorDeNivel(nivel);
             a.cuerpo.startColor = c; a.cuerpo.endColor = c;
             a.arco.startColor = c; a.arco.endColor = c;
             Color cr = new Color(c.r, c.g, c.b, 0.50f);
@@ -667,16 +744,19 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
             return cmp;
         });
 
+        // La guía puede mostrar varios objetivos vecinos incluso en una pose de perfil.
+        // Reserva altura para las dos líneas y permite que se alineen en columna.
+        float separacion = UsaGuiaDePerfil ? Mathf.Max(separacionVerticalMinima, 0.36f) : separacionVerticalMinima;
         for (int i = 1; i < count; i++)
         {
             float distHorizontal = Mathf.Abs(grupo[i].xDeseadoCam - grupo[i - 1].xDeseadoCam);
-            if (grupo[i].etiquetaSobreBrazoHorizontal && grupo[i - 1].etiquetaSobreBrazoHorizontal && distHorizontal > 0.16f)
+            if (!UsaGuiaDePerfil && grupo[i].etiquetaSobreBrazoHorizontal &&
+                grupo[i - 1].etiquetaSobreBrazoHorizontal && distHorizontal > 0.16f)
             {
                 continue;
             }
 
-            float sep = separacionVerticalMinima;
-            float maxPermitido = grupo[i - 1].yDeseadoCam - sep;
+            float maxPermitido = grupo[i - 1].yDeseadoCam - separacion;
             if (grupo[i].yDeseadoCam > maxPermitido)
             {
                 grupo[i].yDeseadoCam = maxPermitido;

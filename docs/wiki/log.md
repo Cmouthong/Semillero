@@ -28,3 +28,7 @@
 ## [2026-12-16] ingesta | Recuperación del historial local (H-064)
 
 - [Salud arquitectónica](salud-arquitectonica.md) contrasta el orden propuesto con el [almacenamiento de H-064](../architecture.md#historial-local-h-064) y su [prueba sintética](../../tests/VerificarHistorial.cs). Las fichas permiten recuperar métricas sin depender de la centralización de preferencias.
+
+## [2026-12-17] ingesta | Objetivos angulares configurables (H-065)
+
+- [Salud arquitectónica](salud-arquitectonica.md) recoge la [guía de Captura por fase y cobertura](../architecture.md#guía-angular-por-perfil-h-065) y distingue su evidencia sintética de los ensayos de H-047 y H-050.

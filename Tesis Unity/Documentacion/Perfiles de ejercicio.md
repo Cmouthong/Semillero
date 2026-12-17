@@ -29,6 +29,12 @@ Un perfil precarga los segmentos, asignaciones, ejes, vista del avatar y referen
 4. Pulsa **Guardar e iniciar** o usa la opción de continuar con los sensores en línea cuando el perfil tenga señal parcial. Puedes dejar sin asignar los segmentos que no vas a usar. En Captura, comprueba **En línea** para los sensores que vas a grabar y mueve un segmento a la vez para confirmar que responde el hueso esperado. Puedes abrir **Ajustar ejes** desde Preparación o Captura. **Aplicar a todos** cambia el borrador de esa apertura. Pulsa **Guardar ejes y volver** para aplicar los cambios o **Cancelar** para volver sin modificar mapas ni perder lo que escribiste en puerto y MAC.
 5. En Captura, con los sensores en línea, abre los brazos en cruz (T-pose) y quédate inmóvil. Pulsa **Calibrar montaje (C)**, o la tecla **C** con el foco en **Game** y fuera de campos de edición. El resultado junto al botón indica qué se guardó o qué faltó. Si solo se guardó parte del montaje, el resto conserva su referencia anterior. Calibra antes de grabar o espera a que termine el vídeo. Repite si cambias la orientación de montaje o instalas otro sensor en ese segmento. La [guía técnica](../../docs/architecture.md#calibración) explica la condición de arranque y el límite de rumbo.
 
+## Consultar una guía angular
+
+Si el perfil tiene objetivos configurados, en Captura pulsa **Ángulos (F9)** o la tecla **F9**. Usa **Elegir fase** para recorrer las fases disponibles. La selección es manual. La guía muestra el intervalo configurado para cada articulación y el ángulo solo cuando hay cobertura suficiente.
+
+Los intervalos son configurables. Por sí solos no indican una ejecución correcta ni segura. El [ensayo físico de precisión angular](../../docs/protocolo-precision-angular.md) y la validación con participantes nuevos de H-047 siguen pendientes. Los perfiles sin objetivos conservan la superposición habitual.
+
 ## Grabar y comparar
 
 1. Comprueba la señal de los segmentos que necesitas y pulsa **Grabar**. La toma fija los sensores que transmiten en ese momento; los que se conecten después quedan para la siguiente toma. Captura indica cuántos ángulos puede registrar. Por ejemplo, para registrar un codo necesitas el brazo y el antebrazo del mismo lado.

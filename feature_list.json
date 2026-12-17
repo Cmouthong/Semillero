@@ -898,7 +898,7 @@
       "title": "Aplicar objetivos angulares por perfil en la superposición de Captura",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "refs": ["docs/evaluacion-arquitectura.md"],
       "acceptance": [
         "El perfil puede declarar rangos objetivo opcionales por articulación y fase; sin rangos, la superposición conserva el comportamiento actual.",

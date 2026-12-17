@@ -53,9 +53,20 @@ public class PerfilEjercicio : ScriptableObject
     [Min(0.1f)] public float distanciaCamara = 8.2f;
     public float alturaCamara = 2.8f;
 
+    [Header("Guía angular")]
+    [SerializeField, Tooltip("Opcional. Una fila por articulación y fase, de 0 a 180 grados con hasta tres decimales. Una lista vacía conserva la vista habitual.")]
+    private RangoGuiaAngular[] rangosGuiaAngular = Array.Empty<RangoGuiaAngular>();
+
     public string Nombre => string.IsNullOrWhiteSpace(nombre) ? name : nombre;
     public string Familia => string.IsNullOrWhiteSpace(familia) ? "Otros" : familia;
     public bool AdmiteSinCargaExterna => admiteSinCargaExterna;
+
+    public bool TryObtenerGuiaAngular(out IReadOnlyList<RangoGuiaAngular> rangos, out string error)
+    {
+        bool valida = ReglasPerfilEjercicio.TryValidarGuiaAngular(Nombre, rangosGuiaAngular, out error);
+        rangos = valida && rangosGuiaAngular != null ? rangosGuiaAngular : Array.Empty<RangoGuiaAngular>();
+        return valida;
+    }
 
     public bool TryValidarReferencia(out string error) =>
         ReglasPerfilEjercicio.TryValidarReferencia(Nombre, referenciaCsv != null ? referenciaCsv.text : null, out error);
