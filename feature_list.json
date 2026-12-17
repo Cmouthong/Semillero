@@ -854,8 +854,8 @@
       "title": "Detectar repeticiones, fases y tempo en los cinco ejercicios de fuerza",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/evaluacion-arquitectura.md"],
+      "status": "done",
+      "refs": ["docs/contrato-sesion.md", "docs/evaluacion-arquitectura.md", "progress/impl_H-062.md", "progress/review_H-062.md"],
       "acceptance": [
         "Un módulo de análisis independiente de la UI recibe un CSV y la definición del perfil (articulación principal y fases) y devuelve repeticiones, inicio, fin, duración y tempo por repetición; no modifica la similitud DTW ni exige cambiar la captura.",
         "Press banca plano, press banca inclinado, press de hombros de pie, sentadilla y peso muerto declaran su articulación principal por datos; un perfil sin esa definición conserva el comportamiento actual y muestra cobertura insuficiente.",

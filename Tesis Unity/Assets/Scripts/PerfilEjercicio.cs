@@ -18,6 +18,19 @@ public class PerfilEjercicio : ScriptableObject
         public string mapZ = "-y";
     }
 
+    [Serializable]
+    private class DefinicionRepeticiones
+    {
+        public string columnaPrincipal;
+        [Tooltip("1 si el ángulo aumenta en la ida, -1 si disminuye.")]
+        public int sentido;
+        public float anguloBase = 0;
+        public float toleranciaBase = 0;
+        public float excursionMinima = 0;
+        public string faseIda;
+        public string faseVuelta;
+    }
+
     [SerializeField] private string nombre;
     [SerializeField] private string familia;
     [SerializeField] private bool admiteSinCargaExterna;
@@ -29,6 +42,11 @@ public class PerfilEjercicio : ScriptableObject
     public bool referenciaSintetica;
     [Tooltip("Columnas de ángulos que se resaltan si están presentes en ambos CSV (ej. Codo_Izq(deg)).")]
     public string[] articulacionesDestacadas;
+    [SerializeField, Tooltip("Opcional: serie principal y fases descriptivas para la sesión evaluada.")]
+    private DefinicionRepeticiones repeticiones;
+
+    internal string SerializarRepeticiones() =>
+        string.IsNullOrWhiteSpace(repeticiones?.columnaPrincipal) ? "{}" : JsonUtility.ToJson(repeticiones);
 
     [Header("Captura")]
     public ControladorVistaCamara.TipoVista vistaInicial;

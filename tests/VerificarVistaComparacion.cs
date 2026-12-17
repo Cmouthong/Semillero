@@ -298,6 +298,9 @@ public static partial class VerificarPerfilEjercicio
                 $"El reintento no mostró el resultado real: {comparador.textResultados.text}");
             VerificarDisposicionComparacion(comparador, true);
             VerificarResumen("100 %", "1 de 4", "2.00 s", "20.00 s");
+            Exigir(comparador.textResultados.text.Contains("Cobertura insuficiente: el tiempo de sesión contiene una brecha") &&
+                !comparador.textResultados.text.Contains("Repeticiones completas:"),
+                "Resultados no distinguió una brecha temporal de cero repeticiones.");
             var cambiar = GameObject.Find("Cambiar archivos").GetComponent<Button>();
             var fondo = GameObject.Find("Resumen de comparación").GetComponent<Image>().color;
             Exigir(grafico.Find("Codo Izq/Etiqueta").GetComponent<TMP_Text>().text == "Codo Izq *" &&
@@ -375,12 +378,42 @@ public static partial class VerificarPerfilEjercicio
                         Debug.Log("[H-043] PASS duraciones cortas 640x480: <0.01 s en referencia, evaluada y ambas.");
                         SometerComparacion("Cambiar archivos");
                         comparador.inputArchivoBase.text = referencia;
-                        ElegirCsv("Elegir sesión evaluada", evaluado);
-                        GameObject.Find(iniciar).GetComponent<Button>().Select();
-                        ProbarInformeLegado();
+                         ProbarTempo();
                     });
                 });
             }
+        }
+
+        void ProbarTempo()
+        {
+            string ciclo = Path.Combine(Registros(), "Ciclo sintético con pausa.csv");
+            File.WriteAllText(ciclo, "Tiempo(s),Codo_Izq(deg)\n0,10\n0.125,50\n0.25,50\n0.375,50\n0.5,10\n");
+            string actual = Environment.GetEnvironmentVariable("MOCAP_H062_AUXILIAR");
+            bool usarActual = !string.IsNullOrEmpty(actual);
+            if (usarActual)
+            {
+                File.Copy(actual, exe, true);
+                File.Move(py, py + ".guardado");
+            }
+            ElegirCsv("Elegir sesión evaluada", ciclo);
+            SometerComparacion(iniciar);
+            EsperarAnalisis(() =>
+            {
+                string reporte = comparador.textResultados.text;
+                const string encabezado = "Repeticiones y tempo (sesión evaluada)";
+                Exigir(reporte.Contains(encabezado) && reporte.IndexOf(encabezado) == reporte.LastIndexOf(encabezado) &&
+                    reporte.Contains("Repeticiones completas: 1.") &&
+                    reporte.Contains("0.000–0.500 s (0.500 s): Descenso 0.125 s · Pausa 0.250 s · Ascenso 0.125 s."),
+                    $"Resultados no mostró un único detalle de tempo: {reporte}");
+                File.WriteAllText(Path.Combine(evidencia, "tempo-h062.txt"), reporte);
+                if (usarActual) File.Move(py + ".guardado", py);
+                string rutaAuxiliar = usarActual ? "auxiliar actual" : "respaldo Python";
+                Debug.Log($"[H-062] PASS Resultados {rutaAuxiliar}: una repetición, pausa y cobertura de la serie principal");
+                SometerComparacion("Cambiar archivos");
+                ElegirCsv("Elegir sesión evaluada", evaluado);
+                GameObject.Find(iniciar).GetComponent<Button>().Select();
+                ProbarInformeLegado();
+            });
         }
 
         void ProbarInformeLegado()
@@ -396,7 +429,9 @@ public static partial class VerificarPerfilEjercicio
                 string informe = comparador.textResultados.text;
                 Exigir(informe.Replace("\r\n", "\n").StartsWith(
                         "Similitud angular (DTW): 73.25%\nDetalle legado: se comparó el codo izquierdo.",
-                        StringComparison.Ordinal) &&
+                         StringComparison.Ordinal) &&
+                     informe.Contains("Repeticiones y tempo: métricas no disponibles") &&
+                     !informe.Contains("Repeticiones completas:") &&
                     Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                     $"El lector perdió el informe o la barra del auxiliar sin campos de resumen en JSON: {informe}");
                 ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-legado-{TamanoOverlay}.png"));
@@ -435,7 +470,9 @@ public static partial class VerificarPerfilEjercicio
                 VerificarResumen("100 %", "1 de 4", "2.00 s", "duración no disponible");
                 var nuevos = Directory.GetFiles(graficos, "*.png", SearchOption.AllDirectories).Except(anteriores).ToArray();
                 Exigir(nuevos.Length == 2 && nuevos.Any(p => Path.GetFileName(p) == "comparacion_biomecanica.png") &&
-                    comparador.textResultados.text.Contains("Las gráficas usan el número de muestra") &&
+                     comparador.textResultados.text.Contains("Las gráficas usan el número de muestra") &&
+                     comparador.textResultados.text.Contains("Repeticiones y tempo: métricas no disponibles") &&
+                     !comparador.textResultados.text.Contains("Repeticiones completas:") &&
                     comparador.textResultados.text.Contains("Sin comparar de la referencia: Hombro Izq, Hombro Der, Codo Der."),
                     "El auxiliar anterior perdió PNG, reporte o cobertura parcial.");
                 var artefactos = Directory.CreateDirectory(Path.Combine(evidencia, "auxiliar-anterior"));

@@ -51,6 +51,14 @@ MonoBehaviour:
   articulacionesDestacadas:
   - Hombro_Izq(deg)
   - Hombro_Der(deg)
+  repeticiones:
+    columnaPrincipal: Codo_Izq(deg)
+    sentido: 1
+    anguloBase: 10
+    toleranciaBase: 15
+    excursionMinima: 35
+    faseIda: Descenso
+    faseVuelta: Ascenso
   vistaInicial: 0
   distanciaCamara: 8.2
   alturaCamara: 2.8

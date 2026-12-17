@@ -21,13 +21,14 @@ internal sealed class ResultadoComparacion
     public (int comparadas, int total)? Cobertura { get; }
     public string DuracionReferencia { get; }
     public string DuracionEvaluada { get; }
+    public RepeticionesSesion Repeticiones { get; }
     public bool Cancelado { get; }
 
     public ResultadoComparacion(string rutaReferencia = null, string rutaEvaluado = null, string error = null,
         string errorReferencia = null, string errorEvaluado = null, string reporte = null,
         IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false,
         double? similitudAngular = null, (int comparadas, int total)? cobertura = null,
-        string duracionReferencia = null, string duracionEvaluada = null)
+        string duracionReferencia = null, string duracionEvaluada = null, RepeticionesSesion repeticiones = null)
     {
         RutaReferencia = rutaReferencia;
         RutaEvaluado = rutaEvaluado;
@@ -40,6 +41,7 @@ internal sealed class ResultadoComparacion
         Cobertura = cobertura;
         DuracionReferencia = duracionReferencia;
         DuracionEvaluada = duracionEvaluada;
+        Repeticiones = repeticiones;
         Cancelado = cancelado;
     }
 }
@@ -88,17 +90,26 @@ internal static class SalidaAnalizadorDtw
     private static ResultadoComparacion LeerReporte(string salida, string referencia, string evaluado, Action<string> advertir)
     {
         var reporte = new StringBuilder();
+        var reporteTempo = new StringBuilder();
+        bool enTempo = false;
         string json = null;
         foreach (string texto in salida.Split('\n'))
         {
             string linea = texto.Trim();
             if (linea.StartsWith(PrefijoJson, StringComparison.Ordinal))
+            {
                 json = linea.Substring(PrefijoJson.Length).Trim();
+                enTempo = false;
+            }
             else if (!linea.StartsWith("======") && !linea.StartsWith("------"))
-                reporte.AppendLine(linea);
+            {
+                enTempo |= linea == RepeticionesSesion.TituloInforme;
+                (enTempo ? reporteTempo : reporte).AppendLine(linea);
+            }
         }
 
-        var importancias = ParsearImportancias(json, advertir);
+        var raiz = LeerJson(json);
+        var importancias = raiz == null ? ParsearImportanciasLegadas(json, advertir) : LeerImportancias(raiz);
         if (importancias.Count == 0)
         {
             advertir?.Invoke($"[COMPARADOR] Reporte sin similitudes: {json}");
@@ -107,7 +118,7 @@ internal static class SalidaAnalizadorDtw
         }
         string informe = reporte.ToString().Trim();
         // Los auxiliares sin similitud en JSON pueden anunciarla en el informe.
-        double? similitud = LeerSimilitudJson(json)
+        double? similitud = NumeroJson(raiz?.Element("similitud"))
             ?? Numero(SimilitudInforme.Match(informe).Groups[1].Value);
         var recuento = CoberturaInforme.Match(informe);
         (int, int)? cobertura = null;
@@ -116,23 +127,26 @@ internal static class SalidaAnalizadorDtw
             cobertura = (comparadas, total);
 
         var duraciones = DuracionesInforme.Match(informe);
+        var repeticiones = RepeticionesSesion.Leer(raiz?.Element("repeticiones"));
+        if (repeticiones != null && reporteTempo.Length != 0)
+            informe += "\n\n" + reporteTempo.ToString().Trim();
         return new ResultadoComparacion(referencia, evaluado, reporte: informe,
             importancias: new ReadOnlyDictionary<string, float>(importancias),
             similitudAngular: similitud is >= 0d and <= 100d ? similitud : null, cobertura: cobertura,
             duracionReferencia: DuracionPublicada(duraciones.Groups[1]),
-            duracionEvaluada: DuracionPublicada(duraciones.Groups[2]));
+            duracionEvaluada: DuracionPublicada(duraciones.Groups[2]), repeticiones: repeticiones);
     }
 
     private static string DuracionPublicada(Group campo) =>
         campo.Success && campo.Value != "no disponible" ? campo.Value : null;
 
-    private static double? LeerSimilitudJson(string json)
+    private static XElement LeerJson(string json)
     {
+        if (string.IsNullOrEmpty(json)) return null;
         try
         {
             using var lector = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(json), XmlDictionaryReaderQuotas.Max);
-            var propiedad = XElement.Load(lector).Element("similitud");
-            return (string)propiedad?.Attribute("type") == "number" ? Numero(propiedad.Value) : null;
+            return XElement.Load(lector);
         }
         catch (XmlException)
         {
@@ -141,11 +155,30 @@ internal static class SalidaAnalizadorDtw
         }
     }
 
+    internal static double? NumeroJson(XElement elemento) =>
+        (string)elemento?.Attribute("type") == "number" ? Numero(elemento.Value) : null;
+
     private static double? Numero(string valor) =>
         double.TryParse(valor, NumberStyles.Float, CultureInfo.InvariantCulture, out double numero) &&
         double.IsFinite(numero) ? numero : null;
 
-    private static Dictionary<string, float> ParsearImportancias(string json, Action<string> advertir)
+    private static Dictionary<string, float> LeerImportancias(XElement raiz)
+    {
+        var importancias = new Dictionary<string, float>();
+        var bloque = raiz.Element("importancias");
+        if ((string)bloque?.Attribute("type") != "object") return importancias;
+        foreach (var campo in bloque.Elements())
+        {
+            // El lector XML mapea claves como Codo_Izq(deg) al atributo "item".
+            string clave = (string)campo.Attribute("item") ?? campo.Name.LocalName;
+            if ((string)campo.Attribute("type") == "number" &&
+                float.TryParse(campo.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float valor))
+                importancias[clave] = valor;
+        }
+        return importancias;
+    }
+
+    private static Dictionary<string, float> ParsearImportanciasLegadas(string json, Action<string> advertir)
     {
         var importancias = new Dictionary<string, float>();
         if (string.IsNullOrEmpty(json)) return importancias;

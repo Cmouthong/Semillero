@@ -51,6 +51,14 @@ MonoBehaviour:
   articulacionesDestacadas:
   - Rodilla_Izq(deg)
   - Rodilla_Der(deg)
+  repeticiones:
+    columnaPrincipal: Rodilla_Izq(deg)
+    sentido: 1
+    anguloBase: 5
+    toleranciaBase: 12
+    excursionMinima: 35
+    faseIda: Descenso
+    faseVuelta: Ascenso
   vistaInicial: 0
   distanciaCamara: 8.6
   alturaCamara: 2.55

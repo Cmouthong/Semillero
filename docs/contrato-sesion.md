@@ -79,7 +79,7 @@ El diagnóstico es auxiliar: el analizador consume el CSV. Las tramas aceptadas 
 
 ## Salida JSON del analizador
 
-En una comparación exitosa el analizador imprime una línea con el prefijo `__JSON_DATA__:` seguida de un objeto JSON con exactamente estas cuatro claves (en este orden de emisión):
+En una comparación exitosa el analizador imprime una línea con el prefijo `__JSON_DATA__:` seguida de un objeto JSON con cuatro claves base (en este orden de emisión):
 
 1. `similitud`: similitud angular global, número entre 0 y 100.
 2. `nombre_sesion`: nombre de la carpeta de gráficas generada.
@@ -87,6 +87,33 @@ En una comparación exitosa el analizador imprime una línea con el prefijo `__J
 4. `importancias`: objeto que asocia cada columna angular comparada con su similitud entre 0 y 100.
 
 `comparar_sesiones.py` conserva estas cuatro claves. `ResultadoComparacion` y `SalidaAnalizadorDtw` interpretan el JSON y el texto del informe. El porcentaje no evalúa ritmo, precisión física ni seguridad.
+
+### Repeticiones y tempo (extensión H-062)
+
+Unity pasa `SINCO_PERFIL_REPETICIONES` al entorno de su proceso auxiliar, tanto al `.exe` preferente como al respaldo Python. El valor es un objeto JSON con `columnaPrincipal`, `sentido` (`1` para aumento angular en la ida, `-1` para disminución), `anguloBase`, `toleranciaBase`, `excursionMinima` (en grados), `faseIda` y `faseVuelta`. Un perfil ausente o sin definición se envía como `{}`. En una llamada directa sin la variable, se conservan las cuatro claves base. El auxiliar anterior ignora la variable sin cambiar los argumentos ni el resultado; Resultados muestra «métricas no disponibles» si falta la extensión o es inválida.
+
+Con la variable presente, la CLI añade una única clave `repeticiones` y la sección de informe **Repeticiones y tempo (sesión evaluada)**, antes de `__JSON_DATA__:`. El objeto de la extensión tiene `estado`, `principal` (columna declarada o `null`) y `origen`: `columna` si se usa la columna exacta, `promedio_bilateral` si se derivó de ambas laterales de cadera, o `null` si no se pudo resolver. Los otros campos dependen del estado:
+
+- `disponible`: `parcial_inicial` y `parcial_final` (booleanos), y `repeticiones` (lista ordenada; vacía si se observaron **cero** ciclos completos). Cada ciclo contiene `inicio`, `fin`, `duracion` (segundos) y `fases`. Cada fase contiene los mismos tiempos, `tipo` (`ida`, `pausa` opcional, `vuelta`) y `etiqueta`. Los límites contiguos comparten una muestra; la duración se calcula como `fin - inicio`. El tempo son las duraciones por fase en ese orden. El informe muestra tres decimales salvo si alguna fase dura menos de 0.001 s: en ese caso conserva la precisión de los límites y de las duraciones de ese ciclo.
+- `cobertura_insuficiente`: `motivo` (`sin_definicion`, `definicion_invalida`, `tiempo_ausente_o_invalido`, `brecha_tiempo`, `principal_ausente`, `principal_incompleta`, `fila_desborda_cabecera`, `sin_base`, `csv_no_legible` o `limite_salida`). En este estado no se publican lista ni indicadores de parciales. El lector de Resultados descarta la extensión si el motivo no se reconoce y conserva el informe base. Para dejar margen a las claves base en el límite de captura de stdout del Player, se usa `limite_salida` si el texto más el JSON de la extensión supera 48 KiB.
+
+#### Cobertura y segmentación
+
+[El módulo puro](../Tesis%20Unity/codigos%20python/analizar_repeticiones.py) usa solo el CSV evaluado. Exige al menos dos muestras, `Tiempo(s)` finito, no negativo, estrictamente creciente y con pasos de hasta 0.25 s (límite de continuidad de Captura). Exige la principal en todas las filas, con valores finitos entre 0 y 180°. Un hueco invalida la cobertura de la sesión para el conteo. Las columnas no declaradas pueden faltar, pero si una fila tiene más campos que la cabecera su estructura es ambigua y se publica `fila_desborda_cabecera`, sin cambiar DTW. Para `Cadera(deg)`, se usa el promedio publicado si existe; solo si la columna no existe se calcula el promedio de ambas laterales. Un lateral solo, o un promedio presente con huecos, no se sustituye.
+
+La banda base es `anguloBase ± toleranciaBase`. La ida comienza en la última muestra en la banda antes de salir en el sentido declarado. Se requiere alcanzar `excursionMinima` desde `anguloBase` en ese sentido y volver a la banda en una muestra observada; esa primera muestra de retorno cierra el ciclo. Saltar al otro lado de la banda sin una muestra dentro no equivale a volver. El primer máximo en el sentido de la ida separa las fases. La pausa se informa si el tramo contiguo alrededor de ese máximo, a no más de 3° del pico, abarca al menos 0.25 s. Con pausa, sus límites pasan a ser el fin de la ida y el inicio de la vuelta. El reposo entre ciclos no se suma al tempo.
+
+Si el CSV comienza fuera de la banda en el sentido de la ida y luego se ve una base, se señala un parcial inicial; si termina con una salida de la base en ese sentido sin retorno, se señala un parcial final. No se cuentan esos parciales. Si nunca se observa una base, la cobertura es insuficiente. Los límites son muestras del CSV: no se interpolan cruces, no se reconstruyen tiempos y un ciclo cortado dentro de la banda puede ser indistinguible de una toma completa.
+
+| Perfil | Principal | Ida: cambio angular y fase | Vuelta | Base ± tolerancia | Excursión mínima |
+|---|---|---|---|---:|---:|
+| Press banca plano | `Codo_Izq(deg)` | Aumenta · Descenso | Ascenso | 10 ± 15° | 35° |
+| Press banca inclinado | `Codo_Izq(deg)` | Aumenta · Descenso | Ascenso | 10 ± 15° | 35° |
+| Press de hombros de pie | `Codo_Izq(deg)` | Aumenta · Descenso | Ascenso | 10 ± 15° | 35° |
+| Sentadilla | `Rodilla_Izq(deg)` | Aumenta · Descenso | Ascenso | 5 ± 12° | 35° |
+| Peso muerto | `Cadera(deg)` | Aumenta · Descenso | Ascenso | 5 ± 12° | 30° |
+
+Los tres presses definen el ciclo desde la posición alta, con codo extendido. En Captura codo y rodilla se acercan a 0° en extensión y aumentan al flexionar; cadera compara el torso dirigido hacia abajo y el muslo, por lo que la bisagra desde erguido aumenta el ángulo. El hombro de Captura se mide contra el torso dirigido hacia arriba: su sentido no se infiere de la curva sintética de hombro. Los umbrales se eligieron con los cinco CSV sintéticos y estas convenciones. Son descriptivos de una serie del avatar; no se validaron como umbrales físicos, no identifican técnica, y no cuentan ciclos iniciados desde otra posición hasta observar la primera base. La cobertura de tempo es independiente de la cobertura angular de DTW.
 
 ## Requisitos del par para DTW y CSV legados
 
@@ -115,7 +142,7 @@ Los adaptadores de Unity conservan su contrato:
 ## Extensiones y versionado
 
 - Un cambio incompatible en columnas, formato, diagnóstico o claves JSON exige incrementar la versión en ambos lados (`ContratoSesion.Version`, `VERSION_CONTRATO` en Python y, para diagnóstico, `ContratoSesion.VersionDiagnostico`) y actualizar esta página.
-- Las extensiones futuras deben ser aditivas y opcionales cuando sea posible: columnas extra ignoradas por lectores que solo necesitan las reconocidas, o claves JSON nuevas compatibles con los consumidores anteriores. H-062 prevé ampliar el JSON con campos opcionales sin romper el respaldo Python ni el auxiliar anterior.
+- Las extensiones deben ser aditivas y opcionales cuando sea posible: columnas extra ignoradas por lectores que solo necesitan las reconocidas, o claves JSON nuevas compatibles con los consumidores anteriores. [H-062](#repeticiones-y-tempo-extensión-h-062) conserva las cuatro claves base y el contrato v1.
 - Las constantes de ambos lenguajes y los CSV sintéticos emitidos se comparan en CI. Para ejecutar la prueba localmente:
 
 ```powershell

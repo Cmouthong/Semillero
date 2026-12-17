@@ -23,7 +23,7 @@ Debe terminar con `[OK] Entorno listo` y código de salida 0.
 
 [GitHub Actions](../.github/workflows/ci.yml) ejecuta dos jobs en cada `push` y `pull_request`. Antes de fusionar, comprueba ambos sobre la última versión de la PR. Ninguno requiere Editor, avatar ni sensores.
 
-**`harness` (Windows).** Ejecuta la base y después compila los módulos puros `ContinuidadToma.cs`, `ContratoSesion.cs`, `TomaCsv.cs` y `ReglasPerfilEjercicio.cs` del proyecto junto con `VerificarContinuidadToma.cs` y `VerificarLogicaPura.cs`. Reproduce el segundo paso con el SDK .NET 10 o 11 (CI instala 10; el proyecto usa la versión mayor del SDK activo). `init.ps1` no instala ni requiere este SDK. El ejecutable sin argumentos prueba continuidad, contrato, esquema y ángulos, cabecera, `TomaCsv` y reglas de perfiles; con `--emitir <carpeta>` escribe `contrato.json` y CSV sintéticos para la prueba Python.
+**`harness` (Windows).** Ejecuta la base y después compila los módulos puros `ContinuidadToma.cs`, `ContratoSesion.cs`, `TomaCsv.cs` y `ReglasPerfilEjercicio.cs` y el lector de resultados (`ResultadoComparacion.cs` y `RepeticionesSesion.cs`). Reproduce el segundo paso con el SDK .NET 10 o 11 (CI instala 10; el proyecto usa la versión mayor del SDK activo). `init.ps1` no instala ni requiere este SDK. El ejecutable sin argumentos prueba continuidad, contrato, esquema y ángulos, cabecera, `TomaCsv`, reglas de perfiles y lectura del JSON de Comparación, incluidos un auxiliar legado y extensiones inválidas; con `--emitir <carpeta>` escribe `contrato.json` y CSV sintéticos para la prueba Python.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\init.ps1
@@ -48,7 +48,7 @@ python -B tests/verificar_analizador.py
 python -B tests/verificar_contrato.py
 ```
 
-El control estático lee los `.asset` de `Resources/PerfilesEjercicio`, resuelve `referenciaCsv` por GUID de `.csv.meta` en `Assets` y exige muestras y columnas destacadas exactas. Admite `Cadera(deg)` calculable con **ambos** lados según H-010. También prueba la variante H-045 y errores en datos temporales. PyYAML solo se necesita para este control. `verificar_contrato.py` ejecuta `dotnet run` con artefactos y archivos en un temporal aislado, compara constantes y CSV emitidos con el lector Python, prueba CSV legados y casos negativos, y ejecuta `comparar_sesiones.py`; no toca datos de usuario ni deja temporales.
+El control estático lee los `.asset` de `Resources/PerfilesEjercicio`, resuelve `referenciaCsv` por GUID de `.csv.meta` en `Assets` y exige muestras y columnas destacadas exactas. Admite `Cadera(deg)` calculable con **ambos** lados según H-010. También prueba la variante H-045 y errores en datos temporales. La suite de fuente de `verificar_analizador.py` ejecuta `verificar_repeticiones.py` para comprobar límites de fase, tempo, parciales y cobertura con CSV sintéticos; ambas comprobaciones de perfiles leen los assets con PyYAML. La suite de CLI prueba las mismas entradas con y sin la extensión y exige similitudes idénticas. `verificar_contrato.py` ejecuta `dotnet run` con artefactos y archivos en un temporal aislado, compara constantes y CSV emitidos con el lector Python, prueba CSV legados y casos negativos, y ejecuta `comparar_sesiones.py`; no toca datos de usuario ni deja temporales.
 
 La importación del proyecto real, el auxiliar empaquetado y las pruebas físicas se verifican aparte según el cambio:
 
@@ -163,6 +163,18 @@ Para H-043, cada tamaño exige `[H-043] PASS resumen`. En la primera vista de Re
 `trabajo-comparacion.log` comprueba que el orden de las propiedades JSON no cambie el porcentaje global y que una clave anidada no se confunda con él. A 640 × 480, el mismo banco usa Python real para verificar que **<0.01 s** se lea en la referencia, en la evaluada y en ambos CSV, conservando la otra duración cuando se publica.
 
 Añade `-AuxiliarAnterior <ruta-al-analizador_mocap_dtw.exe>` para repetir a 640 × 480 con un auxiliar autónomo anterior, sin respaldo Python. Para reproducir con la beta.2, extrae solo el auxiliar del [instalador publicado](https://github.com/Cmouthong/Semillero/releases/tag/v0.1.0-beta.2) a una carpeta temporal, sin instalar, y verifica la huella de ambos. El caso usa un CSV evaluado sin tiempo: referencia **2.00 s**, evaluada **duración no disponible**. Exige `[H-043] PASS auxiliar anterior` y conserva el informe y los dos PNG.
+
+Para H-062, `trabajo-comparacion.log` exige `[H-062] PASS lector` y `[H-062] PASS respaldo`. A 640 × 480 el banco de Comparación comprueba una repetición con **0.250 s** de pausa en Resultados y guarda `tempo-h062.txt`. Con el auxiliar anterior debe aparecer **métricas no disponibles**, sin conteo. Para ensayar también el auxiliar actual sin respaldo en ese mismo recorrido, empaquétalo en una carpeta de fuentes aislada y ejecuta, desde la raíz, con las rutas de cada binario:
+
+```powershell
+python -B "$fuentesAisladas\compilar_analizador.py"
+$auxiliarActual = Join-Path $fuentesAisladas 'analizador_mocap_dtw.exe'
+python -B tests/verificar_analizador.py --ejecutable $auxiliarActual
+.\tests\run_perfil_ejercicio.ps1 -OmitirMontaje -VerificarOverlayComparacion `
+    -AuxiliarActual $auxiliarActual -AuxiliarAnterior $auxiliarAnterior
+```
+
+`$fuentesAisladas` es una copia de `Tesis Unity/codigos python/` con las fuentes de la revisión; `$auxiliarAnterior` es el `.exe` anterior extraído. El Editor aislado exige `[H-062] PASS Resultados auxiliar actual` y el `PASS` del auxiliar anterior. Si se omite `-AuxiliarActual` comprueba el tempo mediante el respaldo Python. El empaquetado requiere PyInstaller y las dependencias del analizador.
 
 Para H-042, `-VerificarOverlayComparacion` exige también `[H-042] PASS archivos` en los tres tamaños y guarda `archivos-homonimos-*.png`. El banco coteja el texto renderizado para las carpetas `u0041` y `U00000041` y la ruta original seleccionada por **Copiar**. Envía **Escape** y **Enter** a Game View con el campo activado para comprobar la restauración de la procedencia y la confirmación de otra ruta, además del borrado aislado, la cancelación y el retorno desde Resultados y los avisos por fila. El recorrido base comprueba la precarga exacta desde **Comparar esta sesión**; `-VerificarOverlayCaptura` exige además `[H-042] PASS precarga desde Captura` en los tres tamaños y coteja la ruta, los bytes del CSV y la procedencia mostrada.
 

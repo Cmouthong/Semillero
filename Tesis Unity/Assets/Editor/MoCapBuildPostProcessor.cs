@@ -59,6 +59,7 @@ public static class MoCapBuildPostProcessor
             ComparadorSesionesMoCap.NombreEjecutable,
             ComparadorSesionesMoCap.NombreScript,
             "calcular_dtw.py",
+            "analizar_repeticiones.py",
             "compilar_video.exe",
             "compilar_video.py",
             "generar_datos_prueba.py"
