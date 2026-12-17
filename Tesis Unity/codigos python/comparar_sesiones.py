@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 import pandas as pd
 
-from analizar_repeticiones import VARIABLE_PERFIL, analizar_repeticiones, cobertura_insuficiente
+from analizar_repeticiones import VARIABLE_PERFIL, analizar_sesion, cobertura_insuficiente
 from calcular_dtw import CADERA_PROMEDIO, COLUMNAS_SESION, DatosComparacionInvalidos, calcular_dtw
 
 
@@ -19,6 +19,14 @@ MOTIVOS_REPETICIONES = {
     "sin_base": "no se observó la posición base declarada",
     "csv_no_legible": "no se pudo leer la señal para segmentar",
     "limite_salida": "el detalle excede el tamaño de reporte del auxiliar",
+}
+TITULO_MOVIMIENTO = "Rango de movimiento y diferencia bilateral (sesión evaluada)"
+PREFIJO_MOVIMIENTO = "------SINCO_MOVIMIENTO_V1:"
+PRESUPUESTO_EXTENSION = 48 * 1024
+MOTIVOS_ROM = {
+    "columna_ausente": "columna ausente",
+    "cabecera_ambigua": "columna repetida en la cabecera",
+    "muestras_invalidas": "faltan muestras o hay valores inválidos (requiere 0–180° finitos)",
 }
 
 
@@ -47,19 +55,80 @@ def informe_repeticiones(datos):
 
 
 def publicar_repeticiones(mocap_json, csv_evaluado, configuracion):
+    movimiento = None
     try:
         definicion = json.loads(configuracion)
     except (ValueError, RecursionError):
         datos = cobertura_insuficiente("definicion_invalida")
     else:
-        datos = analizar_repeticiones(csv_evaluado, definicion)
+        datos, movimiento = analizar_sesion(csv_evaluado, definicion, COLUMNAS_SESION[1:])
     informe = informe_repeticiones(datos)
     # Dejar margen para las cuatro claves base dentro del límite de stdout de Unity (128 KiB).
-    if len(informe.encode("utf-8")) + len(json.dumps(datos)) > 48 * 1024:
+    if len(informe.encode("utf-8")) + len(json.dumps(datos)) > PRESUPUESTO_EXTENSION:
         datos = cobertura_insuficiente("limite_salida", datos["principal"], datos["origen"])
         informe = informe_repeticiones(datos)
+        movimiento = None
     print("\n" + informe)
     mocap_json["repeticiones"] = datos
+    publicar_movimiento(datos, movimiento, csv_evaluado)
+
+
+def informe_ciclo(numero, ciclo):
+    muestras = ciclo["muestras"]
+    lineas = [f"Repetición {numero} · {muestras} muestras (inicio y fin incluidos)"]
+    for columna, rango in ciclo["series"].items():
+        nombre = columna
+        if columna == CADERA_PROMEDIO and rango.get("motivo") not in ("columna_ausente", "cabecera_ambigua"):
+            nombre += " (promedio publicado)"
+        cobertura = f"{rango['validas']}/{muestras}"
+        if "motivo" in rango:
+            detalle = f"sin ROM: {MOTIVOS_ROM[rango['motivo']]}"
+        else:
+            detalle = f"ROM mín. {rango['minimo']:.2f}°, máx. {rango['maximo']:.2f}°, amplitud {rango['amplitud']:.2f}°"
+        lineas.append(f"  {nombre} · {cobertura}: {detalle}.")
+    for articulacion, par in ciclo["pares"].items():
+        cobertura = f"{par['validas']}/{muestras}"
+        if "diferencia_media" in par:
+            detalle = f"{par['diferencia_media']:.2f}°"
+        else:
+            lados = [f"{lado}: {MOTIVOS_ROM[rango['motivo']]}" for lado in ("Izq", "Der")
+                     if "motivo" in (rango := ciclo["series"][f"{articulacion}_{lado}(deg)"])]
+            detalle = "no disponible (" + "; ".join(lados) + ")"
+        lineas.append(f"  {articulacion} · diferencia bilateral media · {cobertura}: {detalle}.")
+    return "\n".join(lineas)
+
+
+def publicar_movimiento(tempo, ciclos, csv_evaluado):
+    nombre = json.dumps(os.path.basename(csv_evaluado), ensure_ascii=False)
+    lineas = [
+        TITULO_MOVIMIENTO,
+        f"Origen: CSV de la sesión evaluada {nombre}. Métricas descriptivas; no evalúan técnica ni seguridad.",
+        "Se exige cobertura completa por serie o par dentro de cada ciclo. "
+        "La diferencia bilateral promedia |izquierda − derecha| de la misma fila, sin DTW ni ponderación por tiempo. "
+        "El promedio de cadera no sustituye lados.",
+    ]
+    datos = {"estado": "disponible", "repeticiones": []}
+    if ciclos is None:
+        datos = {"estado": "sin_cobertura_repeticiones"}
+        lineas.append("Sin métricas: no hay límites de repeticiones con cobertura disponible.")
+    elif not tempo["repeticiones"]:
+        lineas.append("Sin métricas: cero repeticiones completas.")
+    else:
+        detalle = []
+        presupuesto = PRESUPUESTO_EXTENSION - len("\n".join(lineas).encode("utf-8")) - 256
+        for numero, ciclo in enumerate(ciclos, 1):
+            texto = informe_ciclo(numero, ciclo)
+            presupuesto -= len(texto.encode("utf-8")) + len(json.dumps(ciclo)) + 3
+            if presupuesto < 0:
+                datos = {"estado": "limite_salida"}
+                lineas.append("Sin métricas: el detalle excede el tamaño de reporte del auxiliar.")
+                break
+            datos["repeticiones"].append(ciclo)
+            detalle.append(texto)
+        else:
+            lineas.extend(detalle)
+    print("\n" + PREFIJO_MOVIMIENTO + json.dumps(datos))
+    print("\n".join(lineas))
 
 
 def duracion_legible(tiempo):

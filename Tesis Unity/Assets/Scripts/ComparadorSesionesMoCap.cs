@@ -864,7 +864,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         MostrarResumen(resultado, origenAnalisis);
         string avisoTempo = resultado.Repeticiones == null
             ? "\n\nRepeticiones y tempo: métricas no disponibles en la salida del analizador." : "";
-        MostrarTexto($"{resultado.Reporte}{avisoTempo}\n\n{detalleOrigen}{rutas}", Texto);
+        string avisoMovimiento = resultado.TieneInformeMovimiento ? "" :
+            "\n\nRango de movimiento y diferencia bilateral: métricas no disponibles en la salida del analizador.";
+        MostrarTexto($"{resultado.Reporte}{avisoTempo}{avisoMovimiento}\n\n{detalleOrigen}{rutas}", Texto);
         cambiarArchivos?.Select();
     }
 

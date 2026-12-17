@@ -104,6 +104,119 @@ def verificar_cli_cobertura_y_precision(comando, registros):
     print("PASS H-062: filas con campos sobrantes sin conteo e intervalos submilisegundo visibles.")
 
 
+def leer_bloque(reporte, prefijo):
+    linea, = [linea for linea in reporte.splitlines() if linea.startswith(prefijo)]
+    return json.loads(linea[len(prefijo):])
+
+
+def verificar_cli_movimiento(comando, registros):
+    izq, der = "Codo_Izq(deg)", "Codo_Der(deg)"
+    evaluada = registros / "ROM_evaluada.csv"
+    evaluada.write_text(f"Tiempo(s),{izq},{der}\n0,10,17\n0.125,50,57\n0.25,10,17\n", encoding="utf-8")
+    referencia = escribir_csv(registros / "ROM_referencia_unilateral.csv", [10, 40, 10])
+    perfil = json.dumps(PERFIL)
+    prefijo = "------SINCO_MOVIMIENTO_V1:"
+    titulo = "Rango de movimiento y diferencia bilateral (sesión evaluada)"
+
+    legado = ejecutar(comando, referencia, evaluada)
+    base = leer_bloque(legado, "__JSON_DATA__:")
+    assert list(base) == ["similitud", "nombre_sesion", "carpeta_graficos", "importancias"], base
+    assert prefijo not in legado and titulo not in legado, legado
+    reporte = ejecutar(comando, referencia, evaluada, perfil=perfil)
+    dtw = leer_bloque(reporte, "__JSON_DATA__:")
+    assert dtw["similitud"] == base["similitud"] and dtw["importancias"] == base["importancias"], dtw
+    assert list(dtw["importancias"]) == [izq] and len(dtw["repeticiones"]["repeticiones"]) == 1, dtw
+    movimiento = leer_bloque(reporte, prefijo)
+    ciclo, = movimiento["repeticiones"]
+    assert ciclo["series"][izq] == {"validas": 3, "minimo": 10, "maximo": 50, "amplitud": 40}, ciclo
+    assert ciclo["series"][der] == {"validas": 3, "minimo": 17, "maximo": 57, "amplitud": 40}, ciclo
+    assert ciclo["pares"]["Codo"] == {"validas": 3, "diferencia_media": 7}, ciclo
+    for mensaje in (titulo, "CSV de la sesión evaluada", "no evalúan técnica ni seguridad",
+                    "ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°", "Codo · diferencia bilateral media · 3/3: 7.00°"):
+        assert mensaje in reporte, reporte
+    otra = ejecutar(comando, evaluada, evaluada, perfil=perfil)
+    assert leer_bloque(otra, prefijo) == movimiento
+    otro_dtw = leer_bloque(otra, "__JSON_DATA__:")
+    assert otro_dtw["similitud"] == 100 != dtw["similitud"] and list(otro_dtw["importancias"]) == [izq, der]
+
+    evaluada.write_text(f"Tiempo(s),{izq}\n0,10\n0.125,50\n0.25,10\n", encoding="utf-8")
+    reporte = ejecutar(comando, referencia, evaluada, perfil=perfil)
+    assert "Codo · diferencia bilateral media · 0/3: no disponible (Der: columna ausente)." in reporte, reporte
+    ciclo, = leer_bloque(reporte, prefijo)["repeticiones"]
+    assert "amplitud" in ciclo["series"][izq] and ciclo["series"][der]["motivo"] == "columna_ausente"
+    assert ciclo["pares"]["Codo"] == {"validas": 0}, ciclo
+    print("PASS H-063: ROM y diferencia angular con amplitudes iguales, unilateral, independencia de la referencia y CLI legado.")
+
+
+def verificar_cobertura_movimiento(raiz, auxiliares):
+    sys.path.insert(0, str(auxiliares))
+    try:
+        from comparar_sesiones import publicar_repeticiones, PREFIJO_MOVIMIENTO
+    finally:
+        sys.path.pop(0)
+    archivo = raiz / "cobertura-rom.csv"
+    izq, der = "Codo_Izq(deg)", "Codo_Der(deg)"
+    cadera = "Cadera(deg)"
+
+    def publicar(configuracion=PERFIL):
+        datos = {}
+        with redirect_stdout(StringIO()) as salida:
+            publicar_repeticiones(datos, archivo, json.dumps(configuracion))
+        informe = salida.getvalue()
+        return datos["repeticiones"], leer_bloque(informe, PREFIJO_MOVIMIENTO), informe
+
+    # Solo las tres muestras entre 0.1 y 0.3 cuentan. NaN/Inf fuera de esos límites no quitan cobertura.
+    archivo.write_text(
+        f"Tiempo(s),{izq},{der},{cadera},Hombro_Izq(deg),Hombro_Izq(deg),Rodilla_Izq(deg),Rodilla_Der(deg)\n"
+        "0,45,NaN,Inf,10,11,80,80\n0.1,10,10,15,10,11,181,80\n0.18,50,50,65,10,11,60\n"
+        "0.3,10,10,15,10,11,80,80\n0.4,45,Inf,NaN,10,11,80,80\n", encoding="utf-8",
+    )
+    tempo, movimiento, informe = publicar()
+    repeticion, = tempo["repeticiones"]
+    ciclo, = movimiento["repeticiones"]
+    assert (repeticion["inicio"], repeticion["fin"], ciclo["muestras"]) == (0.1, 0.3, 3)
+    assert ciclo["pares"]["Codo"] == {"validas": 3, "diferencia_media": 0}
+    assert ciclo["series"][cadera] == {"validas": 3, "minimo": 15, "maximo": 65, "amplitud": 50}
+    assert ciclo["pares"]["Cadera"] == {"validas": 0} and "promedio publicado" in informe
+    assert ciclo["series"]["Hombro_Izq(deg)"] == {"validas": 0, "motivo": "cabecera_ambigua"}
+    for lado in ("Izq", "Der"):
+        assert ciclo["series"][f"Rodilla_{lado}(deg)"] == {"validas": 2, "motivo": "muestras_invalidas"}
+    assert ciclo["pares"]["Rodilla"] == {"validas": 1} and "diferencia bilateral media · 1/3" in informe
+
+    # Diferencia en instantes irregulares, incluyendo el límite; no se pondera por el tiempo.
+    archivo.write_text(f"Tiempo(s),{izq},{der}\n0,10,10\n0.2,50,50\n0.25,10,40\n", encoding="utf-8")
+    assert publicar()[1]["repeticiones"][0]["pares"]["Codo"] == {"validas": 3, "diferencia_media": 10}
+    for valor in ("NaN", "Inf", "", "-1"):
+        archivo.write_text(f"Tiempo(s),{izq},{der}\n0,10,10\n0.2,50,50\n0.25,10,{valor}\n", encoding="utf-8")
+        _, movimiento, _ = publicar()
+        ciclo, = movimiento["repeticiones"]
+        assert ciclo["series"][der] == {"validas": 2, "motivo": "muestras_invalidas"}
+        assert ciclo["series"][izq]["amplitud"] == 40 and ciclo["pares"]["Codo"] == {"validas": 2}
+
+    laterales = "Cadera_Izq(deg),Cadera_Der(deg)"
+    perfil_cadera = {**PERFIL, "columnaPrincipal": cadera}
+    archivo.write_text(f"Tiempo(s),{laterales}\n0,10,10\n0.125,40,60\n0.25,10,10\n", encoding="utf-8")
+    tempo, movimiento, informe = publicar(perfil_cadera)
+    assert tempo["origen"] == "promedio_bilateral" and "Serie principal: Cadera(deg) · promedio de ambos lados." in informe
+    ciclo, = movimiento["repeticiones"]
+    assert ciclo["series"][cadera] == {"validas": 0, "motivo": "columna_ausente"}
+    assert "Cadera(deg) · 0/3: sin ROM: columna ausente." in informe and "promedio publicado" not in informe
+
+    archivo.write_text(f"Tiempo(s),{izq}\n0,10\n0.1,10\n", encoding="utf-8")
+    assert publicar()[1] == {"estado": "disponible", "repeticiones": []}
+    assert publicar({})[1] == {"estado": "sin_cobertura_repeticiones"}
+    archivo.write_text(f"{izq}\n10\n50\n10\n", encoding="utf-8")
+    assert publicar()[1] == {"estado": "sin_cobertura_repeticiones"}
+
+    archivo.write_text(f"Tiempo(s),{izq}\n" + "".join(f"{i / 8},{50 if i % 2 else 10}\n" for i in range(81)),
+                       encoding="utf-8")
+    tempo, movimiento, informe = publicar()
+    assert len(tempo["repeticiones"]) == 40 and movimiento == {"estado": "limite_salida"}
+    assert "Repeticiones completas: 40." in informe and "ROM mín." not in informe
+    assert len(informe.encode("utf-8")) + len(json.dumps(tempo)) < 128 * 1024
+    print("PASS H-063: cobertura por ciclo y par, caderas publicada/legada, límites, cero ciclos y presupuesto independiente.")
+
+
 def verificar_cadera_larga(comando, registros):
     # Con 22 columnas, esta última fila cae en otro bloque del parser de pandas 2.3.
     primer_bloque = 32_768
@@ -213,9 +326,11 @@ def main(ejecutable):
             comando = [sys.executable, shutil.copy2(fuente / "comparar_sesiones.py", auxiliares)]
             verificar_calculo(auxiliares)
             verificar_repeticiones(raiz, recursos, auxiliares)
+            verificar_cobertura_movimiento(raiz, auxiliares)
         ejecutar([sys.executable, generador])
         verificar_cli_repeticiones(comando, registros)
         verificar_cli_cobertura_y_precision(comando, registros)
+        verificar_cli_movimiento(comando, registros)
         empuje = ["Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)"]
         datos = verificar(comando, empuje)
         assert 0 < datos["similitud"] < 100, datos

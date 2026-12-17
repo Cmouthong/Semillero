@@ -29,6 +29,8 @@ Los PNG muestran las curvas de entrada, no los pares deformados por DTW. La apli
 
 La sección **Repeticiones y tempo** del informe de Resultados usa solo el CSV evaluado y la serie angular que declara el perfil activo. Muestra ciclos completos, parciales de borde descartados y duraciones de ida, pausa detectada y vuelta. Con cobertura insuficiente explica el motivo en lugar de mostrar un conteo. Un auxiliar anterior puede mostrar similitud y gráficas sin estas métricas. Consulta la [definición por perfil y sus límites](../../docs/contrato-sesion.md#repeticiones-y-tempo-extensión-h-062).
 
+En **Rango de movimiento y diferencia bilateral**, cada repetición completa muestra el mínimo, el máximo y la amplitud en grados para las series del CSV evaluado con todas sus muestras válidas. La diferencia bilateral es el promedio de la separación angular absoluta entre izquierda y derecha en las mismas filas. La sección indica la cobertura por serie y por par. El promedio publicado de cadera puede tener su propio rango, pero no representa ningún lado. Estas medidas describen los ángulos del avatar y no evalúan técnica ni seguridad. Consulta el [cálculo y la compatibilidad](../../docs/contrato-sesion.md#rango-de-movimiento-y-diferencia-bilateral-extensión-h-063).
+
 ## Preparar el analizador
 
 Unity prefiere `codigos python/analizador_mocap_dtw.exe` si existe. En su ausencia, ejecuta `comparar_sesiones.py` con `python.exe`. Si trasladas el respaldo Python manualmente, conserva `calcular_dtw.py` y `analizar_repeticiones.py` al lado del script. Instala las dependencias en el intérprete que deba usar Unity:
@@ -63,7 +65,7 @@ python -m pip install pyinstaller
 python '.\codigos python\compilar_analizador.py'
 ```
 
-Se genera `codigos python/analizador_mocap_dtw.exe` desde las fuentes locales, incluidos los módulos de DTW y repeticiones importados por el script. Si ya tienes un auxiliar anterior, recompílalo para disponer de repeticiones y tempo, o retíralo de esa carpeta para usar el script actualizado. El postprocesador de Windows copia el auxiliar si lo encuentra y también el respaldo Python. El anterior `comparar_sesiones.exe` queda fuera del flujo. La receta prepara el auxiliar; la validación del distribuible completo de Windows sigue en pausa.
+Se genera `codigos python/analizador_mocap_dtw.exe` desde las fuentes locales, incluidos los módulos de DTW y repeticiones importados por el script. Si ya tienes un auxiliar anterior, recompílalo para disponer de las métricas nuevas, o retíralo de esa carpeta para usar el script actualizado. El postprocesador de Windows copia el auxiliar si lo encuentra y también el respaldo Python. El anterior `comparar_sesiones.exe` queda fuera del flujo. La receta prepara el auxiliar; la validación del distribuible completo de Windows sigue en pausa.
 
 ## Preparar el codificador de vídeo
 

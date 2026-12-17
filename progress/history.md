@@ -348,3 +348,8 @@
 
 - Los cinco perfiles de fuerza declaran su serie principal y sus fases. Resultados muestra los ciclos completos y sus tiempos cuando hay cobertura. El respaldo Python y el auxiliar nuevo producen las métricas; el anterior conserva la comparación DTW y muestra que no hay métricas. [Implementación y banco aislado](impl_H-062.md) · [Revisión aprobada](review_H-062.md).
 - Probar el mismo CSV desbordado en ambos lectores detectó que DTW y el segmentador podían interpretar columnas distintas. La regresión compara la salida base y exige cobertura insuficiente sin conteo. El banco necesitó un `PATH` de ensayo con un solo `python.exe` para empaquetar su fixture.
+
+## 2026-12-16 - Rango de movimiento y diferencia bilateral (H-063)
+
+- Cada repetición completa de H-062 publica el mínimo, el máximo y la amplitud de la serie principal y de sus pares bilaterales, además de la diferencia media por muestra cuando ambos lados tienen señal. Los límites inclusivos, el DTW y el tempo no cambian; una serie ausente o inválida se informa con su cobertura y sin inventar valores. [Implementación y banco aislado](impl_H-063.md) · [Revisión aprobada](review_H-063.md).
+- La revisión exigió tres rondas sobre el lector de Resultados: rechazar JSON mal formado, descartar recuentos y rangos imposibles para el ciclo y bloquear miembros ajenos al esquema. La cota bilateral usa los extremos observados divididos por las filas para no aceptar una diferencia nula con rangos distintos.

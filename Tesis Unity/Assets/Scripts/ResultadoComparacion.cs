@@ -22,13 +22,15 @@ internal sealed class ResultadoComparacion
     public string DuracionReferencia { get; }
     public string DuracionEvaluada { get; }
     public RepeticionesSesion Repeticiones { get; }
+    public bool TieneInformeMovimiento { get; }
     public bool Cancelado { get; }
 
     public ResultadoComparacion(string rutaReferencia = null, string rutaEvaluado = null, string error = null,
         string errorReferencia = null, string errorEvaluado = null, string reporte = null,
         IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false,
         double? similitudAngular = null, (int comparadas, int total)? cobertura = null,
-        string duracionReferencia = null, string duracionEvaluada = null, RepeticionesSesion repeticiones = null)
+        string duracionReferencia = null, string duracionEvaluada = null, RepeticionesSesion repeticiones = null,
+        bool tieneInformeMovimiento = false)
     {
         RutaReferencia = rutaReferencia;
         RutaEvaluado = rutaEvaluado;
@@ -42,6 +44,7 @@ internal sealed class ResultadoComparacion
         DuracionReferencia = duracionReferencia;
         DuracionEvaluada = duracionEvaluada;
         Repeticiones = repeticiones;
+        TieneInformeMovimiento = tieneInformeMovimiento;
         Cancelado = cancelado;
     }
 }
@@ -92,6 +95,9 @@ internal static class SalidaAnalizadorDtw
         var reporte = new StringBuilder();
         var reporteTempo = new StringBuilder();
         bool enTempo = false;
+        bool enMovimiento = false;
+        int bloquesMovimiento = 0;
+        string jsonMovimiento = null;
         string json = null;
         foreach (string texto in salida.Split('\n'))
         {
@@ -100,8 +106,20 @@ internal static class SalidaAnalizadorDtw
             {
                 json = linea.Substring(PrefijoJson.Length).Trim();
                 enTempo = false;
+                enMovimiento = false;
             }
-            else if (!linea.StartsWith("======") && !linea.StartsWith("------"))
+            else if (linea.StartsWith(MovimientoSesion.PrefijoJson, StringComparison.Ordinal))
+            {
+                enMovimiento = true;
+                bloquesMovimiento++;
+                jsonMovimiento = texto.TrimStart().Substring(MovimientoSesion.PrefijoJson.Length);
+            }
+            else if (linea == MovimientoSesion.TituloInforme)
+            {
+                // La consola muestra el texto. Resultados lo reconstruye a partir de datos validados.
+                enMovimiento = true;
+            }
+            else if (!enMovimiento && !linea.StartsWith("======") && !linea.StartsWith("------"))
             {
                 enTempo |= linea == RepeticionesSesion.TituloInforme;
                 (enTempo ? reporteTempo : reporte).AppendLine(linea);
@@ -130,22 +148,30 @@ internal static class SalidaAnalizadorDtw
         var repeticiones = RepeticionesSesion.Leer(raiz?.Element("repeticiones"));
         if (repeticiones != null && reporteTempo.Length != 0)
             informe += "\n\n" + reporteTempo.ToString().Trim();
+        string movimiento = bloquesMovimiento == 1 && jsonMovimiento.Length <= 48 * 1024 &&
+            MovimientoSesion.EsObjetoJsonCompleto(jsonMovimiento)
+            ? MovimientoSesion.LeerInforme(LeerJson(jsonMovimiento,
+                new XmlDictionaryReaderQuotas { MaxDepth = MovimientoSesion.ProfundidadJson }), repeticiones)
+            : null;
+        if (movimiento != null)
+            informe += "\n\n" + movimiento;
         return new ResultadoComparacion(referencia, evaluado, reporte: informe,
             importancias: new ReadOnlyDictionary<string, float>(importancias),
             similitudAngular: similitud is >= 0d and <= 100d ? similitud : null, cobertura: cobertura,
             duracionReferencia: DuracionPublicada(duraciones.Groups[1]),
-            duracionEvaluada: DuracionPublicada(duraciones.Groups[2]), repeticiones: repeticiones);
+            duracionEvaluada: DuracionPublicada(duraciones.Groups[2]), repeticiones: repeticiones,
+            tieneInformeMovimiento: movimiento != null);
     }
 
     private static string DuracionPublicada(Group campo) =>
         campo.Success && campo.Value != "no disponible" ? campo.Value : null;
 
-    private static XElement LeerJson(string json)
+    private static XElement LeerJson(string json, XmlDictionaryReaderQuotas cuotas = null)
     {
         if (string.IsNullOrEmpty(json)) return null;
         try
         {
-            using var lector = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(json), XmlDictionaryReaderQuotas.Max);
+            using var lector = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(json), cuotas ?? XmlDictionaryReaderQuotas.Max);
             return XElement.Load(lector);
         }
         catch (XmlException)

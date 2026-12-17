@@ -867,8 +867,13 @@
       "title": "Medir rango de movimiento y simetría bilateral por repetición",
       "area": "unity",
       "priority": 1,
-      "status": "pending",
-      "refs": ["docs/evaluacion-arquitectura.md"],
+      "status": "done",
+      "refs": [
+        "docs/contrato-sesion.md",
+        "docs/evaluacion-arquitectura.md",
+        "progress/impl_H-063.md",
+        "progress/review_H-063.md"
+      ],
       "acceptance": [
         "Por repetición se informa el rango de movimiento (mínimo, máximo y amplitud) de las articulaciones comparables y la diferencia bilateral cuando ambos lados tienen señal; las series ausentes se informan sin inventar valores.",
         "Casos sintéticos simétrico, asimétrico y con un solo lado verifican los cálculos y la cobertura; el puntaje de similitud DTW no cambia.",
