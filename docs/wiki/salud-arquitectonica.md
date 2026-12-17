@@ -22,11 +22,13 @@ Estados y criterios completos en el [backlog](../../feature_list.json). El orden
 | 1 | H-062 | P1 | Primera funcionalidad deportiva: repeticiones, fases y tempo en los cinco ejercicios de fuerza, con articulación principal declarada por datos. |
 | 2 | H-063 | P1 | ROM (mínimo, máximo, amplitud) y simetría bilateral por repetición; reutiliza las fases de H-062 y no cambia DTW. |
 | 3 | H-067 | P2 | Habilitador de UI: disposición estable en escena/prefab o compositor único, estilos reutilizados y preferencias centralizadas en un adaptador. |
-| 4 | H-064 | P2 | Historial local de sesiones y progreso; necesita métricas estables de H-062/H-063 y persistencia de H-067. |
+| 4 | H-064 | P2 | Historial local de sesiones y progreso por perfil con las métricas de H-062/H-063. |
 | 5 | H-066 | P3 | Informe de sesión autocontenido y sin red; bajo riesgo científico porque exporta métricas ya calculadas con límites y procedencia. |
 | 6 | H-065 | P2 | Objetivos angulares por perfil en la superposición de Captura como guía configurable; condicionada a H-047 y H-050. |
 
 **Dependencia científica de H-065:** la validación con usuarios nuevos ([H-047](../../feature_list.json), 3–5 participantes) sigue pendiente y la ejecución física del [protocolo de precisión angular](../protocolo-precision-angular.md) (H-050) sigue aplazada. Hasta entonces, la superposición con rangos por perfil solo puede presentarse como guía configurable, no como evaluación técnica, de seguridad ni de precisión. Tampoco deben añadirse carga en kg, ciclismo, detección automática de ejercicio, feedback en vivo ni infraestructura de microservicios o base de datos.
+
+**Por qué el historial pudo adelantarse a H-067.** La evaluación proponía centralizar las preferencias primero. H-064 guarda el índice y una ficha por sesión [junto a los registros](../architecture.md#historial-local-h-064), sin claves nuevas de preferencias. Si se pierde el índice, las fichas recuperan el perfil y el último análisis. El CSV por sí solo no contiene esos datos: elegir un perfil hoy no identifica el ejercicio de una toma antigua. La [prueba de recuperación](../../tests/VerificarHistorial.cs) usa archivos sintéticos. La deuda de composición de la interfaz sigue en H-067.
 
 ## Enlaces de trabajo
 

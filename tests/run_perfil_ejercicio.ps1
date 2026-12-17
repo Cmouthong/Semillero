@@ -8,13 +8,14 @@ param(
     [switch]$VerificarOverlayComparacion,
     [switch]$OmitirMontaje,
     [switch]$VerificarVariante,
-    [string]$AuxiliarActual
+    [string]$AuxiliarActual,
+    [switch]$VerificarHistorial
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$banco = if ($VerificarVariante) { 'H045' } else { 'H009' }
+$banco = if ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
 $scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\$banco-$id"
 $project = Join-Path $scratch 'Proyecto MoCap'
 $product = "MoCapHarnessH009_$id"
@@ -38,8 +39,9 @@ function Initialize-Banco {
 
     Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
     Copy-Item (Join-Path $PSScriptRoot 'DiagnosticoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\DiagnosticoSerieSimulado.cs')
+    Copy-Item (Join-Path $PSScriptRoot 'VerificarHistorial.cs') (Join-Path $project 'Assets\Scripts\VerificarHistorial.cs')
     foreach ($script in @('VerificarPerfilEjercicio.cs', 'VerificarVarianteH045.cs',
-            'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs')) {
+            'VerificarVistaCaptura.cs', 'VerificarVistaComparacion.cs', 'VerificarVistaHistorial.cs')) {
         Copy-Item (Join-Path $PSScriptRoot $script) (Join-Path $project "Assets\Editor\$script")
     }
 }
@@ -63,14 +65,47 @@ $previousBackend = $env:MPLBACKEND
 if ($PythonPath) { $env:PYTHONPATH = (@($PythonPath, $env:PYTHONPATH) | Where-Object { $_ }) -join ';' }
 $env:MPLBACKEND = 'Agg'
 
-if ($VerificarVariante) {
+function Invoke-OverlayUnity([string[]]$arguments) {
+    # A closed editor can leave scene-recovery state that opens a modal on the next inactive desktop.
+    $temp = Join-Path $project 'Temp'
+    if (Test-Path $temp) {
+        $dest = if ($VerificarHistorial) { $project } else { $scratch }
+        Move-Item -LiteralPath $temp -Destination (Join-Path $dest ("Temp-" + [Guid]::NewGuid().ToString('N')))
+    }
+    & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments -TimeoutMs 220000
+}
+
+if ($VerificarVariante -or $VerificarHistorial) {
     $previousMplConfig = $env:MPLCONFIGDIR
     try {
-        if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion) {
-            throw '-VerificarVariante runs a separate batch scenario. Run overlays separately.'
+        if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion -or
+            ($VerificarVariante -and $VerificarHistorial)) {
+            throw 'Run variant, history and general overlays separately.'
         }
         Initialize-Banco
         $env:MPLCONFIGDIR = Join-Path $project '.matplotlib'
+        if ($VerificarHistorial) {
+            # No search database exists in the new copy. Avoid indexing it on Editor startup.
+            $userSettings = Join-Path $project 'UserSettings'
+            New-Item $userSettings -ItemType Directory -Force | Out-Null
+            [IO.File]::WriteAllText((Join-Path $userSettings 'Search.settings'), "indexOnEditorStartup = false`n", $utf8)
+            $exception = '^\s*(?:[\w.]+Exception|Exception):'
+            $import = Invoke-Unity 'importar' @('-quit')
+            if (Select-String -LiteralPath $import -Pattern $exception -Quiet) { throw "Exception in $import" }
+            foreach ($size in @('640x480', '1536x864', '3840x1080')) {
+                $log = Join-Path $scratch "historial-$size.log"
+                $arguments = @('-force-d3d11', '-projectPath', "`"$project`"", '-logFile', "`"$log`"",
+                    '-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', '-mocapHistorial',
+                    '-mocapInicioOverlay', $size)
+                $code = Invoke-OverlayUnity $arguments
+                if ($code -ne 0 -or (Select-String -LiteralPath $log -Pattern $exception -Quiet) -or
+                    !(Select-String -LiteralPath $log -Pattern "[H-064] PASS Historial $size" -SimpleMatch -Quiet)) {
+                    throw "History $size failed (Unity exit $code). See $log"
+                }
+                Write-Host "[H-064] PASS Historial $size"
+            }
+            return
+        }
         Copy-Item (Join-Path $PSScriptRoot 'fixtures\h045\*') (Join-Path $project 'Assets\Resources\PerfilesEjercicio')
         $null = Invoke-Unity 'importar' @('-quit')
         $argsH045 = @('-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', '-mocapVarianteH045')
@@ -96,7 +131,7 @@ if ($VerificarVariante) {
                 "$env:LOCALAPPDATA\Temp\MoCapHarness\$product")) {
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
         }
-        Write-Host "[H-045] Isolated project and preferences removed. Evidence: $scratch"
+        Write-Host "[$banco] Isolated project and preferences removed. Evidence: $scratch"
     }
     return
 }
@@ -144,15 +179,6 @@ $content = $content -replace $pattern, '$0
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mocapPerfilTest") >= 0)
             return System.Environment.GetEnvironmentVariable("MOCAP_TEST_CSV");'
 [IO.File]::WriteAllText($comparator, $content, $utf8)
-
-function Invoke-OverlayUnity([string[]]$arguments) {
-    # A closed editor can leave scene-recovery state that opens a modal on the next inactive desktop.
-    $temp = Join-Path $project 'Temp'
-    if (Test-Path $temp) {
-        Move-Item -LiteralPath $temp -Destination (Join-Path $scratch ("Temp-" + [Guid]::NewGuid().ToString('N')))
-    }
-    & (Join-Path $PSScriptRoot 'Invoke-UnityDesktop.ps1') -UnityEditorPath $UnityEditorPath -Arguments $arguments -TimeoutMs 220000
-}
 
 $null = Invoke-Unity 'importar' @('-quit')
 $log = Invoke-Unity 'telemetria' @('-executeMethod', 'VerificarDecodificadorTelemetria.Ejecutar', '-quit')

@@ -73,7 +73,23 @@ public static partial class VerificarPerfilEjercicio
     {
         Exigir(Application.productName.StartsWith("MoCapHarnessH009", StringComparison.Ordinal) &&
             Environment.GetCommandLineArgs().Contains("-mocapPerfilTest"), "La prueba requiere una copia aislada sin puerto serie.");
-        if (VarianteH045)
+        if (HistorialH064)
+        {
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.SetString("MoCap_COM", PuertoSerieSimulado.Ausente);
+            PlayerPrefs.SetString("MoCap_MAC_Cadera", MacManual);
+            try
+            {
+                if (!Directory.Exists(Registros())) VerificarHistorial.Preparar(Registros());
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                Terminar(1);
+                return;
+            }
+        }
+        else if (VarianteH045)
         {
             if (!ReabrirH045) PrepararPreferenciasH045();
         }
@@ -215,7 +231,8 @@ public static partial class VerificarPerfilEjercicio
                         PrepararTeclado();
                         var modo = VerificarBotonVentana();
                         VerificarContrasteBoton(preparar, new Color32(16, 29, 43, 255));
-                        ProbarRecorridoTab(new Selectable[] { selector, Carga(), preparar, comparar, probar, modo, salir },
+                        ProbarRecorridoTab(new Selectable[] { selector, Carga(), preparar, comparar, probar,
+                            GameObject.Find("Historial").GetComponent<Button>(), modo, salir },
                             () =>
                             {
                                 InputSystem.RemoveDevice(tecladoCaptura);
@@ -261,7 +278,7 @@ public static partial class VerificarPerfilEjercicio
         var vista = EditorWindow.GetWindow(tipoVista, false, null, true);
         tipoVista.GetMethod("SizeSelectionCallback", instancia).Invoke(vista, new object[] { indice, null });
         vista.Repaint();
-        Siguiente(Menu, OverlayComparacion ? AbrirComparacionH024 : OverlayCaptura ? ProbarOverlayCaptura : Inicio);
+        Siguiente(Menu, HistorialH064 ? IniciarHistorial : OverlayComparacion ? AbrirComparacionH024 : OverlayCaptura ? ProbarOverlayCaptura : Inicio);
     }
 
     private static bool VerificarOverlayReal(Canvas canvas, string etiqueta)
@@ -384,7 +401,7 @@ public static partial class VerificarPerfilEjercicio
         var selector = Selector();
         var controles = new Selectable[] { selector, Carga(), GameObject.Find("Preparar captura").GetComponent<Button>(),
             GameObject.Find("Comparar archivos").GetComponent<Button>(), GameObject.Find("Probar sin sensores").GetComponent<Button>(),
-            GameObject.Find("Salir").GetComponent<Button>(),
+            GameObject.Find("Salir").GetComponent<Button>(), GameObject.Find("Historial").GetComponent<Button>(),
             VerificarBotonVentana() }
             .Where(control => control.isActiveAndEnabled).ToArray();
         var textos = new[] { "Identidad de la aplicación", "Ejercicio seleccionado", "Familia del ejercicio",
@@ -933,6 +950,7 @@ public static partial class VerificarPerfilEjercicio
         Exigir(LeerDiagnostico(ruta, PuertoSerieSimulado.Alternativo, "Normal").csv == Path.GetFileName(comparador.archivoComparar),
             "El diagnóstico no acompaña al CSV exacto del traspaso.");
         Debug.Log("[H-053] PASS handoff exacto");
+        VerificarHistorial.ComprobarCaptura(ruta, perfil.name, false);
         Exigir(!Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
             "El recorrido directo analizó automáticamente.");
         VerificarDisposicionComparacion(comparador, false);
@@ -988,6 +1006,7 @@ public static partial class VerificarPerfilEjercicio
 
         void VerificarResultadoDirecto()
         {
+            VerificarHistorial.ComprobarCaptura(ruta, perfil.name, true);
             Exigir(Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf &&
                 comparador.textResultados.text.Contains("Referencia sintética de demostración") &&
                 comparador.textResultados.text.Contains($"{File.ReadLines(ruta).Count() - 1} de la sesión evaluada."),
@@ -1032,6 +1051,7 @@ public static partial class VerificarPerfilEjercicio
                 !comparador.textResultados.text.Contains("Referencia sintética") && GameObject.Find("Aviso sintético") == null &&
                 porcentaje.text == $"{100f:F1}%" && porcentaje.alignment == TextAlignmentOptions.MidlineRight,
                 $"No se usaron las rutas sustitutas de igual nombre: {comparador.textResultados.text}");
+            VerificarHistorial.ComprobarCaptura(ruta, perfil.name, true);
             SometerComparacion("Cambiar archivos");
             comparador.inputArchivoComparar.text = Path.GetFileName(ruta);
             Pulsar("ActivarAccionComparacion");
@@ -1043,6 +1063,8 @@ public static partial class VerificarPerfilEjercicio
             Exigir(Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf &&
                 !comparador.textResultados.text.Contains("100.00% de parecido"),
                 "El nombre sin carpeta debe elegir el CSV de Registros_MoCap, no el sustituto con el mismo nombre.");
+            VerificarHistorial.ComprobarCaptura(ruta, perfil.name, true);
+            Debug.Log("[H-064] PASS ficha de captura y comparación local");
             Debug.Log("[H-014] PASS deselección, cancelación, reselección y reemplazo de CSV");
             Debug.Log("[H-016] PASS geometría, aviso sintético, foco, porcentajes y scroll del reporte");
             SceneManager.LoadScene(Comparacion);
@@ -1726,7 +1748,7 @@ public static partial class VerificarPerfilEjercicio
         Siguiente(Comparacion, Comprobar);
         void Comprobar()
         {
-            if (GameObject.Find("Cancelar análisis") != null) paso = Comprobar;
+            if (GameObject.Find("Cancelar análisis") != null || VerificarHistorial.Guardando) paso = Comprobar;
             else siguiente();
         }
     }
@@ -1737,7 +1759,7 @@ public static partial class VerificarPerfilEjercicio
         {
             bool listo = paso != null && Time.frameCount >= desdeFrame && SceneManager.GetActiveScene().name == escena;
             if (listo && resolucionOverlay.x != 0 && escena == Menu &&
-                !VerificarOverlayReal(Selector().GetComponentInParent<Canvas>(), "[H-021]")) return;
+                !VerificarOverlayReal(GameObject.Find("Canvas").GetComponent<Canvas>(), "[H-021]")) return;
             Exigir(EditorApplication.timeSinceStartup < limite, $"Se agotó la espera en {escena}.");
             if (!listo) return;
             var ejecutar = paso;

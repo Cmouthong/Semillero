@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class GestorMenuPrincipal : MonoBehaviour
+public partial class GestorMenuPrincipal : MonoBehaviour
 {
     [Header("Nombres de las Escenas")]
     [Tooltip("El nombre de la escena del Menú Principal")]
@@ -76,7 +76,12 @@ public class GestorMenuPrincipal : MonoBehaviour
             new List<string> { "Carga externa: sin indicar", "Sin carga externa" }, -60f, 104f);
         var ayudaCarga = CrearTexto("Ayuda de carga", fuenteTexto, Secundario, 17f, 16f, -96f, 23f);
         ayudaCarga.text = "Mismo gesto sin peso añadido. Solo para esta sesión.";
-        var probar = CrearBotonDemo();
+        var probar = CrearBoton("Probar sin sensores", AbrirDemostracion);
+        var identidad = (RectTransform)contenedorSelectorPerfil.Find("Identidad de la aplicación");
+        identidad.sizeDelta = new Vector2(318f, 36f);
+        identidad.anchoredPosition = new Vector2(-101f, 191f);
+        var historial = CrearBoton("Historial", AbrirHistorial);
+        UbicarAccion(historial, 120f, 104f, 191f);
         var ayudaDemo = CrearTexto("Ayuda de demostración", fuenteTexto, Secundario, 17f, 16f, 0f, 27f);
         ayudaDemo.text = "La demo abre dos CSV de banca.";
         ayudaDemo.rectTransform.sizeDelta = new Vector2(334f, 27f);
@@ -89,7 +94,7 @@ public class GestorMenuPrincipal : MonoBehaviour
         MarcarFoco(salir, Tinta, Cian);
         var modoPantalla = ControladorModoVentana.CrearBoton(contenedorSelectorPerfil, fuenteTexto);
         ((RectTransform)modoPantalla.transform).anchoredPosition = new Vector2(0f, 14f);
-        ordenTab = new Selectable[] { selectorPerfil, selectorCarga, prepararCaptura, compararArchivos, probar, modoPantalla, salir };
+        ordenTab = new Selectable[] { selectorPerfil, selectorCarga, prepararCaptura, compararArchivos, probar, historial, modoPantalla, salir };
 
         int indiceGuardado = perfiles.IndexOf(ConfigurarEscenaEjercicio.LeerSeleccion());
         if (indiceGuardado < 0)
@@ -118,7 +123,8 @@ public class GestorMenuPrincipal : MonoBehaviour
             Navegacion(prepararCaptura, arriba: ultimoSelector, derecha: compararArchivos, abajo: compararArchivos);
             Navegacion(compararArchivos, arriba: ultimoSelector, izquierda: prepararCaptura, derecha: probar, abajo: salir);
             Navegacion(probar, arriba: ultimoSelector, izquierda: compararArchivos, abajo: salir);
-            Navegacion(salir, abajo: selectorPerfil, arriba: compararArchivos);
+            Navegacion(salir, abajo: selectorPerfil, arriba: compararArchivos, izquierda: historial);
+            Navegacion(historial, abajo: selectorPerfil, derecha: salir);
         }
 
         selectorPerfil.SetValueWithoutNotify(indiceGuardado);
@@ -132,15 +138,14 @@ public class GestorMenuPrincipal : MonoBehaviour
         selectorPerfil.Select();
     }
 
-    private Button CrearBotonDemo()
+    private Button CrearBoton(string nombre, UnityEngine.Events.UnityAction accion)
     {
-        const string nombre = "Probar sin sensores";
         var boton = new GameObject(nombre, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
         boton.gameObject.layer = contenedorSelectorPerfil.gameObject.layer;
-        boton.transform.SetParent(contenedorSelectorPerfil, false);
+        boton.transform.SetParent(AreaActiva, false);
         boton.targetGraphic = boton.GetComponent<Image>();
         MarcarFoco(boton, Superficie, Cian);
-        var etiqueta = CrearTexto("Etiqueta de demostración", fuenteTexto, Texto, 18f, 16f, 0f, 48f);
+        var etiqueta = CrearTexto("Etiqueta de " + nombre, fuenteTexto, Texto, 18f, 16f, 0f, 48f);
         etiqueta.rectTransform.SetParent(boton.transform, false);
         etiqueta.rectTransform.anchorMin = Vector2.zero;
         etiqueta.rectTransform.anchorMax = Vector2.one;
@@ -149,7 +154,7 @@ public class GestorMenuPrincipal : MonoBehaviour
         etiqueta.alignment = TextAlignmentOptions.Center;
         etiqueta.textWrappingMode = TextWrappingModes.NoWrap;
         etiqueta.text = nombre;
-        boton.onClick.AddListener(AbrirDemostracion);
+        if (accion != null) boton.onClick.AddListener(accion);
         return boton;
     }
 
@@ -165,7 +170,7 @@ public class GestorMenuPrincipal : MonoBehaviour
     {
         var texto = new GameObject(nombre, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         texto.gameObject.layer = contenedorSelectorPerfil.gameObject.layer;
-        texto.rectTransform.SetParent(contenedorSelectorPerfil, false);
+        texto.rectTransform.SetParent(AreaActiva, false);
         texto.rectTransform.anchoredPosition = new Vector2(0f, y);
         texto.rectTransform.sizeDelta = new Vector2(contenedorSelectorPerfil.rect.width, alto);
         EstiloTexto(texto, fuente, color, tamano, minimo);
@@ -191,7 +196,7 @@ public class GestorMenuPrincipal : MonoBehaviour
         var control = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
         control.name = nombre;
         var rect = (RectTransform)control.transform;
-        rect.SetParent(contenedorSelectorPerfil, false);
+        rect.SetParent(AreaActiva, false);
         rect.anchoredPosition = new Vector2(0f, y);
         rect.sizeDelta = new Vector2(contenedorSelectorPerfil.rect.width, 46f);
 
@@ -296,7 +301,7 @@ public class GestorMenuPrincipal : MonoBehaviour
         focoAnterior = seleccionado;
         if (seleccionado == null || !seleccionado.TryGetComponent<Toggle>(out var opcion)) return;
         var lista = opcion.GetComponentInParent<ScrollRect>();
-        if (lista == null || !lista.transform.IsChildOf(contenedorSelectorPerfil)) return;
+        if (lista == null || !lista.transform.IsChildOf(AreaActiva)) return;
 
         // TMP da foco al elemento seleccionado, pero no desplaza la lista con el teclado.
         var limites = RectTransformUtility.CalculateRelativeRectTransformBounds(lista.viewport, opcion.transform);

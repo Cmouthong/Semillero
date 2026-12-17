@@ -353,3 +353,12 @@
 
 - Cada repetición completa de H-062 publica el mínimo, el máximo y la amplitud de la serie principal y de sus pares bilaterales, además de la diferencia media por muestra cuando ambos lados tienen señal. Los límites inclusivos, el DTW y el tempo no cambian; una serie ausente o inválida se informa con su cobertura y sin inventar valores. [Implementación y banco aislado](impl_H-063.md) · [Revisión aprobada](review_H-063.md).
 - La revisión exigió tres rondas sobre el lector de Resultados: rechazar JSON mal formado, descartar recuentos y rangos imposibles para el ciclo y bloquear miembros ajenos al esquema. La cota bilateral usa los extremos observados divididos por las filas para no aceptar una diferencia nula con rangos distintos.
+
+## 2026-12-16 - Historial local y evolución por perfil (H-064)
+
+- Inicio permite contrastar similitud, repeticiones y rango de movimiento por fecha y perfil. Las fichas recuperan el índice; los CSV legados y los archivos ausentes o ilegibles conservan los datos disponibles. En Unity aislado pasaron los tres tamaños y el guardado y análisis de una captura simulada sin modificar los originales al consultar. [Implementación y bancos finales](impl_H-064.md#banco-final) · [Revisión independiente](review_H-064.md#cuarta-revisión-independiente--veredicto-de-código).
+
+## 2026-12-16 - Retrospectiva H-060–H-064
+
+- El comando común de H-059 bastó para los cambios de navegación de [H-061](impl_H-061.md) y H-064, sin rehacer scripts de enlaces. Se mantiene la comprobación de la wiki en CI.
+- Las revisiones de [H-063](review_H-063.md) y [H-064](review_H-064.md) necesitaron varias rondas para separar entradas legadas válidas de entradas dañadas. En el próximo cambio de lector, el líder incluirá en el encargo un caso legado realista y su variante dañada que conserve la cabecera. En el siguiente corte comprobará en los informes si ambos casos se ejecutaron antes de la primera revisión.

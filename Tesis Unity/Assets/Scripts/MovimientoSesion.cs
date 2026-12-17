@@ -74,8 +74,10 @@ internal static class MovimientoSesion
         _ => null
     };
 
-    internal static string LeerInforme(XElement datos, RepeticionesSesion tempo)
+    internal static string LeerInforme(XElement datos, RepeticionesSesion tempo, out MediaMovimiento[] medias)
     {
+        medias = null;
+        var valores = new List<(string clave, double grados)>();
         if (tempo == null || Tipo(datos) != "object") return null;
         // El lector JSON/XML convierte __type en atributo, invisible al recuento de miembros.
         // Solo se admiten los atributos del mapeo normal, incluidos los de nombres como Cadera(deg).
@@ -101,13 +103,17 @@ internal static class MovimientoSesion
                 informe.AppendLine("Sin métricas: cero repeticiones completas.");
             int numero = 0;
             foreach (var ciclo in lista.Elements())
-                if (!AgregarCiclo(informe, ciclo, ++numero, tempo)) return null;
+                if (!AgregarCiclo(informe, ciclo, ++numero, tempo, valores)) return null;
         }
         else return null;
+        // Publicar solo después de validar todo el bloque, sin redondear desde el texto.
+        medias = valores.GroupBy(v => v.clave).Select(g => new MediaMovimiento
+            { Clave = g.Key, Grados = g.Average(v => v.grados), Ciclos = g.Count() }).ToArray();
         return informe.ToString().TrimEnd();
     }
 
-    private static bool AgregarCiclo(StringBuilder informe, XElement ciclo, int numero, RepeticionesSesion tempo)
+    private static bool AgregarCiclo(StringBuilder informe, XElement ciclo, int numero, RepeticionesSesion tempo,
+        List<(string clave, double grados)> valores)
     {
         int? muestras = Contador(ciclo.Element("muestras"));
         // H-062 valida fases contiguas de duración positiva: inicio y cada fin son filas distintas.
@@ -135,6 +141,7 @@ internal static class MovimientoSesion
                 if (rango.Elements().Count() != 4 || !minimo.HasValue || !(maximo >= minimo) ||
                     !amplitud.HasValue || Math.Abs(maximo.Value - minimo.Value - amplitud.Value) > ToleranciaGrados) return false;
                 extremos = (minimo.Value, maximo.Value);
+                valores.Add((columna, amplitud.Value));
                 detalle = $"ROM mín. {Grados(minimo.Value)}, máx. {Grados(maximo.Value)}, amplitud {Grados(amplitud.Value)}";
             }
             else
@@ -177,6 +184,7 @@ internal static class MovimientoSesion
                 if (diferencia.Value < minimo - ToleranciaGrados || diferencia.Value > maximo + ToleranciaGrados)
                     return false;
                 detalle = Grados(diferencia.Value);
+                valores.Add((articulacion, diferencia.Value));
             }
             else
             {

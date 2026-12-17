@@ -39,6 +39,14 @@ Un perfil precarga los segmentos, asignaciones, ejes, vista del avatar y referen
 
 Las duraciones se muestran por separado cuando los CSV tienen tiempos utilizables. Aunque varíen, el análisis alinea las secuencias y el porcentaje puede seguir siendo alto: el ritmo no forma parte del puntaje. El resultado tampoco mide carga, fuerza, potencia ni calidad técnica validada. Consulta el [contrato CSV y los límites de DTW](manual_calculo_angulos_y_ia.md#qué-compara-el-analizador) si falta una barra o necesitas interpretar las gráficas.
 
+## Consultar el progreso
+
+En **Inicio**, abre **Historial** y elige un perfil. Busca dos fechas con la misma condición de carga. Compara las repeticiones completas y la amplitud media del movimiento (ROM) de la misma articulación y lado. Por ejemplo, si el codo izquierdo pasa de 40° a 45°, su recorrido medio aumentó 5°. Eso por sí solo no indica una mejora técnica.
+
+Para comparar porcentajes de similitud, usa la misma referencia y revisa la cobertura. Una nueva comparación de un CSV local actualiza la similitud y la cobertura. Las repeticiones y el ROM solo se actualizan cuando se analiza con el perfil con que se grabó la sesión. Una métrica ausente no equivale a cero.
+
+Busca en **Sin perfil** las grabaciones antiguas sin ejercicio identificado. Puedes consultar el historial sin conexión. Los datos se guardan en el equipo, en `Registros_MoCap/Historial/`.
+
 ## Recuperar fallos habituales
 
 | Si ocurre esto | Cómo continuar |

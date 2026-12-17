@@ -23,4 +23,8 @@
 
 ## [2026-12-16] revisión | Qué tomas se pueden comparar (H-061)
 
-- [Comparación angular](comparacion-angular.md) distingue los CSV válidos de Captura de los [requisitos del par para DTW](../contrato-sesion.md#requisitos-del-par-para-dtw-y-csv-legados). La [prueba sintética C#–Python](../../tests/verificar_contrato.py) cubre ambos resultados de la comparación; el esquema de diagnóstico usa los contadores de [Conexion.cs](../../Tesis%20Unity/Assets/Scripts/Conexion.cs).
+- [Comparación angular](comparacion-angular.md) distingue los CSV válidos de Captura de los [requisitos del par para DTW](../contrato-sesion.md#requisitos-del-par-para-dtw-y-csv-legados). La [prueba sintética C#-Python](../../tests/verificar_contrato.py) cubre ambos resultados de la comparación; el esquema de diagnóstico usa los contadores de [Conexion.cs](../../Tesis%20Unity/Assets/Scripts/Conexion.cs).
+
+## [2026-12-16] ingesta | Recuperación del historial local (H-064)
+
+- [Salud arquitectónica](salud-arquitectonica.md) contrasta el orden propuesto con el [almacenamiento de H-064](../architecture.md#historial-local-h-064) y su [prueba sintética](../../tests/VerificarHistorial.cs). Las fichas permiten recuperar métricas sin depender de la centralización de preferencias.

@@ -56,6 +56,7 @@ public static class VerificarLogicaPura
         VerificarReglasPerfil();
         VerificarContinuidadToma.Ejecutar();
         VerificarTrabajoComparacion.VerificarSalida(Console.WriteLine);
+        VerificarHistorial.Ejecutar();
         Console.WriteLine("[H-061] PASS contrato de sesion y logica pura");
     }
 

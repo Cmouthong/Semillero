@@ -275,6 +275,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             if (grabador.gameObject.scene == gameObject.scene && grabador.configuracionSensores == fuente)
             {
                 grabador.configuracionSensores = configuracionRuntime;
+                grabador.PerfilToma = PerfilAplicado;
                 grabador.SinCargaExterna = PerfilAplicado != null && sinCargaExterna;
             }
         }

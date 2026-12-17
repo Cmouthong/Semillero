@@ -885,7 +885,7 @@
       "title": "Conservar un historial local de sesiones y mostrar progreso",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "refs": ["docs/evaluacion-arquitectura.md"],
       "acceptance": [
         "Un índice local versionado y reconstruible registra sesiones por perfil, fecha, condición sin carga, duración, similitud, cobertura y métricas disponibles; tolera archivos ausentes o corruptos sin perder el resto.",

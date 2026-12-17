@@ -1,6 +1,7 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-063 cerrada localmente (R3): rango de movimiento y diferencia bilateral por repetición sobre los límites de H-062. Pasaron la [revisión independiente](review_H-063.md), las suites y el [banco de Resultados](impl_H-063.md#verificación-final-del-líder) con Python, el auxiliar nuevo y el anterior (`H009-592abe63`). Integración por [PR #6](https://github.com/Cmouthong/Semillero/pull/6) con [ambos jobs de CI verdes](https://github.com/Cmouthong/Semillero/actions/runs/49959334409). Siguientes candidatas: H-064 (historial local) y H-067 (UI y preferencias).
+- **Sin tarea activa.** H-064 cerrada localmente (R2): historial por perfil con índice v1 recuperable, métricas disponibles y sesiones legadas. Pasaron la [revisión independiente](review_H-064.md#cuarta-revisión-independiente--veredicto-de-código) y los [bancos finales](impl_H-064.md#banco-final) `H064-b1415f16` y `H009-ca131744`. La entrega está en `feat/H-064-historial-local`; su integración a `main` sigue la ruta de PR y CI. H-066 y H-067 siguen pendientes; H-065 mantiene sus dependencias.
+- **Antecedente:** H-063 cerrada e integrada por [PR #6](https://github.com/Cmouthong/Semillero/pull/6) (CI [49959334409](https://github.com/Cmouthong/Semillero/actions/runs/49959334409) verde); [revisión independiente](review_H-063.md) e [informe](impl_H-063.md).
 - **Restricciones vigentes:** H-020 bloqueada por permisos de administración y bloqueo de carpeta; H-047 requiere 3–5 participantes nuevos. El ensayo instrumentado de [H-050](impl_H-050.md) sigue aplazado.
 - **Continuidad:** [backlog](../feature_list.json) · [wiki](../docs/wiki/index.md) · [historial](history.md).
 
