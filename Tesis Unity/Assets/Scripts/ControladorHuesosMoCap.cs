@@ -171,7 +171,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
                     {
                         mac = mac,
                         nombre = slot.Nombre,
-                        claveMontaje = $"MoCap_MontajeV1_{slot.Nombre}_{bone}_{mac}"
+                        claveMontaje = PreferenciasMoCap.ClaveMontaje(slot.Nombre, bone, mac)
                     };
                     if (!nuevaSesion && anteriores.TryGetValue(bone, out VinculoSensor anterior) &&
                         anterior.claveMontaje == vinculo.claveMontaje)
@@ -202,7 +202,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
     private static void CargarReferenciaMontaje(VinculoSensor vinculo)
     {
         vinculo.offset = null;
-        string json = PlayerPrefs.GetString(vinculo.claveMontaje, "");
+        string json = PreferenciasMoCap.LeerMontaje(vinculo.claveMontaje);
         if (string.IsNullOrEmpty(json)) return;
         try
         {
@@ -533,7 +533,8 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 continue;
             }
 
-            PlayerPrefs.SetString(vinculo.claveMontaje, JsonUtility.ToJson(new ReferenciaMontaje { sensor = sensor, hueso = hueso }));
+            PreferenciasMoCap.GuardarMontaje(vinculo.claveMontaje,
+                JsonUtility.ToJson(new ReferenciaMontaje { sensor = sensor, hueso = hueso }));
             vinculo.huesoReferencia = hueso;
             vinculo.offset = Quaternion.Inverse(sensor) * hueso;
             LimpiarEstadoHueso(entry.Key);
@@ -541,7 +542,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
             resultado.Add((vinculo.nombre, EstadoMontaje.Guardado));
             Debug.Log($"[MOCAP T-pose] {etiqueta}: referencia de montaje guardada.");
         }
-        if (guardar) PlayerPrefs.Save();
+        if (guardar) PreferenciasMoCap.ConfirmarCambios();
         if (recalibrarLegacy) sistemaConexion.CalibrarOffsetsGiroscopio();
         return resultado;
     }

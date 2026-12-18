@@ -10,13 +10,14 @@ param(
     [switch]$VerificarVariante,
     [string]$AuxiliarActual,
     [switch]$VerificarHistorial,
-    [switch]$VerificarGuiaAngular
+    [switch]$VerificarGuiaAngular,
+    [switch]$VerificarPreferencias
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$banco = if ($VerificarGuiaAngular) { 'H065' } elseif ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
+$banco = if ($VerificarPreferencias) { 'H067' } elseif ($VerificarGuiaAngular) { 'H065' } elseif ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
 $scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\$banco-$id"
 $project = Join-Path $scratch 'Proyecto MoCap'
 $product = "MoCapHarnessH009_$id"
@@ -26,17 +27,33 @@ Write-Host "[$banco] Working copy and logs: $scratch"
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Initialize-Banco {
-    # Preserve ignored third-party assets needed by the Avatar and import from scratch.
     $source = Join-Path $root 'Tesis Unity'
-    foreach ($directory in @('Assets', 'Packages', 'ProjectSettings', 'codigos python')) {
-        & robocopy (Join-Path $source $directory) (Join-Path $project $directory) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF analizador_mocap_dtw.exe BorradorSesion.unity BorradorSesion.unity.meta Untitled.unity Untitled.unity.meta
-        if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE ($directory)" }
+    if ($VerificarPreferencias) {
+        # Use Unity's actual store without importing scenes, packages or the Avatar.
+        New-Item (Join-Path $project 'ProjectSettings'), (Join-Path $project 'Packages'),
+            (Join-Path $project 'Assets\Scripts') -ItemType Directory -Force | Out-Null
+        Copy-Item (Join-Path $source 'ProjectSettings\ProjectSettings.asset'),
+            (Join-Path $source 'ProjectSettings\ProjectVersion.txt') (Join-Path $project 'ProjectSettings')
+        [IO.File]::WriteAllText((Join-Path $project 'Packages\manifest.json'),
+            '{"dependencies":{"com.unity.modules.animation":"1.0.0"}}', $utf8)
+        foreach ($script in @('PreferenciasMoCap.cs', 'SensorConfig.cs', 'ReglasPerfilEjercicio.cs', 'ContratoSesion.cs')) {
+            Copy-Item (Join-Path $source "Assets\Scripts\$script") (Join-Path $project 'Assets\Scripts')
+        }
+        Copy-Item (Join-Path $PSScriptRoot 'VerificarPreferenciasMoCap.cs') (Join-Path $project 'Assets\Scripts')
+    }
+    else {
+        # Preserve ignored third-party assets needed by the Avatar and import from scratch.
+        foreach ($directory in @('Assets', 'Packages', 'ProjectSettings', 'codigos python')) {
+            & robocopy (Join-Path $source $directory) (Join-Path $project $directory) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XF analizador_mocap_dtw.exe BorradorSesion.unity BorradorSesion.unity.meta Untitled.unity Untitled.unity.meta
+            if ($LASTEXITCODE -gt 7) { throw "robocopy failed: $LASTEXITCODE ($directory)" }
+        }
     }
 
     $settings = Join-Path $project 'ProjectSettings\ProjectSettings.asset'
     $yaml = [IO.File]::ReadAllText($settings) -replace '(?m)^  companyName: .*$', '  companyName: MoCapHarness'
     $yaml = $yaml -replace '(?m)^  productName: .*$', "  productName: $product"
     [IO.File]::WriteAllText($settings, $yaml, $utf8)
+    if ($VerificarPreferencias) { return }
 
     Copy-Item (Join-Path $PSScriptRoot 'PuertoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\PuertoSerieSimulado.cs')
     Copy-Item (Join-Path $PSScriptRoot 'DiagnosticoSerieSimulado.cs') (Join-Path $project 'Assets\Scripts\DiagnosticoSerieSimulado.cs')
@@ -86,15 +103,28 @@ function Disable-BancoVideo {
     [IO.File]::WriteAllText($video, $content, $utf8)
 }
 
-if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular) {
+if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular -or $VerificarPreferencias) {
     $previousMplConfig = $env:MPLCONFIGDIR
     try {
         if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion -or
-            (@(@($VerificarVariante, $VerificarHistorial, $VerificarGuiaAngular) | Where-Object { $_ }).Count -gt 1)) {
-            throw 'Run variant, history, angular guide and general overlays separately.'
+            (@(@($VerificarVariante, $VerificarHistorial, $VerificarGuiaAngular, $VerificarPreferencias) | Where-Object { $_ }).Count -gt 1)) {
+            throw 'Run variant, history, angular guide, preferences and general overlays separately.'
         }
         Initialize-Banco
         $env:MPLCONFIGDIR = Join-Path $project '.matplotlib'
+        if ($VerificarPreferencias) {
+            $argumentos = @('-executeMethod', 'VerificarPreferenciasMoCap.Ejecutar', '-quit')
+            foreach ($fase in @('preferencias', 'reinicio')) {
+                $log = if ($fase -eq 'preferencias') { Invoke-Unity $fase $argumentos }
+                    else { Invoke-Unity $fase ($argumentos + '-mocapPreferenciasReabrir') }
+                $marca = "[H-067] PASS $fase"
+                if (!(Select-String -LiteralPath $log -Pattern $marca -SimpleMatch -Quiet)) {
+                    throw "Missing $marca in $log"
+                }
+                Write-Host $marca
+            }
+            return
+        }
         if ($VerificarHistorial -or $VerificarGuiaAngular) {
             if ($VerificarGuiaAngular) { Disable-BancoVideo }
             $recorrido = if ($VerificarGuiaAngular) { 'guia-angular' } else { 'historial' }

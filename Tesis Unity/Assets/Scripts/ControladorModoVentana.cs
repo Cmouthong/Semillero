@@ -1,5 +1,4 @@
 using UnityEngine;
-using TMPro;
 using UnityEngine.UI;
 
 /// <summary>
@@ -22,8 +21,6 @@ public class ControladorModoVentana : MonoBehaviour
     public int altoVentana = 720;
 
     internal const string EtiquetaModo = "Modo de pantalla (F11)";
-
-    private const string PREF_KEY_VENTANA = "MoCap_ModoVentana";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InicializarAutomaticamente()
@@ -50,7 +47,7 @@ public class ControladorModoVentana : MonoBehaviour
         }
 
         // Cargar preferencia guardada
-        bool esModoVentana = PlayerPrefs.GetInt(PREF_KEY_VENTANA, 0) == 1;
+        bool esModoVentana = PreferenciasMoCap.LeerModoVentana();
         if (esModoVentana)
         {
             PonerModoVentana(anchoVentana, altoVentana);
@@ -117,16 +114,14 @@ public class ControladorModoVentana : MonoBehaviour
             {
                 Resolution res = Screen.currentResolution;
                 Screen.SetResolution(res.width, res.height, FullScreenMode.FullScreenWindow);
-                PlayerPrefs.SetInt(PREF_KEY_VENTANA, 0);
             }
             else
             {
                 int w = Mathf.Min(1600, Screen.currentResolution.width - 80);
                 int h = Mathf.Min(900, Screen.currentResolution.height - 80);
                 Screen.SetResolution(w, h, FullScreenMode.Windowed);
-                PlayerPrefs.SetInt(PREF_KEY_VENTANA, 1);
             }
-            PlayerPrefs.Save();
+            PreferenciasMoCap.GuardarModoVentana(!ventanaActual);
         }
     }
 
@@ -152,8 +147,7 @@ public class ControladorModoVentana : MonoBehaviour
         if (altoVentana <= 600) altoVentana = 720;
 
         Screen.SetResolution(anchoVentana, altoVentana, FullScreenMode.Windowed);
-        PlayerPrefs.SetInt(PREF_KEY_VENTANA, 1);
-        PlayerPrefs.Save();
+        PreferenciasMoCap.GuardarModoVentana(true);
         Debug.Log($"<color=cyan>[VENTANA]</color> Modo Ventana activado: {anchoVentana}x{altoVentana}");
     }
 
@@ -161,38 +155,13 @@ public class ControladorModoVentana : MonoBehaviour
     {
         Resolution res = Screen.currentResolution;
         Screen.SetResolution(res.width, res.height, FullScreenMode.FullScreenWindow);
-        PlayerPrefs.SetInt(PREF_KEY_VENTANA, 0);
-        PlayerPrefs.Save();
+        PreferenciasMoCap.GuardarModoVentana(false);
         Debug.Log($"<color=cyan>[VENTANA]</color> Pantalla Completa activada: {res.width}x{res.height}");
     }
 
-    internal static Button CrearBoton(RectTransform padre, TMP_FontAsset fuente)
+    internal static void VincularBoton(Button boton)
     {
-        var boton = new GameObject("Modo de pantalla", typeof(RectTransform), typeof(Image), typeof(Button))
-            .GetComponent<Button>();
-        var rect = (RectTransform)boton.transform;
-        rect.SetParent(padre, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.right;
-        rect.sizeDelta = new Vector2(176f, 34f);
-        rect.anchoredPosition = new Vector2(-8f, 24f);
-        boton.targetGraphic = boton.GetComponent<Image>();
-        boton.image.color = VistaCapturaMoCap.Superficie;
-        boton.navigation = new Navigation { mode = Navigation.Mode.None };
+        boton.GetComponentInChildren<TMPro.TMP_Text>(true).text = EtiquetaModo;
         boton.onClick.AddListener(Alternar);
-
-        var etiqueta = new GameObject("Etiqueta", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-        etiqueta.rectTransform.SetParent(rect, false);
-        etiqueta.rectTransform.anchorMin = Vector2.zero;
-        etiqueta.rectTransform.anchorMax = Vector2.one;
-        etiqueta.rectTransform.offsetMin = new Vector2(4f, 0f);
-        etiqueta.rectTransform.offsetMax = new Vector2(-4f, 0f);
-        etiqueta.font = fuente;
-        etiqueta.fontSize = 14f;
-        etiqueta.text = EtiquetaModo;
-        etiqueta.color = VistaCapturaMoCap.Texto;
-        etiqueta.alignment = TextAlignmentOptions.Center;
-        etiqueta.raycastTarget = false;
-        FocoCapturaMoCap.Instalar(boton);
-        return boton;
     }
 }

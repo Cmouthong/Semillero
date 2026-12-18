@@ -21,8 +21,8 @@ public sealed class FocoCapturaMoCap : MonoBehaviour, ISelectHandler, IDeselectH
             // no atenúa el cian ni el borde tinta al enfocar un control.
             marco = Contenedor(grafico.rectTransform, "Marco de foco");
             marco.SetAsFirstSibling();
-            CrearBorde("Contorno cian", VistaCapturaMoCap.Accion, -2f, 0f);
-            CrearBorde("Borde tinta", VistaCapturaMoCap.Tinta, 0f, 2f);
+            CrearBorde("Contorno cian", CompositorMoCap.Accion, -2f, 0f);
+            CrearBorde("Borde tinta", CompositorMoCap.Tinta, 0f, 2f);
         }
         Mostrar(EventSystem.current?.currentSelectedGameObject == gameObject);
     }
@@ -110,17 +110,30 @@ public sealed class FocoCapturaMoCap : MonoBehaviour, ISelectHandler, IDeselectH
         if (lista == null) return;
 
         Canvas.ForceUpdateCanvases();
+        DesplazarHasta(lista, elementoVisible != null ? elementoVisible : transform, 4f, detener: true);
+    }
+
+    private static void DesplazarHasta(ScrollRect lista, Transform elemento, float margenMaximo, bool detener)
+    {
         var visible = lista.viewport.rect;
-        var control = RectTransformUtility.CalculateRelativeRectTransformBounds(
-            lista.viewport, elementoVisible != null ? elementoVisible : transform);
+        var control = RectTransformUtility.CalculateRelativeRectTransformBounds(lista.viewport, elemento);
         float recorrido = lista.content.rect.height - visible.height;
         if (recorrido <= 0f) return;
 
-        float margen = Mathf.Clamp((visible.height - control.size.y) / 2f, 0f, 4f);
+        float margen = Mathf.Clamp((visible.height - control.size.y) / 2f, 0f, margenMaximo);
         float ajuste = Mathf.Max(0f, control.max.y - visible.yMax + margen)
                      + Mathf.Min(0f, control.min.y - visible.yMin - margen);
-        lista.StopMovement();
+        if (detener) lista.StopMovement();
         lista.verticalNormalizedPosition = Mathf.Clamp01(lista.verticalNormalizedPosition + ajuste / recorrido);
+    }
+
+    // TMP selecciona el Toggle al abrir la lista, pero no lo desplaza con las flechas.
+    internal static void DesplazarOpcion(GameObject seleccionado, RectTransform area)
+    {
+        if (seleccionado == null || !seleccionado.TryGetComponent<Toggle>(out var opcion)) return;
+        var scroll = opcion.GetComponentInParent<ScrollRect>();
+        if (scroll != null && scroll.transform.IsChildOf(area))
+            DesplazarHasta(scroll, opcion.transform, 0f, detener: false);
     }
 
     public void OnDeselect(BaseEventData evento) => Mostrar(false);

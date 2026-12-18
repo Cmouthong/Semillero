@@ -4,6 +4,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static CompositorMoCap;
 
 public partial class GestorMenuPrincipal
 {
@@ -14,15 +15,7 @@ public partial class GestorMenuPrincipal
     {
         var inicio = ordenTab;
         var acceso = contenedorSelectorPerfil.Find("Historial").GetComponent<Button>();
-        areaHistorial = (RectTransform)new GameObject("Historial local", typeof(RectTransform)).transform;
-        areaHistorial.SetParent(contenedorSelectorPerfil.parent, false);
-        areaHistorial.sizeDelta = contenedorSelectorPerfil.sizeDelta;
-        contenedorSelectorPerfil.gameObject.SetActive(false);
-        var titulo = CrearTexto("Título historial", fuenteTitulos, Texto, 31, 24, 190, 46);
-        titulo.rectTransform.sizeDelta = new Vector2(360, 46);
-        titulo.rectTransform.anchoredPosition = new Vector2(-80, 190);
-        titulo.text = "Historial local";
-        var volver = CrearBoton("Volver a Inicio", () =>
+        var (area, volver, estado) = ComponerHistorial(contenedorSelectorPerfil, fuenteTitulos, fuenteTexto, () =>
         {
             areaHistorial.gameObject.SetActive(false);
             Destroy(areaHistorial.gameObject);
@@ -31,16 +24,15 @@ public partial class GestorMenuPrincipal
             contenedorSelectorPerfil.gameObject.SetActive(true);
             acceso.Select();
         });
-        UbicarAccion(volver, 183, 154, 190);
-        Navegacion(volver);
+        areaHistorial = area;
+        contenedorSelectorPerfil.gameObject.SetActive(false);
         ordenTab = new Selectable[] { volver };
         volver.Select();
-        StartCoroutine(CargarHistorial(areaHistorial, volver));
+        StartCoroutine(CargarHistorial(area, volver, estado));
     }
 
-    private IEnumerator CargarHistorial(RectTransform zona, Button volver)
+    private IEnumerator CargarHistorial(RectTransform zona, Button volver, TMP_Text estado)
     {
-        var estado = CrearTexto("Estado historial", fuenteTexto, Secundario, 18, 15, -199, 34);
         estado.text = "Leyendo sesiones locales…";
         string registros = RutasMoCap.Registros;
         bool aviso = false;
@@ -55,20 +47,10 @@ public partial class GestorMenuPrincipal
         estado.text = aviso ? "No se pudo leer o guardar todo el historial." :
             "DTW: última referencia. Ciclos y ROM: según perfil.";
         var grupos = tarea.Result.GroupBy(f => f.Perfil).Select(g => g.ToList()).ToList();
-        var filtro = CrearSelector("Perfil del historial", grupos.Select(g =>
-            g[0].Perfil == "" ? "Sin perfil" : g[0].Nombre).ToList(), 134, 190);
-        var medida = CrearSelector("Medida del historial", new List<string>(), 78, 175);
-        var reciente = CrearTexto("Sesión reciente", fuenteTexto, Texto, 18, 14, 8, 86);
-        var previa = CrearTexto("Sesión anterior", fuenteTexto, Secundario, 18, 14, -83, 86);
+        var (filtro, medida, reciente, previa, nuevas, antiguas, pagina) = ComponerSesionesHistorial(
+            zona, fuenteTexto, grupos.Select(g => g[0].Perfil == "" ? "Sin perfil" : g[0].Nombre).ToList());
         int indice = 0;
         string[] claves = null;
-        var nuevas = CrearBoton("Más recientes", null);
-        var antiguas = CrearBoton("Más antiguas", null);
-        UbicarAccion(nuevas, -181, 158, -154);
-        UbicarAccion(antiguas, 181, 158, -154);
-        var pagina = CrearTexto("Página historial", fuenteTexto, Cian, 17, 14, -154, 36);
-        pagina.rectTransform.sizeDelta = new Vector2(180, 36);
-        pagina.alignment = TextAlignmentOptions.Center;
         ordenTab = new Selectable[] { filtro, medida, nuevas, antiguas, volver };
         nuevas.onClick.AddListener(() => { indice--; Mostrar(); });
         antiguas.onClick.AddListener(() => { indice++; Mostrar(); });

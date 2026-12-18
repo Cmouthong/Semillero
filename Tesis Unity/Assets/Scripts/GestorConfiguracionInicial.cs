@@ -52,10 +52,11 @@ public class GestorConfiguracionInicial : MonoBehaviour
     public PerfilEjercicio PerfilAplicado { get; private set; }
     private PerfilEjercicio ejercicioSeleccionado;
     private bool sinCargaExterna;
-    private const string ClavePuerto = "MoCap_COM";
     internal string ErrorPreparacion { get; private set; }
-    internal string PuertoEditado => (inputPuertoCOM != null ? inputPuertoCOM.text :
-        PlayerPrefs.GetString(ClavePuerto, "")).Trim().ToUpperInvariant();
+    internal string PuertoEditado => inputPuertoCOM != null
+        ? inputPuertoCOM.text.Trim().ToUpperInvariant() : PreferenciasMoCap.LeerPuerto();
+
+    private string IdPerfilAplicado => PerfilAplicado != null ? PerfilAplicado.name : null;
 
     public void ConfigurarEjercicio(PerfilEjercicio perfil, bool sinCarga)
     {
@@ -226,7 +227,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
         if (sistemaConexion != null)
         {
-            string puerto = PuertoGuardado();
+            string puerto = PreferenciasMoCap.LeerPuerto();
             sistemaConexion.portName = EsPuertoValido(puerto) ? puerto : "";
         }
     }
@@ -252,12 +253,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
         }
 
         foreach (var slot in configuracionSensores.sensores)
-        {
-            slot.MacAddress = PlayerPrefs.GetString(ClaveSlot("MAC", slot.Nombre), slot.MacAddress);
-            slot.mapX = LeerEje("MapX", slot.Nombre, string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX);
-            slot.mapY = LeerEje("MapY", slot.Nombre, string.IsNullOrEmpty(slot.mapY) ? "z" : slot.mapY);
-            slot.mapZ = LeerEje("MapZ", slot.Nombre, string.IsNullOrEmpty(slot.mapZ) ? "-y" : slot.mapZ);
-        }
+            PreferenciasMoCap.AplicarAsignacion(IdPerfilAplicado, slot);
 
         // Los consumidores de Captura deben compartir la copia antes de OnEnable/Start.
         foreach (var conexion in FindObjectsByType<Conexion>(FindObjectsInactive.Include))
@@ -294,32 +290,8 @@ public class GestorConfiguracionInicial : MonoBehaviour
         }
     }
 
-    private string ClaveSlot(string campo, string slot)
-    {
-        return PerfilAplicado != null ? $"MoCap_Perfil_{PerfilAplicado.name}_{campo}_{slot}" : $"MoCap_{campo}_{slot}";
-    }
-
-    private string LeerEje(string campo, string slot, string defecto)
-    {
-        string eje = PlayerPrefs.GetString(ClaveSlot(campo, slot), defecto);
-        return PerfilAplicado == null || PerfilEjercicio.EsEjeValido(eje) ? eje : defecto;
-    }
-
-    private void GuardarValorSlot(string campo, string slot, string valor, string defecto)
-    {
-        if (string.IsNullOrEmpty(valor) && campo != "MAC") return;
-        string clave = ClaveSlot(campo, slot);
-        if (PerfilAplicado != null && valor == defecto) PlayerPrefs.DeleteKey(clave);
-        else PlayerPrefs.SetString(clave, valor);
-    }
-
-    private void GuardarEjes(SensorSlot slot)
-    {
-        var defecto = PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre) : null;
-        GuardarValorSlot("MapX", slot.Nombre, slot.mapX, defecto?.mapX);
-        GuardarValorSlot("MapY", slot.Nombre, slot.mapY, defecto?.mapY);
-        GuardarValorSlot("MapZ", slot.Nombre, slot.mapZ, defecto?.mapZ);
-    }
+    private SensorSlot ValorDelPerfil(SensorSlot slot) =>
+        PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre) : null;
 
     private void OnDestroy()
     {
@@ -375,7 +347,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             inputPuertoCOM = GetComponentInChildren<TMP_InputField>(true);
         }
 
-        string puertoGuardado = PuertoGuardado();
+        string puertoGuardado = PreferenciasMoCap.LeerPuerto();
         if (inputPuertoCOM != null)
         {
             inputPuertoCOM.SetTextWithoutNotify(puertoGuardado);
@@ -385,8 +357,6 @@ public class GestorConfiguracionInicial : MonoBehaviour
         if (sistemaConexion == null) sistemaConexion = FindAnyObjectByType<Conexion>(FindObjectsInactive.Include);
         sistemaConexion?.AsegurarPuerto(EsPuertoValido(puertoGuardado) ? puertoGuardado : "");
     }
-
-    private static string PuertoGuardado() => PlayerPrefs.GetString(ClavePuerto, "").Trim().ToUpperInvariant();
 
     private static bool EsPuertoValido(string puerto) =>
         puerto.StartsWith("COM", System.StringComparison.Ordinal) &&
@@ -486,8 +456,9 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 FilaConfiguracionSensor scriptFila = nuevaFilaObj.GetComponent<FilaConfiguracionSensor>();
                 if (scriptFila != null)
                 {
-                    scriptFila.InicializarModoMac(slot, configuracionSensores);
-                    controladorPaneles?.Vista?.EstilizarFila(scriptFila, false);
+                    var vista = controladorPaneles?.Vista;
+                    scriptFila.InicializarModoMac(slot, configuracionSensores, vista != null);
+                    vista?.EstilizarFila(scriptFila, false);
                     filasMacInstanciadas.Add(scriptFila);
                 }
             }
@@ -512,8 +483,9 @@ public class GestorConfiguracionInicial : MonoBehaviour
             nuevaFilaObj.name = $"FilaEje_{slot.Nombre}";
             if (nuevaFilaObj.TryGetComponent(out FilaConfiguracionSensor fila))
             {
-                fila.InicializarModoEjes(slot.Copiar(), dropdownGlobalMapX, configuracionSensores);
-                controladorPaneles?.Vista?.EstilizarFila(fila, true);
+                var vista = controladorPaneles?.Vista;
+                fila.InicializarModoEjes(slot.Copiar(), dropdownGlobalMapX, configuracionSensores, vista != null);
+                vista?.EstilizarFila(fila, true);
                 filasEjesInstanciadas.Add(fila);
             }
         }
@@ -563,8 +535,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 if (slot != null)
                 {
                     slot.MacAddress = mac;
-                    GuardarValorSlot("MAC", slot.Nombre, mac,
-                        PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre)?.MacAddress : null);
+                    PreferenciasMoCap.GuardarMac(IdPerfilAplicado, slot, ValorDelPerfil(slot));
                 }
             }
         }
@@ -578,9 +549,9 @@ public class GestorConfiguracionInicial : MonoBehaviour
                 {
                     string mac = slot.MacAddress != null ? slot.MacAddress.Trim().ToUpper() : "";
                     slot.MacAddress = mac;
-                    GuardarValorSlot("MAC", slot.Nombre, mac,
-                        PerfilAplicado != null ? valoresPerfil.Find(valor => valor.Nombre == slot.Nombre)?.MacAddress : null);
-                    GuardarEjes(slot);
+                    var defecto = ValorDelPerfil(slot);
+                    PreferenciasMoCap.GuardarMac(IdPerfilAplicado, slot, defecto);
+                    PreferenciasMoCap.GuardarEjes(IdPerfilAplicado, slot, defecto);
                 }
             }
         }
@@ -591,8 +562,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             gestorUI.GenerarPaneles();
         }
 
-        PlayerPrefs.SetString(ClavePuerto, puertoSeleccionado);
-        PlayerPrefs.Save();
+        PreferenciasMoCap.GuardarPuerto(puertoSeleccionado);
         sistemaConexion?.AsegurarPuerto(puertoSeleccionado);
 
         Debug.Log("<color=green>[MoCap Config]</color> Configuracion guardada exitosamente.");
@@ -611,7 +581,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
         if (!editandoEjes || controladorPaneles?.panelDeCambioEjes?.activeInHierarchy != true) return;
 
         GuardarEjesDeLasFilas();
-        PlayerPrefs.Save();
+        PreferenciasMoCap.ConfirmarCambios();
         controladorPaneles?.CerrarPanelCambioEjes();
         ActualizarConfiguracionDelAvatar();
     }
@@ -627,7 +597,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             slot.mapX = borrador.mapX;
             slot.mapY = borrador.mapY;
             slot.mapZ = borrador.mapZ;
-            GuardarEjes(slot);
+            PreferenciasMoCap.GuardarEjes(IdPerfilAplicado, slot, ValorDelPerfil(slot));
         }
     }
 

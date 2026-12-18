@@ -198,13 +198,16 @@ public class FilaConfiguracionSensor : MonoBehaviour
     /// <summary>
     /// Modo 1: Pantalla de Bienvenida (Nombre de extremidad + Campo para escribir la MAC)
     /// </summary>
-    public void InicializarModoMac(SensorSlot slot, SensorConfig configuracion = null)
+    public void InicializarModoMac(SensorSlot slot, SensorConfig configuracion = null) =>
+        InicializarModoMac(slot, configuracion, false);
+
+    internal void InicializarModoMac(SensorSlot slot, SensorConfig configuracion, bool disposicionCompuesta)
     {
         slotAsociado = slot;
         configuracionSensores = configuracion;
         AutoDetectarReferencias();
         
-        if (Extremidad != null)
+        if (Extremidad != null && !disposicionCompuesta)
         {
             Extremidad.color = new Color(0.02f, 0.12f, 0.45f, 1f);
         }
@@ -224,14 +227,18 @@ public class FilaConfiguracionSensor : MonoBehaviour
         if (dropdownMapZ != null) dropdownMapZ.gameObject.SetActive(false);
         if (dropdownHueso != null) dropdownHueso.gameObject.SetActive(false);
 
-        GarantizarAltoFila();
+        if (!disposicionCompuesta) GarantizarAltoFila();
     }
 
     /// <summary>
     /// Modo 2: Pantalla de Cambio de Ejes (Nombre de extremidad + 3 Desplegables alineados horizontalmente para X, Y, Z)
     /// Oculta el campo de la MAC para dejar espacio a los ejes.
     /// </summary>
-    public void InicializarModoEjes(SensorSlot slot, TMP_Dropdown plantillaDropdown = null, SensorConfig configuracion = null)
+    public void InicializarModoEjes(SensorSlot slot, TMP_Dropdown plantillaDropdown = null, SensorConfig configuracion = null) =>
+        InicializarModoEjes(slot, plantillaDropdown, configuracion, false);
+
+    internal void InicializarModoEjes(SensorSlot slot, TMP_Dropdown plantillaDropdown, SensorConfig configuracion,
+        bool disposicionCompuesta)
     {
         slotAsociado = slot;
         configuracionSensores = configuracion;
@@ -249,14 +256,20 @@ public class FilaConfiguracionSensor : MonoBehaviour
             dropdownHueso.gameObject.SetActive(false);
         }
 
-        GarantizarAltoFila();
-        ConfigurarLayoutHorizontalFila();
+        if (!disposicionCompuesta)
+        {
+            GarantizarAltoFila();
+            ConfigurarLayoutHorizontalFila();
+        }
 
         if (Extremidad != null)
         {
             Extremidad.gameObject.SetActive(true);
             Extremidad.enabled = true;
             ActualizarEtiquetaSensor();
+        }
+        if (Extremidad != null && !disposicionCompuesta)
+        {
             Extremidad.textWrappingMode = TextWrappingModes.NoWrap;
             Extremidad.overflowMode = TextOverflowModes.Overflow;
             Extremidad.alignment = TextAlignmentOptions.MidlineLeft;
@@ -287,13 +300,16 @@ public class FilaConfiguracionSensor : MonoBehaviour
             if (plantillaUsar != null) dropdownMapZ = CrearDropdownDinamico(plantillaUsar, "Dropdown_Z");
         }
 
-        if (dropdownMapX != null) { dropdownMapX.gameObject.SetActive(true); AjustarLayoutDropdown(dropdownMapX); }
-        if (dropdownMapY != null) { dropdownMapY.gameObject.SetActive(true); AjustarLayoutDropdown(dropdownMapY); }
-        if (dropdownMapZ != null) { dropdownMapZ.gameObject.SetActive(true); AjustarLayoutDropdown(dropdownMapZ); }
+        foreach (var dropdown in new[] { dropdownMapX, dropdownMapY, dropdownMapZ })
+        {
+            if (dropdown == null) continue;
+            dropdown.gameObject.SetActive(true);
+            if (!disposicionCompuesta) AjustarLayoutDropdown(dropdown);
+        }
 
-        InicializarUIEjes(dropdownMapX, inputFieldMac != null ? inputFieldMapX : null, string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX);
-        InicializarUIEjes(dropdownMapY, inputFieldMac != null ? inputFieldMapY : null, string.IsNullOrEmpty(slot.mapY) ? "y" : slot.mapY);
-        InicializarUIEjes(dropdownMapZ, inputFieldMac != null ? inputFieldMapZ : null, string.IsNullOrEmpty(slot.mapZ) ? "z" : slot.mapZ);
+        InicializarUIEjes(dropdownMapX, inputFieldMac != null ? inputFieldMapX : null, string.IsNullOrEmpty(slot.mapX) ? "x" : slot.mapX, disposicionCompuesta);
+        InicializarUIEjes(dropdownMapY, inputFieldMac != null ? inputFieldMapY : null, string.IsNullOrEmpty(slot.mapY) ? "y" : slot.mapY, disposicionCompuesta);
+        InicializarUIEjes(dropdownMapZ, inputFieldMac != null ? inputFieldMapZ : null, string.IsNullOrEmpty(slot.mapZ) ? "z" : slot.mapZ, disposicionCompuesta);
     }
 
     private void ConfigurarLayoutHorizontalFila()
@@ -343,7 +359,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
         return nuevo;
     }
 
-    private void InicializarUIEjes(TMP_Dropdown dropdown, TMP_InputField input, string valorActual)
+    private void InicializarUIEjes(TMP_Dropdown dropdown, TMP_InputField input, string valorActual, bool disposicionCompuesta = false)
     {
         valorActual = valorActual.Trim().ToLower();
 
@@ -357,7 +373,7 @@ public class FilaConfiguracionSensor : MonoBehaviour
             dropdown.value = idx >= 0 ? idx : 0;
             dropdown.RefreshShownValue();
 
-            AmpliarTextoDropdown(dropdown, 22f);
+            if (!disposicionCompuesta) AmpliarTextoDropdown(dropdown);
         }
 
         if (input != null)

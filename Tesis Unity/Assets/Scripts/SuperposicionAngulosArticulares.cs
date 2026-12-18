@@ -132,7 +132,6 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
     private readonly HashSet<ColumnaAngular> objetivosFase = new HashSet<ColumnaAngular>();
     internal event System.Action GuiaActualizada;
 
-    private const string PrefsKey = "MoCap_AngulosOverlay";
 
     internal void ConfigurarGuia(GameObject panel, GrabadorDatosCSV registro, IReadOnlyList<RangoGuiaAngular> rangos)
     {
@@ -184,10 +183,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
 
         bufferArco = new Vector3[segmentosArco + 1];
 
-        if (!UsaGuiaDePerfil && PlayerPrefs.HasKey(PrefsKey))
-        {
-            mostrar = PlayerPrefs.GetInt(PrefsKey, 1) == 1;
-        }
+        if (!UsaGuiaDePerfil) mostrar = PreferenciasMoCap.LeerAngulos(mostrar);
 
         InicializarMateriales();
 
@@ -379,8 +375,7 @@ public class SuperposicionAngulosArticulares : MonoBehaviour
         mostrar = visible;
         if (!UsaGuiaDePerfil)
         {
-            PlayerPrefs.SetInt(PrefsKey, mostrar ? 1 : 0);
-            PlayerPrefs.Save();
+            PreferenciasMoCap.GuardarAngulos(mostrar);
         }
         Debug.Log($"<color=cyan>[ANGULOS OVERLAY]</color> Visibilidad cambiada a: {(mostrar ? "VISIBLE" : "OCULTO")}");
     }

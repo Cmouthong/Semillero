@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static CompositorMoCap;
 
 /// <summary>
 /// Script de Unity para la escena de Comparación cinemática.
@@ -35,9 +36,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     [SerializeField] private TMP_Text estadoAccion;
     [SerializeField] private TMP_FontAsset fuenteTexto;
 
-    private static readonly Color Texto = new Color32(241, 246, 250, 255);
-    private static readonly Color Secundario = new Color32(169, 186, 200, 255);
-    private static readonly Color Alerta = new Color32(255, 138, 120, 255);
     private const string AvisoDemostracion = "Referencia sintética de demostración";
     private const string AvisoEvaluadaDemo = "Sesión sintética de demostración";
     private ScrollRect desplazamiento;
@@ -98,11 +96,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private static readonly RutaVisible formatoRuta = new RutaVisible();
 
-    private sealed class FilaCsv
-    {
-        public TMP_Text Nombre, Carpeta, Origen, Error;
-    }
-
     private sealed class ProcedenciaComparacion
     {
         public readonly string Referencia, Evaluado, TipoReferencia, TipoEvaluado, Perfil, IdPerfilCiclos;
@@ -153,18 +146,29 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     void Start()
     {
         if (textResultados == null && panelEstado != null)
-            CrearReporte();
+        {
+            (desplazamiento, textResultados) = ComponerReporte(panelEstado, fuenteTexto, graficoSimilitud);
+            if (resultados != null && panelReporte != null)
+                (similitudResumen, coberturaResumen, duracionBaseResumen, duracionEvaluadaResumen,
+                    origenBaseResumen, origenEvaluadoResumen) =
+                    ComponerResumen((RectTransform)resultados.transform, fuenteTexto, titulo != null ? titulo.font : null);
+        }
 
         AutoCurarReferencias();
         etiquetaAccion = iniciar?.GetComponentInChildren<TMP_Text>();
         metodo = estadoAccion?.text;
         PrepararFilasCsv();
         if (volver != null && volver.transform.parent is RectTransform estudio && seleccion != null)
-            modoPantalla = ControladorModoVentana.CrearBoton(estudio, fuenteTexto);
-        if (resultados != null && cambiarArchivos != null && panelReporte != null) CrearAccionInforme();
-        foreach (var control in new Selectable[] { inputArchivoBase, elegirBase, inputArchivoComparar,
-                     elegirEvaluado, iniciar, volver, cambiarArchivos, exportarInforme, desplazamiento?.verticalScrollbar })
-            FocoCapturaMoCap.Instalar(control);
+            modoPantalla = BotonPantallaComparacion(estudio, fuenteTexto);
+        if (resultados != null && cambiarArchivos != null && panelReporte != null)
+        {
+            (exportarInforme, estadoInforme) =
+                ComponerAccionInforme((RectTransform)resultados.transform, cambiarArchivos, fuenteTexto);
+            exportarInforme.onClick.AddListener(ExportarInforme);
+        }
+        EstiloComparacion(inputArchivoBase, inputArchivoComparar, elegirBase, elegirEvaluado, iniciar, volver,
+            cambiarArchivos, exportarInforme);
+        FocoCapturaMoCap.Instalar(desplazamiento?.verticalScrollbar);
         if (iniciar != null) navegacionIniciar = iniciar.navigation;
         if (volver != null) navegacionVolver = volver.navigation;
         if (evaluadoDemo != null)
@@ -330,18 +334,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         desplazamiento.verticalNormalizedPosition = 1f;
     }
 
-    private static RectTransform CrearRect(string nombre, RectTransform padre, params System.Type[] componentes)
-    {
-        var objeto = new GameObject(nombre, typeof(RectTransform)) { layer = padre.gameObject.layer };
-        var rect = (RectTransform)objeto.transform;
-        rect.SetParent(padre, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        foreach (var componente in componentes) objeto.AddComponent(componente);
-        return rect;
-    }
-
     private void PrepararFilasCsv()
     {
         if (seleccion == null || etiquetaBase == null || etiquetaEvaluado == null ||
@@ -349,66 +341,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             iniciar == null || estadoAccion == null || panelEstado == null)
             return;
 
-        filaBase = CrearFilaCsv(etiquetaBase, inputArchivoBase, elegirBase, 6f);
-        filaEvaluada = CrearFilaCsv(etiquetaEvaluado, inputArchivoComparar, elegirEvaluado, 127f);
-        UbicarEnSeleccion((RectTransform)iniciar.transform, 20f, 250f, 204f, 42f);
-        UbicarEnSeleccion(estadoAccion.rectTransform, 242f, 250f, 346f, 42f);
-        // El estado y el modo de pantalla ocupan columnas separadas en el pie.
-        panelEstado.offsetMax = new Vector2(-194f, -296f);
-    }
-
-    private FilaCsv CrearFilaCsv(TMP_Text rol, TMP_InputField campo, Button elegir, float arriba)
-    {
-        RectTransform padre = (RectTransform)seleccion.transform;
-        var banda = CrearRect("Fila " + rol.name, padre, typeof(Image));
-        banda.SetAsFirstSibling();
-        UbicarEnSeleccion(banda, 8f, arriba, 592f, 117f);
-        var fondo = banda.GetComponent<Image>();
-        fondo.color = new Color32(24, 41, 58, 255);
-        fondo.raycastTarget = false;
-
-        UbicarEnSeleccion(rol.rectTransform, 20f, arriba + 3f, 154f, 20f);
-        rol.richText = false;
-        UbicarEnSeleccion((RectTransform)campo.transform, 66f, arriba + 69f, 367f, 27f);
-        UbicarEnSeleccion((RectTransform)elegir.transform, 443f, arriba + 69f, 145f, 27f);
-        campo.textComponent.textWrappingMode = TextWrappingModes.PreserveWhitespaceNoWrap;
-        campo.textComponent.textPreprocessor = formatoRuta;
-        if (campo.placeholder is TMP_Text muestra) muestra.text = "Escribe la ruta o el nombre del CSV";
-        CrearRotulo("Ruta de " + rol.name, 20f, 69f, 44f, 27f, 13f, Secundario).text = "Ruta";
-
-        return new FilaCsv
-        {
-            Nombre = CrearRotulo("Archivo de " + rol.name, 20f, 24f, 568f, 26f, 19.5f, Texto),
-            Carpeta = CrearRotulo("Carpeta de " + rol.name, 20f, 51f, 568f, 17f, 12.5f, Secundario),
-            Origen = CrearRotulo("Procedencia de " + rol.name, 182f, 3f, 406f, 20f, 14f, Secundario),
-            Error = CrearRotulo("Error de " + rol.name, 20f, 97f, 568f, 18f, 13.5f, Alerta)
-        };
-
-        TMP_Text CrearRotulo(string nombre, float x, float y, float ancho, float alto, float tamano, Color color)
-        {
-            var rect = CrearRect(nombre, padre, typeof(TextMeshProUGUI));
-            UbicarEnSeleccion(rect, x, arriba + y, ancho, alto);
-            var texto = rect.GetComponent<TMP_Text>();
-            texto.text = "";
-            texto.font = fuenteTexto;
-            texto.fontSize = tamano;
-            texto.color = color;
-            texto.alignment = TextAlignmentOptions.MidlineLeft;
-            texto.textWrappingMode = TextWrappingModes.NoWrap;
-            texto.overflowMode = TextOverflowModes.Ellipsis;
-            texto.richText = false;
-            texto.parseCtrlCharacters = false;
-            texto.raycastTarget = false;
-            return texto;
-        }
-    }
-
-    // Coordenadas de la columna de 608 unidades que ya centra y escala la escena.
-    private static void UbicarEnSeleccion(RectTransform rect, float x, float y, float ancho, float alto)
-    {
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-        rect.anchoredPosition = new Vector2(x, -y);
-        rect.sizeDelta = new Vector2(ancho, alto);
+        var padre = (RectTransform)seleccion.transform;
+        filaBase = ComponerFilaCsv(padre, etiquetaBase, inputArchivoBase, fuenteTexto, formatoRuta);
+        filaEvaluada = ComponerFilaCsv(padre, etiquetaEvaluado, inputArchivoComparar, fuenteTexto, formatoRuta);
     }
 
     private void MostrarArchivos()
@@ -477,86 +412,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         }
     }
 
-    private void CrearResumen()
-    {
-        var resumen = CrearRect("Resumen de comparación", (RectTransform)resultados.transform, typeof(Image));
-        resumen.anchorMin = new Vector2(0f, 1f);
-        resumen.offsetMin = new Vector2(0f, -215f);
-        resumen.offsetMax = new Vector2(0f, -78f);
-        resumen.GetComponent<Image>().color = new Color32(32, 52, 71, 255);
-        resumen.GetComponent<Image>().raycastTarget = false;
-
-        CrearRotulo("Etiqueta de similitud", "Similitud angular", 0f, .5f, 5f, 22f, 14f, Secundario);
-        CrearRotulo("Etiqueta de cobertura", "Series comparadas de la referencia", .5f, 1f, 5f, 22f, 14f, Secundario);
-        similitudResumen = CrearRotulo("Similitud del resultado", "", 0f, .5f, 28f, 35f, 28f, Texto);
-        coberturaResumen = CrearRotulo("Cobertura del resultado", "", .5f, 1f, 28f, 35f, 28f, Texto);
-        if (titulo != null)
-            similitudResumen.font = coberturaResumen.font = titulo.font;
-
-        duracionBaseResumen = CrearRotulo("Duración de la referencia", "", 0f, .5f, 64f, 23f, 15f, Texto);
-        duracionEvaluadaResumen = CrearRotulo("Duración de la evaluada", "", .5f, 1f, 64f, 23f, 15f, Texto);
-        origenBaseResumen = CrearRotulo("Origen de la referencia", "", 0f, .5f, 88f, 22f, 14f, Secundario);
-        origenEvaluadoResumen = CrearRotulo("Origen de la evaluada", "", .5f, 1f, 88f, 22f, 14f, Secundario);
-        CrearRotulo("Ayuda de similitud", "DTW compara ángulos alineados. No evalúa el ritmo, la técnica ni la seguridad.",
-            0f, 1f, 111f, 22f, 14f, Secundario);
-
-        var detalle = (RectTransform)panelReporte.parent;
-        detalle.offsetMin = Vector2.up * 92f;
-        detalle.offsetMax = Vector2.down * 225f;
-        // Dejar el reporte y las barras dentro de su propio visor.
-        panelReporte.offsetMax = new Vector2(-16f, -37f);
-
-        TMP_Text CrearRotulo(string nombre, string contenido, float izquierda, float derecha,
-            float arriba, float alto, float tamano, Color color)
-        {
-            var rect = CrearRect(nombre, resumen, typeof(TextMeshProUGUI));
-            rect.anchorMin = new Vector2(izquierda, 1f);
-            rect.anchorMax = new Vector2(derecha, 1f);
-            rect.offsetMin = new Vector2(16f, -arriba - alto);
-            rect.offsetMax = new Vector2(-16f, -arriba);
-            var texto = rect.GetComponent<TMP_Text>();
-            if (fuenteTexto != null) texto.font = fuenteTexto;
-            texto.text = contenido;
-            texto.fontSize = tamano;
-            texto.color = color;
-            texto.alignment = TextAlignmentOptions.MidlineLeft;
-            texto.textWrappingMode = TextWrappingModes.NoWrap;
-            texto.richText = false;
-            texto.raycastTarget = false;
-            return texto;
-        }
-    }
-
-    private void CrearAccionInforme()
-    {
-        exportarInforme = Instantiate(cambiarArchivos, cambiarArchivos.transform.parent, false);
-        exportarInforme.name = "Exportar informe";
-        exportarInforme.GetComponentInChildren<TMP_Text>(true).text = exportarInforme.name;
-        exportarInforme.onClick = new Button.ButtonClickedEvent();
-        exportarInforme.onClick.AddListener(ExportarInforme);
-        exportarInforme.interactable = false;
-        var rect = (RectTransform)exportarInforme.transform;
-        rect.anchoredPosition += Vector2.right * (rect.rect.width + 12f);
-
-        var estado = CrearRect("Estado del informe", (RectTransform)resultados.transform, typeof(TextMeshProUGUI));
-        estado.anchorMax = Vector2.right;
-        estado.offsetMin = new Vector2(2f, 64f);
-        estado.offsetMax = new Vector2(-2f, 115f);
-        estadoInforme = estado.GetComponent<TMP_Text>();
-        if (fuenteTexto != null) estadoInforme.font = fuenteTexto;
-        estadoInforme.fontSize = estadoInforme.fontSizeMax = 14f;
-        estadoInforme.fontSizeMin = 11f;
-        estadoInforme.enableAutoSizing = true;
-        estadoInforme.alignment = TextAlignmentOptions.MidlineLeft;
-        estadoInforme.textWrappingMode = TextWrappingModes.Normal;
-        estadoInforme.overflowMode = TextOverflowModes.Ellipsis;
-        estadoInforme.richText = false;
-        estadoInforme.parseCtrlCharacters = false;
-        estadoInforme.raycastTarget = false;
-        var detalle = (RectTransform)panelReporte.parent;
-        detalle.offsetMin = new Vector2(detalle.offsetMin.x, 121f);
-    }
-
     private void ExportarInforme()
     {
         if (saliendo || resultadoAceptado == null || !resultados.activeInHierarchy) return;
@@ -576,66 +431,6 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             estadoInforme.color = Alerta;
             estadoInforme.text = "No se pudo guardar el informe. Comprueba el acceso a la carpeta Informes y vuelve a intentar.";
         }
-    }
-
-    private void CrearReporte()
-    {
-        var contenedor = CrearRect("Desplazamiento del reporte", panelEstado, typeof(ScrollRect));
-        var ventana = CrearRect("Ventana del reporte", contenedor, typeof(Image), typeof(RectMask2D));
-        ventana.offsetMax = new Vector2(-20f, 0f);
-        ventana.GetComponent<Image>().color = Color.clear;
-
-        var contenido = CrearRect("Contenido del reporte", ventana, typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-        contenido.anchorMin = new Vector2(0f, 1f);
-        contenido.anchorMax = Vector2.one;
-        contenido.pivot = new Vector2(0.5f, 1f);
-        var lista = contenido.GetComponent<VerticalLayoutGroup>();
-        lista.spacing = 12f;
-        lista.childControlWidth = lista.childControlHeight = true;
-        lista.childForceExpandHeight = false;
-        contenido.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        if (graficoSimilitud != null)
-        {
-            graficoSimilitud.transform.SetParent(contenido, false);
-            graficoSimilitud.gameObject.AddComponent<LayoutElement>();
-            graficoSimilitud.gameObject.SetActive(false);
-        }
-        var rect = CrearRect("Texto del reporte", contenido, typeof(TextMeshProUGUI));
-        if (resultados != null && panelReporte != null) CrearResumen();
-
-        textResultados = rect.GetComponent<TMP_Text>();
-        if (fuenteTexto != null) textResultados.font = fuenteTexto;
-        textResultados.fontSize = 14f;
-        textResultados.alignment = TextAlignmentOptions.TopLeft;
-        textResultados.textWrappingMode = TextWrappingModes.Normal;
-        textResultados.lineSpacing = 5f;
-        textResultados.richText = false;
-        textResultados.raycastTarget = false;
-
-        var pista = CrearRect("Pista de desplazamiento", contenedor, typeof(Image), typeof(Scrollbar));
-        pista.anchorMin = Vector2.right;
-        pista.offsetMin = new Vector2(-12f, 0f);
-        pista.GetComponent<Image>().color = new Color32(16, 29, 43, 255);
-        var recorrido = CrearRect("Recorrido", pista);
-        var agarre = CrearRect("Control de desplazamiento", recorrido, typeof(Image));
-        var barra = pista.GetComponent<Scrollbar>();
-        barra.targetGraphic = agarre.GetComponent<Image>();
-        barra.handleRect = agarre;
-        barra.direction = Scrollbar.Direction.BottomToTop;
-        var colores = barra.colors;
-        colores.normalColor = Secundario;
-        colores.highlightedColor = colores.selectedColor = new Color32(101, 216, 241, 255);
-        colores.pressedColor = Texto;
-        barra.colors = colores;
-
-        desplazamiento = contenedor.GetComponent<ScrollRect>();
-        desplazamiento.viewport = ventana;
-        desplazamiento.content = contenido;
-        desplazamiento.horizontal = false;
-        desplazamiento.movementType = ScrollRect.MovementType.Clamped;
-        desplazamiento.scrollSensitivity = 26f;
-        desplazamiento.verticalScrollbar = barra;
-        desplazamiento.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
     }
 
     /// <summary>

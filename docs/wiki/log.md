@@ -36,3 +36,7 @@
 ## [2026-12-17] ingesta | Informe de sesión para revisión (H-066)
 
 - [Comparación angular](comparacion-angular.md) enlaza la [exportación desde Resultados](../../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#exportar-un-informe-de-sesión) y explica cómo interpretar cobertura parcial y métricas legadas ausentes en el informe.
+
+## [2026-12-17] ingesta | Composición y preferencias (H-067)
+
+- [Salud arquitectónica](salud-arquitectonica.md) distingue el diagnóstico original de los [propietarios del layout definidos por H-067](../architecture.md#composición-de-las-vistas-h-067) y enlaza el banco aislado de preferencias legadas.
