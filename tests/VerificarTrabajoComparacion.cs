@@ -304,6 +304,13 @@ public static class VerificarTrabajoComparacion
             completo.Reporte.Contains("no evalúan técnica ni seguridad") &&
             !completo.Reporte.Contains("Métrica imaginaria."),
             "No se reconstruyó el informe H-063 desde números y cobertura validados.");
+        string html = System.Net.WebUtility.HtmlDecode(InformeSesion.CrearHtml(completo,
+            ("Referencia del perfil", false), ("Ruta escrita", false), "Prueba"));
+        Exigir(html.Contains("Codo_Izq(deg) · 3/3: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+            html.Contains("Codo · diferencia bilateral media · 3/3: 7.00°.") &&
+            html.Contains("Cadera · diferencia bilateral media · 0/3: no disponible") &&
+            html.Contains("sin DTW ni ponderación por tiempo") && !html.Contains("Métrica imaginaria."),
+            "H-066 no conservó los límites, valores o ausencias del bloque de movimiento validado.");
         Exigir(LeerMovimiento("{\"estado\":\"limite_salida\"}", valido).Reporte.Contains("el detalle excede") &&
             LeerMovimiento("{\"estado\":\"sin_cobertura_repeticiones\"}", insuficiente).Reporte.Contains("no hay límites") &&
             LeerMovimiento("{\"estado\":\"disponible\",\"repeticiones\":[]}", disponible + "[]}").Reporte.Contains("cero repeticiones"),

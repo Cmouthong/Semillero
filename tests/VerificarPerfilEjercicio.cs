@@ -1153,12 +1153,14 @@ public static partial class VerificarPerfilEjercicio
         Exigir(aviso != null && aviso.text.Contains("Referencia sintética"),
             "No hay un aviso sintético visible en la vista actual.");
         var vuelta = GameObject.Find("Volver al inicio").GetComponent<Button>();
-        var selectores = resultados ? new Selectable[] { vuelta, GameObject.Find("Cambiar archivos").GetComponent<Button>() } :
+        var selectores = resultados ? new Selectable[] { vuelta, GameObject.Find("Cambiar archivos").GetComponent<Button>(),
+                GameObject.Find("Exportar informe").GetComponent<Button>() } :
             new Selectable[] { vuelta, comparador.inputArchivoBase, comparador.inputArchivoComparar,
                 GameObject.Find("Elegir referencia").GetComponent<Button>(),
                 GameObject.Find("Elegir sesión evaluada").GetComponent<Button>(),
                 GameObject.Find("Iniciar comparación").GetComponent<Button>() };
-        var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Resumen de comparación", "Panel del reporte" } :
+        var etiquetas = resultados ? new[] { "Identidad", "Título de la vista", "Resumen de comparación", "Panel del reporte",
+                "Estado del informe" } :
             new[] { "Identidad", "Título de la vista", "Aviso sintético", "Referencia", "Sesión evaluada",
                 "Archivo de Referencia", "Archivo de Sesión evaluada", "Carpeta de Referencia", "Carpeta de Sesión evaluada",
                 "Procedencia de Referencia", "Procedencia de Sesión evaluada", "Error de Referencia", "Error de Sesión evaluada",

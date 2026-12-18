@@ -320,13 +320,21 @@ if ($VerificarOverlayComparacion) {
         if ($code -ne 0 -or -not (Select-String -Path $log -Pattern "[H-024] PASS Overlay $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-042] PASS archivos $size" -SimpleMatch -Quiet) -or
             -not (Select-String -Path $log -Pattern "[H-043] PASS resumen $size" -SimpleMatch -Quiet) -or
+            -not (Select-String -Path $log -Pattern "[H-066] PASS exportaci" -SimpleMatch -Quiet) -or
+            -not (Test-Path -LiteralPath (Join-Path $scratch "informe-h066-parcial-$size.html")) -or
+            -not (Test-Path -LiteralPath (Join-Path $scratch "informe-h066-salida-legada-$size.html")) -or
             @(Select-String -Path $log -Pattern "[H-044] PASS teclado $size" -SimpleMatch).Count -lt 2 -or
             ($size -eq '640x480' -and (
                  -not (Select-String -Path $log -Pattern '[H-043] PASS duraciones cortas' -SimpleMatch -Quiet) -or
-                  -not (Select-String -Path $log -Pattern '[H-062] PASS Resultados' -SimpleMatch -Quiet) -or
-                  -not (Select-String -Path $log -Pattern '[H-063] PASS Resultados respaldo Python' -SimpleMatch -Quiet) -or
-                  ($AuxiliarActual -and
-                      -not (Select-String -Path $log -Pattern '[H-063] PASS Resultados auxiliar actual' -SimpleMatch -Quiet)) -or
+                   -not (Select-String -Path $log -Pattern '[H-062] PASS Resultados' -SimpleMatch -Quiet) -or
+                   -not (Select-String -Path $log -Pattern '[H-063] PASS Resultados respaldo Python' -SimpleMatch -Quiet) -or
+                   -not (Select-String -Path $log -Pattern '[H-066] PASS fallo de escritura' -SimpleMatch -Quiet) -or
+                   -not (Select-String -Path $log -Pattern '[H-066] PASS informe respaldo Python' -SimpleMatch -Quiet) -or
+                   -not (Select-String -Path $log -Pattern '[H-066] PASS CSV legado sin tiempo' -SimpleMatch -Quiet) -or
+                   -not (Select-String -Path $log -Pattern '[H-066] PASS demostraci' -SimpleMatch -Quiet) -or
+                   ($AuxiliarActual -and
+                       (-not (Select-String -Path $log -Pattern '[H-063] PASS Resultados auxiliar actual' -SimpleMatch -Quiet) -or
+                        -not (Select-String -Path $log -Pattern '[H-066] PASS informe auxiliar actual' -SimpleMatch -Quiet))) -or
                   ($AuxiliarAnterior -and
                       -not (Select-String -Path $log -Pattern '[H-063] PASS auxiliar anterior' -SimpleMatch -Quiet))))) {
             throw "Comparacion Overlay $size failed (Unity exit $code). See $log"
@@ -334,5 +342,6 @@ if ($VerificarOverlayComparacion) {
         Write-Host "[H-024] PASS Overlay $size"
         Write-Host "[H-042] PASS archivos $size"
         Write-Host "[H-043] PASS resumen $size"
+        Write-Host "[H-066] PASS report export $size"
     }
 }

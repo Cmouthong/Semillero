@@ -19,7 +19,7 @@ Inicio → Historial → Filtrar por perfil → Consultar sesiones por fecha →
 | Guía angular de Captura | Objetivos configurados por articulación y fase, con el estado de señal de cada lectura | **Ángulos (F9)** → **Elegir fase**, si el perfil tiene objetivos | La guía no cambia el perfil, la calibración ni el CSV. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
 | Comparación | Referencia y sesión evaluada, estado del análisis y avisos por fila | Iniciar comparación / Cancelar análisis | Ambos CSV y su procedencia al cancelar, corregir un error o volver desde Resultados. |
-| Resultados | Similitud angular, cobertura, duraciones y procedencia de ambos CSV | Consultar el informe o cambiar archivos | CSV originales y PNG. Los ejemplos de **Probar sin sensores** se identifican como demostración. |
+| Resultados | Similitud angular, cobertura, duraciones y procedencia de ambos CSV | Consultar el informe, exportar el HTML o cambiar archivos | CSV originales y PNG. Los ejemplos de **Probar sin sensores** se identifican como demostración. Un fallo de exportación no cierra Resultados. |
 
 ## Primera entrega H-013 (histórico)
 

@@ -17,4 +17,6 @@ Captura puede guardar solo telemetría. DTW necesita al menos una serie angular 
 
 La [prueba de H-061](../../tests/verificar_contrato.py) usa CSV sintéticos emitidos en C#: verifica las cuatro claves de `__JSON_DATA__` al comparar dos tomas compatibles y comprueba que no hay resultado JSON para pares con solo telemetría en una toma o con ángulos disjuntos.
 
+El [informe exportable](../../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#exportar-un-informe-de-sesión) conserva el contexto del análisis para leerlo fuera de SINCO. Un porcentaje alto con cobertura parcial sigue describiendo solo las series comparadas. Los CSV legados pueden tener un resultado DTW válido sin duración, repeticiones o ROM disponibles.
+
 **Relacionado:** [qué pruebas respaldan la lectura de Resultados](validacion-y-distribucion.md).

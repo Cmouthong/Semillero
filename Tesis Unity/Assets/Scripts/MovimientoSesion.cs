@@ -84,7 +84,6 @@ internal static class MovimientoSesion
         if (datos.DescendantsAndSelf().Attributes().Any(atributo =>
             !atributo.IsNamespaceDeclaration && atributo.Name != "type" && atributo.Name != "item")) return null;
         var informe = new StringBuilder();
-        informe.AppendLine(TituloInforme);
         informe.AppendLine("Origen: CSV de la sesión evaluada. Métricas descriptivas; no evalúan técnica ni seguridad.");
         informe.AppendLine("Se exige cobertura completa por serie o par dentro de cada ciclo. " +
             "La diferencia bilateral promedia |izquierda − derecha| de la misma fila, sin DTW ni ponderación por tiempo. " +
