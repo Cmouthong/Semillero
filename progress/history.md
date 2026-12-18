@@ -367,3 +367,8 @@
 
 - La superposición muestra los objetivos de la fase elegida manualmente y distingue lectura completa, parcial y sin señal. El Inspector valida los intervalos. Sin objetivos se conserva la vista anterior. El banco sintético pasó en tres resoluciones y conservó el esquema CSV. [Implementación y evidencia](impl_H-065.md) · [Revisión aprobada](review_H-065.md).
 - Probar un intervalo estrecho con sus dos extremos en el tamaño mínimo detecta pérdidas de precisión que una prueba de formato por separado puede pasar por alto. La guía no evalúa la técnica ni la seguridad; los ensayos de H-047 y H-050 siguen pendientes.
+
+## 2026-12-17 - Informe de sesión exportable (H-066)
+
+- Resultados exporta un HTML autocontenido con métricas, procedencia y límites. Python y el auxiliar autónomo produjeron el mismo informe para la sesión sintética. En un CSV legado sin tiempo se conservó el DTW y se explicó qué datos faltaban. Un fallo de escritura permitió reintentar sin alterar Resultados ni los originales. [Bancos y exportación impresa](impl_H-066.md#banco-final-del-líder) · [Revisión independiente](review_H-066.md).
+- El primer banco detectó un GUID inválido en el `.meta` que las pruebas puras no leen. La importación de la copia aislada confirmó la corrección antes de probar la interfaz.

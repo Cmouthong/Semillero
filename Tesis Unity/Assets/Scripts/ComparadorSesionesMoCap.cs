@@ -42,6 +42,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private const string AvisoEvaluadaDemo = "Sesión sintética de demostración";
     private ScrollRect desplazamiento;
     private Button modoPantalla;
+    private Button exportarInforme;
+    private TMP_Text estadoInforme;
     private TMP_Text similitudResumen, coberturaResumen, duracionBaseResumen, duracionEvaluadaResumen;
     private TMP_Text origenBaseResumen, origenEvaluadoResumen;
 
@@ -73,6 +75,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
     private Navigation navegacionVolver;
     private TrabajoComparacion trabajo;
     private ProcedenciaComparacion procedencia;
+    private ResultadoComparacion resultadoAceptado;
+    private ProcedenciaComparacion procedenciaAceptada;
     private FilaCsv filaBase;
     private FilaCsv filaEvaluada;
     private OrigenCsv origenBase;
@@ -157,8 +161,9 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         PrepararFilasCsv();
         if (volver != null && volver.transform.parent is RectTransform estudio && seleccion != null)
             modoPantalla = ControladorModoVentana.CrearBoton(estudio, fuenteTexto);
+        if (resultados != null && cambiarArchivos != null && panelReporte != null) CrearAccionInforme();
         foreach (var control in new Selectable[] { inputArchivoBase, elegirBase, inputArchivoComparar,
-                     elegirEvaluado, iniciar, volver, cambiarArchivos, desplazamiento?.verticalScrollbar })
+                     elegirEvaluado, iniciar, volver, cambiarArchivos, exportarInforme, desplazamiento?.verticalScrollbar })
             FocoCapturaMoCap.Instalar(control);
         if (iniciar != null) navegacionIniciar = iniciar.navigation;
         if (volver != null) navegacionVolver = volver.navigation;
@@ -207,7 +212,7 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
         var barra = desplazamiento?.verticalScrollbar;
         var orden = resultados != null && resultados.activeInHierarchy
-            ? new Selectable[] { barra, cambiarArchivos, modoPantalla, volver }
+            ? new Selectable[] { barra, cambiarArchivos, exportarInforme, modoPantalla, volver }
             : new Selectable[] { inputArchivoBase, elegirBase, inputArchivoComparar, elegirEvaluado,
                 iniciar, barra, modoPantalla, volver };
         FocoCapturaMoCap.RecorrerTab(retroceder, orden);
@@ -296,6 +301,13 @@ public class ComparadorSesionesMoCap : MonoBehaviour
 
     private void MostrarVista(bool verResultados)
     {
+        if (estadoInforme != null) estadoInforme.text = "";
+        if (exportarInforme != null) exportarInforme.interactable = verResultados;
+        if (!verResultados)
+        {
+            resultadoAceptado = null;
+            procedenciaAceptada = null;
+        }
         if (resultados != null) resultados.SetActive(verResultados);
         if (seleccion != null) seleccion.SetActive(!verResultados);
         if (titulo != null) titulo.text = verResultados ? "Resultados" : "Comparar sesiones";
@@ -512,6 +524,57 @@ public class ComparadorSesionesMoCap : MonoBehaviour
             texto.richText = false;
             texto.raycastTarget = false;
             return texto;
+        }
+    }
+
+    private void CrearAccionInforme()
+    {
+        exportarInforme = Instantiate(cambiarArchivos, cambiarArchivos.transform.parent, false);
+        exportarInforme.name = "Exportar informe";
+        exportarInforme.GetComponentInChildren<TMP_Text>(true).text = exportarInforme.name;
+        exportarInforme.onClick = new Button.ButtonClickedEvent();
+        exportarInforme.onClick.AddListener(ExportarInforme);
+        exportarInforme.interactable = false;
+        var rect = (RectTransform)exportarInforme.transform;
+        rect.anchoredPosition += Vector2.right * (rect.rect.width + 12f);
+
+        var estado = CrearRect("Estado del informe", (RectTransform)resultados.transform, typeof(TextMeshProUGUI));
+        estado.anchorMax = Vector2.right;
+        estado.offsetMin = new Vector2(2f, 64f);
+        estado.offsetMax = new Vector2(-2f, 115f);
+        estadoInforme = estado.GetComponent<TMP_Text>();
+        if (fuenteTexto != null) estadoInforme.font = fuenteTexto;
+        estadoInforme.fontSize = estadoInforme.fontSizeMax = 14f;
+        estadoInforme.fontSizeMin = 11f;
+        estadoInforme.enableAutoSizing = true;
+        estadoInforme.alignment = TextAlignmentOptions.MidlineLeft;
+        estadoInforme.textWrappingMode = TextWrappingModes.Normal;
+        estadoInforme.overflowMode = TextOverflowModes.Ellipsis;
+        estadoInforme.richText = false;
+        estadoInforme.parseCtrlCharacters = false;
+        estadoInforme.raycastTarget = false;
+        var detalle = (RectTransform)panelReporte.parent;
+        detalle.offsetMin = new Vector2(detalle.offsetMin.x, 121f);
+    }
+
+    private void ExportarInforme()
+    {
+        if (saliendo || resultadoAceptado == null || !resultados.activeInHierarchy) return;
+        var origen = procedenciaAceptada;
+        try
+        {
+            string html = InformeSesion.CrearHtml(resultadoAceptado,
+                (origen.TipoReferencia, origen.TipoReferencia == AvisoDemostracion),
+                (origen.TipoEvaluado, origen.TipoEvaluado == AvisoEvaluadaDemo), origen.Perfil);
+            string ruta = InformeSesion.Exportar(rutaRegistrosMoCap, html);
+            estadoInforme.color = Secundario;
+            estadoInforme.text = $"Informe guardado: {ruta.Replace('\\', '/')}";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Debug.LogWarning($"[COMPARADOR] No se pudo exportar el informe: {e}");
+            estadoInforme.color = Alerta;
+            estadoInforme.text = "No se pudo guardar el informe. Comprueba el acceso a la carpeta Informes y vuelve a intentar.";
         }
     }
 
@@ -863,6 +926,8 @@ public class ComparadorSesionesMoCap : MonoBehaviour
         string rutas = origenAnalisis.TipoEvaluado == AvisoEvaluadaDemo ? ""
             : $"\n\nRuta de la sesión evaluada\n{resultado.RutaEvaluado}";
         if (!origenAnalisis.ReferenciaDelPerfil) rutas = $"\n\nRuta de la referencia\n{resultado.RutaReferencia}" + rutas;
+        resultadoAceptado = resultado;
+        procedenciaAceptada = origenAnalisis;
         MostrarVista(true);
         graficoSimilitud?.Mostrar(resultado.Importancias, origenAnalisis.Articulaciones);
         MostrarResumen(resultado, origenAnalisis);

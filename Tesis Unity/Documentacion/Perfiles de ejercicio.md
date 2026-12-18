@@ -45,6 +45,12 @@ Los intervalos son configurables. Por sí solos no indican una ejecución correc
 
 Las duraciones se muestran por separado cuando los CSV tienen tiempos utilizables. Aunque varíen, el análisis alinea las secuencias y el porcentaje puede seguir siendo alto: el ritmo no forma parte del puntaje. El resultado tampoco mide carga, fuerza, potencia ni calidad técnica validada. Consulta el [contrato CSV y los límites de DTW](manual_calculo_angulos_y_ia.md#qué-compara-el-analizador) si falta una barra o necesitas interpretar las gráficas.
 
+## Exportar un informe de sesión
+
+Después de una comparación correcta, pulsa **Exportar informe** en **Resultados**. SINCO indica dónde guardó el archivo `.html` en `Registros_MoCap/Informes/`. Puedes abrirlo en el navegador sin conexión, imprimirlo o compartirlo. Cada exportación crea un archivo nuevo.
+
+El informe identifica la referencia y la sesión evaluada, marca si son de demostración y muestra los resultados disponibles junto con su cobertura. Una métrica ausente no equivale a cero. El informe no incluye los CSV ni las gráficas originales; si no se puede guardar, puedes reintentar sin repetir el análisis.
+
 ## Consultar el progreso
 
 En **Inicio**, abre **Historial** y elige un perfil. Busca dos fechas con la misma condición de carga. Compara las repeticiones completas y la amplitud media del movimiento (ROM) de la misma articulación y lado. Por ejemplo, si el codo izquierdo pasa de 40° a 45°, su recorrido medio aumentó 5°. Eso por sí solo no indica una mejora técnica.

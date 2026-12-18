@@ -22,7 +22,8 @@ internal sealed class ResultadoComparacion
     public string DuracionReferencia { get; }
     public string DuracionEvaluada { get; }
     public RepeticionesSesion Repeticiones { get; }
-    public bool TieneInformeMovimiento { get; }
+    public string InformeMovimiento { get; }
+    public bool TieneInformeMovimiento => InformeMovimiento != null;
     public MediaMovimiento[] Medias { get; }
     public bool Cancelado { get; }
 
@@ -31,7 +32,7 @@ internal sealed class ResultadoComparacion
         IReadOnlyDictionary<string, float> importancias = null, bool cancelado = false,
         double? similitudAngular = null, (int comparadas, int total)? cobertura = null,
         string duracionReferencia = null, string duracionEvaluada = null, RepeticionesSesion repeticiones = null,
-        bool tieneInformeMovimiento = false, MediaMovimiento[] medias = null)
+        string informeMovimiento = null, MediaMovimiento[] medias = null)
     {
         RutaReferencia = rutaReferencia;
         RutaEvaluado = rutaEvaluado;
@@ -45,7 +46,7 @@ internal sealed class ResultadoComparacion
         DuracionReferencia = duracionReferencia;
         DuracionEvaluada = duracionEvaluada;
         Repeticiones = repeticiones;
-        TieneInformeMovimiento = tieneInformeMovimiento;
+        InformeMovimiento = informeMovimiento;
         Medias = medias;
         Cancelado = cancelado;
     }
@@ -157,13 +158,13 @@ internal static class SalidaAnalizadorDtw
                 new XmlDictionaryReaderQuotas { MaxDepth = MovimientoSesion.ProfundidadJson }), repeticiones, out medias)
             : null;
         if (movimiento != null)
-            informe += "\n\n" + movimiento;
+            informe += $"\n\n{MovimientoSesion.TituloInforme}\n{movimiento}";
         return new ResultadoComparacion(referencia, evaluado, reporte: informe,
             importancias: new ReadOnlyDictionary<string, float>(importancias),
             similitudAngular: similitud is >= 0d and <= 100d ? similitud : null, cobertura: cobertura,
             duracionReferencia: DuracionPublicada(duraciones.Groups[1]),
             duracionEvaluada: DuracionPublicada(duraciones.Groups[2]), repeticiones: repeticiones,
-            tieneInformeMovimiento: movimiento != null, medias: medias);
+            informeMovimiento: movimiento, medias: medias);
     }
 
     private static string DuracionPublicada(Group campo) =>

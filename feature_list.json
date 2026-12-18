@@ -911,7 +911,7 @@
       "title": "Exportar un informe de sesión para entrenador o revisión",
       "area": "unity",
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "refs": ["docs/evaluacion-arquitectura.md"],
       "acceptance": [
         "Genera un informe autocontenido y sin red con similitud, cobertura, duraciones, repeticiones, rango de movimiento, simetría, procedencia y límites; marca demostraciones y datos parciales.",

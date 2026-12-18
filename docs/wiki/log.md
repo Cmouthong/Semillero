@@ -32,3 +32,7 @@
 ## [2026-12-17] ingesta | Objetivos angulares configurables (H-065)
 
 - [Salud arquitectónica](salud-arquitectonica.md) recoge la [guía de Captura por fase y cobertura](../architecture.md#guía-angular-por-perfil-h-065) y distingue su evidencia sintética de los ensayos de H-047 y H-050.
+
+## [2026-12-17] ingesta | Informe de sesión para revisión (H-066)
+
+- [Comparación angular](comparacion-angular.md) enlaza la [exportación desde Resultados](../../Tesis%20Unity/Documentacion/Perfiles%20de%20ejercicio.md#exportar-un-informe-de-sesión) y explica cómo interpretar cobertura parcial y métricas legadas ausentes en el informe.

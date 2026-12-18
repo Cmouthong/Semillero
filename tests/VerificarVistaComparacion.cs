@@ -2,7 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Reflection;
+using System.Text;
 using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -58,6 +60,9 @@ public static partial class VerificarPerfilEjercicio
         string sinDatos = Path.Combine(Registros(), "Sin muestras.csv");
         const string cancelar = "Cancelar análisis";
         const string iniciar = "Iniciar comparación";
+        const string exportar = "Exportar informe";
+        string informes = Path.Combine(Registros(), "Informes");
+        string graficos = Path.Combine(Registros(), "Graficos");
         FileStream bloqueo = null;
         string comun = Path.Combine(Registros(), "nueva carpeta", new string('m', 85));
         string cola = Path.Combine("tomas", new string('c', 65), "Misma toma á.csv");
@@ -74,6 +79,7 @@ public static partial class VerificarPerfilEjercicio
         var botonIniciar = GameObject.Find(iniciar).GetComponent<Button>();
         VerificarContrasteBoton(botonReferencia, new Color32(24, 41, 58, 255));
         VerificarContrasteBoton(botonIniciar, new Color32(32, 52, 71, 255));
+        Exigir(GameObject.Find(exportar) == null, "Se puede exportar sin Resultados aceptados.");
         var campo = comparador.inputArchivoBase;
         Color fondoFoco = campo.targetGraphic.color * campo.colors.selectedColor;
         Contraste("campo con foco", ((TMP_Text)campo.placeholder).color, fondoFoco, 4.5f);
@@ -304,6 +310,7 @@ public static partial class VerificarPerfilEjercicio
                 !comparador.textResultados.text.Contains("Repeticiones completas:"),
                 "Resultados no distinguió una brecha temporal de cero repeticiones.");
             var cambiar = GameObject.Find("Cambiar archivos").GetComponent<Button>();
+            var botonInforme = GameObject.Find(exportar).GetComponent<Button>();
             var fondo = GameObject.Find("Resumen de comparación").GetComponent<Image>().color;
             Exigir(grafico.Find("Codo Izq/Etiqueta").GetComponent<TMP_Text>().text == "Codo Izq *" &&
                 grafico.Find("Leyenda").GetComponent<TMP_Text>().text == "* Destacada en el perfil",
@@ -311,7 +318,11 @@ public static partial class VerificarPerfilEjercicio
             Contraste("similitud grande", Rotulo("Similitud del resultado").color, fondo, 3f);
             Contraste("cobertura normal", Rotulo("Etiqueta de cobertura").color, fondo, 4.5f);
             Contraste("aviso de demo", Rotulo("Origen de la referencia").color, fondo, 4.5f);
-            ProbarRecorridoTab(new Selectable[] { barra, cambiar, modoPantalla, volver }, () =>
+            VerificarContrasteBoton(botonInforme, new Color32(16, 29, 43, 255));
+            cambiar.Select();
+            MoverFoco(MoveDirection.Right, botonInforme);
+            MoverFoco(MoveDirection.Left, cambiar);
+            ProbarRecorridoTab(new Selectable[] { barra, cambiar, botonInforme, modoPantalla, volver }, () =>
             {
                 cambiar.Select();
                 ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-{TamanoOverlay}.png"));
@@ -332,6 +343,14 @@ public static partial class VerificarPerfilEjercicio
                 Exigir(!modoPantalla.transform.IsChildOf(scroll.transform) &&
                     RectEnPantalla((RectTransform)modoPantalla.transform) == posicionModo,
                     "Modo de pantalla se movió junto con el informe.");
+                string html = VerificarExportacion($"parcial-{TamanoOverlay}", true, evaluado);
+                Exigir(html.Contains("1 de 4 series angulares") && html.Contains("100 %") &&
+                    html.Contains("2.00 s") && html.Contains("20.00 s") && html.Contains("Cobertura parcial") &&
+                    html.Contains("Referencia sintética de demostración") && !html.Contains("Demostración completa") &&
+                    html.Contains("brecha superior a 0.25 s") && !html.Contains("Repeticiones completas:"),
+                    "El HTML no distinguió un resultado parcial con referencia sintética y tempo insuficiente.");
+                ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"informe-h066-{TamanoOverlay}.png"));
+                Debug.Log($"[H-066] PASS exportación parcial, geometría y foco {TamanoOverlay}");
                 ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-final-informe-{TamanoOverlay}.png"));
                 Siguiente(Comparacion, ProbarDuracionesCortas);
             }
@@ -415,18 +434,48 @@ public static partial class VerificarPerfilEjercicio
                     reporte.Contains("no evalúan técnica ni seguridad") && !reporte.Contains("SINCO_MOVIMIENTO_V1"),
                     $"Resultados no presentó ROM, diferencia y límites en el informe: {reporte}");
                 VerificarDesplazamientoReporte(comparador);
+                string html = VerificarExportacion(usarActual ? "auxiliar-actual" : "respaldo-python", false, cicloConPausa);
+                Exigir(html.Contains("Repeticiones completas: 1.") && html.Contains("Pausa 0.250 s") &&
+                    html.Contains("Codo_Izq(deg) · 5/5: ROM mín. 10.00°, máx. 50.00°, amplitud 40.00°.") &&
+                    html.Contains("Codo · diferencia bilateral media · 5/5: 7.00°.") &&
+                    html.Contains("Cadera · diferencia bilateral media · 0/5: no disponible") &&
+                    html.Contains("sin DTW ni ponderación por tiempo"),
+                    "El informe HTML perdió pausas, ROM, diferencia bilateral, cobertura o condiciones.");
                 if (!usarActual) File.WriteAllText(Path.Combine(evidencia, "tempo-h062.txt"), reporte);
                 File.WriteAllText(Path.Combine(evidencia, usarActual ? "movimiento-h063-actual.txt" : "movimiento-h063-python.txt"), reporte);
                 if (usarActual) File.Move(py + ".guardado", py);
                 string rutaAuxiliar = usarActual ? "auxiliar actual" : "respaldo Python";
                 Debug.Log($"[H-062] PASS Resultados {rutaAuxiliar}: una repetición, pausa y cobertura de la serie principal");
                 Debug.Log($"[H-063] PASS Resultados {rutaAuxiliar}: ROM, diferencia bilateral, cobertura e informe desplazable");
+                Debug.Log($"[H-066] PASS informe {rutaAuxiliar}: tempo, ROM, diferencia bilateral y archivos originales");
                 SometerComparacion("Cambiar archivos");
                 if (!usarActual && !string.IsNullOrEmpty(actual))
                 {
                     ProbarTempo(true);
                     return;
                 }
+                ProbarCsvLegado();
+            });
+        }
+
+        void ProbarCsvLegado()
+        {
+            File.Delete(exe);
+            string sinTiempo = Path.Combine(Registros(), "Legado á sin tiempo.csv");
+            File.WriteAllLines(sinTiempo, File.ReadLines(evaluado).Select(linea => linea.Substring(linea.IndexOf(',') + 1)));
+            ElegirCsv("Elegir sesión evaluada", sinTiempo);
+            SometerComparacion(iniciar);
+            EsperarAnalisis(() =>
+            {
+                VerificarResumen("100 %", "1 de 4", "2.00 s", "duración no disponible");
+                string html = VerificarExportacion("csv-legado", false, sinTiempo);
+                Exigir(html.Contains("<dt>Duración registrada de la sesión evaluada</dt><dd>No disponible</dd>") &&
+                    html.Contains("falta tiempo de sesión utilizable") &&
+                    html.Contains("Sin métricas: no hay límites de repeticiones con cobertura disponible.") &&
+                    !html.Contains("Repeticiones completas:"),
+                    "Se perdieron las condiciones del CSV legado sin tiempo o se confundieron con cero.");
+                Debug.Log("[H-066] PASS CSV legado sin tiempo con respaldo Python");
+                SometerComparacion("Cambiar archivos");
                 ElegirCsv("Elegir sesión evaluada", evaluado);
                 GameObject.Find(iniciar).GetComponent<Button>().Select();
                 ProbarInformeLegado();
@@ -452,6 +501,11 @@ public static partial class VerificarPerfilEjercicio
                      !informe.Contains("Repeticiones completas:") &&
                     Buscar<GraficoSimilitudMoCap>().transform.Find("Codo Izq").gameObject.activeSelf,
                     $"El lector perdió el informe o la barra del auxiliar sin campos de resumen en JSON: {informe}");
+                string html = VerificarExportacion($"salida-legada-{TamanoOverlay}", false, evaluado);
+                Exigir(html.Contains("73.25 %") && html.Contains("<dd>No disponible</dd>") &&
+                    html.Contains("Métricas no disponibles") && !html.Contains("Repeticiones completas:") &&
+                    !html.Contains("Detalle legado: se comparó"),
+                    "El HTML de la salida legada perdió la similitud o publicó texto libre.");
                 ScreenCapture.CaptureScreenshot(Path.Combine(evidencia, $"resultado-legado-{TamanoOverlay}.png"));
                 Siguiente(Comparacion, ProbarAuxiliarAnterior);
             });
@@ -461,7 +515,88 @@ public static partial class VerificarPerfilEjercicio
         {
             VerificarOrigenes("Ruta escrita · Demo del perfil: " + perfil.Nombre, "Archivo elegido");
             Exigir(comparador.inputArchivoBase.text == referencia && comparador.inputArchivoComparar.text == evaluado &&
-                EventSystem.current.currentSelectedGameObject.name == iniciar, "Cambiar archivos perdió la selección o el foco.");
+                EventSystem.current.currentSelectedGameObject.name == iniciar && GameObject.Find(exportar) == null,
+                "Cambiar archivos perdió la selección, el foco o mantuvo la exportación visible.");
+        }
+
+        string VerificarExportacion(string caso, bool probarFallo, params string[] csv)
+        {
+            var boton = GameObject.Find(exportar).GetComponent<Button>();
+            var estado = Rotulo("Estado del informe");
+            var scroll = comparador.textResultados.GetComponentInParent<ScrollRect>();
+            var barras = Buscar<GraficoSimilitudMoCap>().GetComponentsInChildren<TMP_Text>(true);
+            var graficoAntes = barras.Select(r => (r.text, r.gameObject.activeInHierarchy)).ToArray();
+            string informeAntes = comparador.textResultados.text;
+            string referenciaAntes = comparador.inputArchivoBase.text;
+            string evaluadaAntes = comparador.inputArchivoComparar.text;
+            float scrollAntes = scroll.verticalNormalizedPosition;
+            var png = Directory.GetFiles(graficos, "*.png", SearchOption.AllDirectories);
+            var originales = csv.Concat(png).ToDictionary(ruta => ruta, File.ReadAllBytes);
+            string[] htmlAntes = Directory.Exists(informes) ? Directory.GetFiles(informes) : Array.Empty<string>();
+            Exigir(png.Length > 0, "No quedaron artefactos de análisis que cotejar.");
+            VerificarPuntero(boton);
+
+            if (probarFallo && TamanoOverlay == "640x480")
+            {
+                Exigir(!Directory.Exists(informes), "La exportación se adelantó a la acción del usuario.");
+                File.WriteAllText(informes, "carpeta bloqueada para H-066");
+                try
+                {
+                    SometerComparacion(exportar);
+                    Exigir(estado.text.Contains("No se pudo guardar") &&
+                        File.ReadAllText(informes) == "carpeta bloqueada para H-066", "El fallo de escritura no se notificó.");
+                    VerificarVistaIntacta();
+                }
+                finally { File.Delete(informes); }
+                Debug.Log("[H-066] PASS fallo de escritura: vista, selección, foco, CSV y PNG intactos");
+            }
+
+            SometerComparacion(exportar);
+            string[] nuevos = Directory.GetFiles(informes).Except(htmlAntes).ToArray();
+            Exigir(nuevos.Length == 1 && Path.GetExtension(nuevos[0]) == ".html" &&
+                estado.text.Contains(nuevos[0].Replace('\\', '/')),
+                "Exportar no publicó un único HTML o no mostró su ruta local.");
+            VerificarVistaIntacta();
+            var utf8 = new UTF8Encoding(false, true);
+            byte[] evidenciaHtml = File.ReadAllBytes(nuevos[0]);
+            string html = utf8.GetString(evidenciaHtml);
+            string texto = WebUtility.HtmlDecode(html);
+            Exigir(html.Contains("<meta charset=\"utf-8\">") && html.Contains("@media print") &&
+                !html.Contains("<script") && !html.Contains("src=") && !html.Contains("href=") &&
+                !texto.Contains("Graficos/") && !texto.Contains("__JSON_DATA__") &&
+                !texto.Contains("\\") && !texto.Contains(":/") &&
+                texto.Contains(Path.GetFileName(referenciaAntes)) && texto.Contains(Path.GetFileName(evaluadaAntes)),
+                "El documento perdió los nombres base o incluyó rutas o referencias externas.");
+            File.WriteAllBytes(Path.Combine(evidencia, $"informe-h066-{caso}.html"), evidenciaHtml);
+            return texto;
+
+            void VerificarVistaIntacta()
+            {
+                Canvas.ForceUpdateCanvases();
+                Exigir(EventSystem.current.currentSelectedGameObject == boton.gameObject && boton.IsInteractable() &&
+                    comparador.textResultados.text == informeAntes && comparador.inputArchivoBase.text == referenciaAntes &&
+                    comparador.inputArchivoComparar.text == evaluadaAntes &&
+                    Mathf.Approximately(scroll.verticalNormalizedPosition, scrollAntes) &&
+                    barras.Select(r => (r.text, r.gameObject.activeInHierarchy)).SequenceEqual(graficoAntes),
+                    "Exportar cambió la selección, el foco, las barras o el desplazamiento de Resultados.");
+                Exigir(originales.All(p => File.ReadAllBytes(p.Key).SequenceEqual(p.Value)) &&
+                    png.ToHashSet().SetEquals(Directory.GetFiles(graficos, "*.png", SearchOption.AllDirectories)),
+                    "Se alteraron los CSV o PNG originales o se generaron otros PNG.");
+                var pantalla = new Rect(Vector2.zero, resolucionOverlay);
+                Rect salida = RectEnPantalla(estado.rectTransform);
+                Rect accion = RectEnPantalla((RectTransform)boton.transform);
+                var ocupados = new[] { "Cambiar archivos", "Modo de pantalla", "Volver al inicio", "Panel del reporte",
+                    "Resumen de comparación", "Título de la vista", "Identidad" };
+                Exigir(Contiene(pantalla, salida) && Contiene(pantalla, accion) && !salida.Overlaps(accion) &&
+                    ocupados.All(nombre =>
+                    {
+                        Rect otra = RectEnPantalla(GameObject.Find(nombre).GetComponent<RectTransform>());
+                        return !salida.Overlaps(otra) && !accion.Overlaps(otra);
+                    }), $"El botón o el estado del informe se solapó ({TamanoOverlay}).");
+                VerificarTextoVisible(boton.GetComponentInChildren<TMP_Text>());
+                VerificarTextoVisible(estado);
+                Exigir(!estado.isTextOverflowing, $"La ruta de exportación quedó cortada ({TamanoOverlay}).");
+            }
         }
 
         void ProbarAuxiliarAnterior()
@@ -477,7 +612,6 @@ public static partial class VerificarPerfilEjercicio
 
             string csvSinTiempo = Path.Combine(Registros(), "Codo izquierdo sin tiempo.csv");
             File.WriteAllLines(csvSinTiempo, File.ReadLines(evaluado).Select(linea => linea.Substring(linea.IndexOf(',') + 1)));
-            string graficos = Path.Combine(Registros(), "Graficos");
             var anteriores = Directory.GetFiles(graficos, "*.png", SearchOption.AllDirectories);
             File.Copy(anterior, exe);
             File.Move(py, py + ".guardado"); // No permitir que un respaldo simule compatibilidad.
@@ -636,8 +770,29 @@ public static partial class VerificarPerfilEjercicio
                 Debug.Log($"[H-024] PASS Overlay {TamanoOverlay}: foco, respuesta, filas, cancelación, salida y reintento DTW");
                 Debug.Log($"[H-042] PASS archivos {TamanoOverlay}: homónimos, edición, procedencia, avisos y foco.");
                 Debug.Log($"[H-043] PASS resumen {TamanoOverlay}: 100 % y 1 de 4, 2.00 s y 20.00 s, informe desplazable, PNG y formato legado.");
-                Terminar(0);
+                if (TamanoOverlay == "640x480") ProbarDemoCompleta();
+                else Terminar(0);
             }
+        }
+
+        void ProbarDemoCompleta()
+        {
+            SometerComparacion("Probar sin sensores");
+            Siguiente(Comparacion, () =>
+            {
+                comparador = Buscar<ComparadorSesionesMoCap>();
+                SometerComparacion(iniciar);
+                EsperarAnalisis(() =>
+                {
+                    string html = VerificarExportacion("demo-completa", false);
+                    Exigir(html.Contains("Demostración completa: ambas sesiones son sintéticas.") &&
+                        html.Contains("Ejemplo sintetico - Press banca.csv") && html.Contains("Demo evaluada - Press banca.csv") &&
+                        html.Contains("Sesión sintética de demostración") && !html.Contains("Archivo elegido"),
+                        "La demostración completa perdió la procedencia de los dos CSV incluidos.");
+                    Debug.Log("[H-066] PASS demostración completa desde Inicio");
+                    Terminar(0);
+                });
+            });
         }
 
         void LanzarLento(Action<Process, Process, string> listo)
