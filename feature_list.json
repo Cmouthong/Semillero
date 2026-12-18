@@ -924,7 +924,7 @@
       "title": "Consolidar la composición de UI y el acceso a preferencias",
       "area": "unity",
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "refs": ["docs/evaluacion-arquitectura.md"],
       "acceptance": [
         "La construcción dinámica de UI se limita a listas y estados variables; la disposición estable vive en prefabs o escenas o en un único compositor compartido, sin coordenadas duplicadas entre escenas y scripts.",

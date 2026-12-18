@@ -63,7 +63,7 @@ public class Mostrar_dato : MonoBehaviour
         {
             tituloTexto.text = PresentacionCompacta ? titulo : $"[{titulo}] - {macLimpia}";
             tituloTexto.color = PresentacionCompacta
-                ? VistaCapturaMoCap.Texto
+                ? CompositorMoCap.Texto
                 : (estaConectado ? new Color(0.2f, 0.8f, 0.2f) : Color.red);
         }
 
@@ -74,7 +74,7 @@ public class Mostrar_dato : MonoBehaviour
                 estaConectado || (scriptConexion.SensoresActivos.TryGetValue(macLimpia, out IMUData anterior) &&
                     anterior != null));
             datosTexto.text = estado;
-            datosTexto.color = estaConectado ? VistaCapturaMoCap.Accion : VistaCapturaMoCap.Alerta;
+            datosTexto.color = estaConectado ? CompositorMoCap.Accion : CompositorMoCap.Alerta;
             if (vista == null || !vista.MuestraDetalleDe(this)) return;
         }
 

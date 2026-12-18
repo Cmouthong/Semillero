@@ -5,7 +5,6 @@ using UnityEngine;
 public class ConfigurarEscenaEjercicio : MonoBehaviour
 {
     private const string Carpeta = "PerfilesEjercicio";
-    private const string ClaveSeleccion = "MoCap_PerfilEjercicio";
     private static bool sinCargaExterna;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -25,16 +24,14 @@ public class ConfigurarEscenaEjercicio : MonoBehaviour
 
     public static PerfilEjercicio LeerSeleccion()
     {
-        string id = PlayerPrefs.GetString(ClaveSeleccion);
+        string id = PreferenciasMoCap.LeerPerfil();
         return string.IsNullOrEmpty(id) ? null : Resources.Load<PerfilEjercicio>($"{Carpeta}/{id}");
     }
 
     public static void GuardarSeleccion(PerfilEjercicio perfil)
     {
         if (LeerSeleccion() != perfil) sinCargaExterna = false;
-        if (perfil == null) PlayerPrefs.DeleteKey(ClaveSeleccion);
-        else PlayerPrefs.SetString(ClaveSeleccion, perfil.name);
-        PlayerPrefs.Save();
+        PreferenciasMoCap.GuardarPerfil(perfil != null ? perfil.name : null);
     }
 
     public static bool SinCargaExterna(PerfilEjercicio perfil) =>

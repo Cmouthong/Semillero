@@ -372,3 +372,8 @@
 
 - Resultados exporta un HTML autocontenido con métricas, procedencia y límites. Python y el auxiliar autónomo produjeron el mismo informe para la sesión sintética. En un CSV legado sin tiempo se conservó el DTW y se explicó qué datos faltaban. Un fallo de escritura permitió reintentar sin alterar Resultados ni los originales. [Bancos y exportación impresa](impl_H-066.md#banco-final-del-líder) · [Revisión independiente](review_H-066.md).
 - El primer banco detectó un GUID inválido en el `.meta` que las pruebas puras no leen. La importación de la copia aislada confirmó la corrección antes de probar la interfaz.
+
+## 2026-12-17 - Composición de UI y preferencias (H-067)
+
+- El compositor comparte estilos y controles; cada disposición estable tiene un propietario en la escena o en código. Las preferencias conservan claves, valores por defecto e identidad de Unity. Pasaron la recuperación de preferencias legadas y el reinicio aislado, Historial y guía angular, y el banco final de Inicio, Captura, Comparación y Resultados en tres resoluciones. [Implementación y bancos](impl_H-067.md) · [Revisión independiente](review_H-067.md).
+- El primer banco general no detectó estados de color duplicados en Comparación ni márgenes cambiados en el visor de Captura. La revisión de escenas encontró ambos; una prueba estática rechaza ahora esas regresiones.
