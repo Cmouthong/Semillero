@@ -1,6 +1,6 @@
 {
   "project": "SINCO",
-  "updated": "2026-12-12",
+  "updated": "2026-12-18",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -930,6 +930,131 @@
         "La construcción dinámica de UI se limita a listas y estados variables; la disposición estable vive en prefabs o escenas o en un único compositor compartido, sin coordenadas duplicadas entre escenas y scripts.",
         "Los estilos, el foco y los estados de botón se reutilizan desde un único módulo; las vistas pasan los recorridos de foco y layout existentes en 640 x 480, 1536 x 864 y 3840 x 1080.",
         "Las claves de PlayerPrefs se centralizan en un adaptador con valores por defecto y pruebas en una clave aislada; las preferencias del usuario no se tocan y se conserva la compatibilidad de H-020."
+      ]
+    },
+    {
+      "id": "H-068",
+      "title": "Planificar la calibración anatómica funcional automática (CAFA)",
+      "area": "integration",
+      "priority": 1,
+      "status": "done",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/unity-roadmap.md"],
+      "acceptance": [
+        "El plan distingue la orientación del filtro, el montaje, el segmento y las restricciones; define la entrada, salida, validación y rechazo de la alineación.",
+        "El protocolo se puede seguir con el módulo, la correa y objetos cotidianos. Distingue sentido y plano observados de la precisión instrumentada de H-050.",
+        "El backlog indica por dónde empezar sin hardware, las dependencias y las evidencias de cada entrega hasta la decisión sobre deriva y firmware."
+      ]
+    },
+    {
+      "id": "H-069",
+      "title": "CAFA: reproducir la inversión y el cruce de ejes sin sensores",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "Cierre local: 32 casos en Unity reproducen la firma estática y pasan la regresión H-005. La corrección corresponde a H-071.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/verification.md", "tests/H069CapturaEditor.cs", "tests/unity_h005.ps1"],
+      "acceptance": [
+        "Un comando documentado genera aceleración y giro desde una trayectoria conocida, pasa por la decodificación, Madgwick de montaje y el controlador real y registra la rotación candidata y final de UpperArm respecto al avatar.",
+        "Con la misma elevación desde T, registra el control alineado, la mezcla a 45°, el cambio de eje a 90° y la inversión a 180° de rumbo inicial. Compara dirección y altura firmadas con la trayectoria de entrada, sin deducir la expectativa del filtro.",
+        "El banco distingue la caracterización del modo estático de la futura prueba de corrección. Incluye ambos lados, montaje oblicuo y avatar girado; conserva evidencia, preferencias aisladas y regresión H-005 verde."
+      ]
+    },
+    {
+      "id": "H-070",
+      "title": "CAFA: identificar los ejes físicos de un nodo con objetos cotidianos",
+      "area": "integration",
+      "priority": 1,
+      "status": "pending",
+      "notes": "Tras H-069, cuando esté disponible un nodo con receptor. Si falta, avanzar con H-071.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/architecture.md#diagnóstico-del-enlace-serie"],
+      "acceptance": [
+        "Con un único lector del receptor y la MAC del emisor comprobada, conservar una traza cruda reproducible con reposo, seis orientaciones opuestas por pares y giros de ida y vuelta en tres ejes; anotar cara, borde, sentido y orden.",
+        "Contrastar canal dominante, signo, norma en reposo, sesgo y continuidad por repetición. Registrar discrepancias o casos inconclusos y aislarlos antes del piloto; no aplicar permutaciones para ocultarlos.",
+        "El informe identifica el segmento por ubicación corporal, separa la etiqueta de la asignación y permite repetir la prueba con mesa y correa, sin flashear ni medir ángulos absolutos."
+      ]
+    },
+    {
+      "id": "H-071",
+      "title": "CAFA: estimar la alineación de rumbo con un gesto dirigido",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "Cierre local: estimador puro y gesto reservado verificados en Unity. El piloto de Captura requiere H-070 y corresponde a H-072.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/verification.md#unity", "tests/H071RumboEditor.cs", "progress/review_H-071.md"],
+      "acceptance": [
+        "Un módulo sin escena, COM ni preferencias recibe muestras temporizadas de reposo y gesto, lado y referencia anatómica. Devuelve una rotación normalizada de alineación o un rechazo con motivo y métricas.",
+        "Usa la vertical y el sentido de la fase de ida en un marco común. Aplica la corrección por conjugación una sola vez. Un gesto reservado verifica dirección y plano sin proporcionar al estimador el montaje simulado.",
+        "En casos ideales de H-069 y giros compuestos, error geodésico menor de 1° y ninguna inversión, con q y −q equivalentes. Rechaza quietud insuficiente, eje casi vertical, señal caducada y gesto ambiguo según umbrales documentados y probados en sus límites."
+      ]
+    },
+    {
+      "id": "H-072",
+      "title": "CAFA: pilotar un brazo superior en Captura",
+      "area": "integration",
+      "priority": 1,
+      "status": "pending",
+      "notes": "Requiere H-070 y H-071. Primer hito físico; habilitación explícita y reversible por sesión.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/architecture.md#calibración"],
+      "acceptance": [
+        "Captura permite ensayar con un único UpperArm entre hombro y codo, mantiene los demás slots y usa la orientación fija antes de las restricciones. Registra entrada, candidato y resultado sin cambiar CSV ni DTW.",
+        "En montaje habitual, invertido y oblicuo se repiten calibración y gestos reservados sin editar mapas. Documentar por intento sentido, plano, retorno y rechazos. Exigir al menos tres validaciones correctas por montaje y ninguna inversión aceptada.",
+        "Cancelar, perder la señal o fallar la validación conserva la referencia previa. Reproducir la traza en banco y comprobar las rutas manual, estática y funcional por separado."
+      ]
+    },
+    {
+      "id": "H-073",
+      "title": "CAFA: distinguir movimiento de hombro, flexión de codo y giro del antebrazo",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "notes": "Tras H-072. Para la comprobación física conjunta se necesitan dos nodos identificados.",
+      "refs": ["docs/plan-calibracion-funcional.md", "Tesis Unity/Assets/Scripts/ControladorHuesosMoCap.cs"],
+      "acceptance": [
+        "Probar ambos lados sintéticamente y una cadena física brazo–antebrazo. Mover juntos, flexionar con el brazo quieto y realizar giro axial; comparar orientaciones globales y relativas antes y después de RestringirCodoAlBrazo.",
+        "El movimiento rígido no duplica la rotación del padre y la flexión conserva sentido. Registrar el giro que descarta la bisagra; cualquier nueva definición articular requiere otra tarea y validación.",
+        "Un padre ausente, datos desfasados o una asignación incorrecta no producen una validación conjunta positiva. Conservar el modo parcial de H-051 y la evidencia por MAC."
+      ]
+    },
+    {
+      "id": "H-074",
+      "title": "CAFA: guiar la calibración y revalidar referencias por sesión",
+      "area": "unity",
+      "priority": 1,
+      "status": "pending",
+      "notes": "Tras H-073. Integrar el piloto en la interfaz y preferencias de H-067.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/app_flow.md"],
+      "acceptance": [
+        "El asistente muestra modo efectivo, gesto, calidad y motivo de rechazo por segmento. Permite repetir solo el fallido, cancelar y volver al modo manual o estático; aclara cuándo los mapas no se aplican.",
+        "Versionar por slot, hueso y MAC sin sobrescribir H-005. Reinicio del filtro, reasignación o recolocación declarada exigen revalidación del rumbo; una referencia corrupta o fallida no sustituye la última válida.",
+        "Verificar recarga, desconexión, perfil parcial, cancelación y recuperación en preferencias aisladas. Probar foco y disposición a 640 × 480, 1536 × 864 y 3840 × 1080, además de grabación y comparación de regresión."
+      ]
+    },
+    {
+      "id": "H-075",
+      "title": "CAFA: extender los gestos a tronco, piernas y demás segmentos",
+      "area": "integration",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Tras H-074. Habilitar cada segmento solo con evidencia; desglosar entregas si requieren cambios biomecánicos.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/presets.md"],
+      "acceptance": [
+        "Una matriz de los 13 slots identifica postura, gesto dirigido, prueba independiente, dependencias de otros segmentos y alternativa si el movimiento no se puede ejecutar.",
+        "Comprobar por familia tronco/cadera, muslo/pierna y mano con movimiento aislado y compuesto, lados aplicables y montaje oblicuo. Publicar cobertura sintética y física por separado.",
+        "Los perfiles de seis slots solo piden gestos aplicables a segmentos activos; los no validados mantienen su alternativa anterior y nunca aparecen como calibrados automáticamente."
+      ]
+    },
+    {
+      "id": "H-076",
+      "title": "CAFA: medir deriva observada y decidir si intervenir el firmware",
+      "area": "integration",
+      "priority": 2,
+      "status": "pending",
+      "notes": "Tras H-072, independiente de la extensión corporal. Investigación; cualquier cambio de protocolo se planifica por separado.",
+      "refs": ["docs/plan-calibracion-funcional.md", "docs/protocolo-precision-angular.md", "sketch_oct23a/sketch_oct23a.ino", "sketch_oct23b/sketch_oct23b.ino"],
+      "acceptance": [
+        "Registrar por nodo reposo en mesa y retornos al neutro por separado a 1, 5, 10 y 20 minutos, temperatura, sesgo, huecos de recepción y reinicios. Diferenciar discrepancia inicial de cambio acumulado.",
+        "Comparar sesiones repetidas e informar qué puede atribuirse a señal, montaje o deriva y qué queda indeterminado. No deducir precisión angular física de los retornos corporales ni de DTW.",
+        "Justificar con las trazas si conviene revalidar rumbo, mejorar diagnóstico del emisor o investigar magnetómetro. Conservar el protocolo de 22 bytes y documentar cómo comprobar y revertir cualquier propuesta futura."
       ]
     }
   ]
