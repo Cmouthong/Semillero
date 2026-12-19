@@ -1,5 +1,9 @@
 # Roadmap Unity
 
+## Próxima implementación: calibración funcional
+
+El [plan CAFA](plan-calibracion-funcional.md) parte de un brazo superior y un gesto dirigido. El [backlog H-069 a H-076](../feature_list.json) separa el banco sin sensores, la comprobación doméstica y la integración en Captura. Empieza por H-069. El montaje estático de H-005 sigue siendo la referencia para comparar.
+
 El arranque y la arquitectura vigentes están en la [guía técnica de SINCO](architecture.md). Esta página conserva el inventario de recuperación, el procedimiento detallado de montaje y las notas de planificación anteriores.
 
 ## Historial de recuperación
