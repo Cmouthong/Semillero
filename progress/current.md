@@ -1,6 +1,12 @@
 # Sesión actual
 
-- **Sin tarea activa.** H-067 cerrada localmente (R3): composición compartida de las vistas y un adaptador compatible con las preferencias legadas. La [revisión independiente](review_H-067.md) aprobó el código y se cumplió su condición con el [banco final](impl_H-067.md#correcciones-de-revisión-y-banco-del-líder) `H009-05362ce1`. La integración de `feat/H-067-ui-preferencias` a `main` sigue la ruta de PR y CI.
+- **Sin tarea activa. H-071 cerrada localmente (R2).** El estimador de [CAFA](../docs/plan-calibracion-funcional.md) alinea el rumbo con tres bajadas dirigidas. Pasaron los gestos reservados, rotaciones compuestas, límites de rechazo y regresiones H-069 y H-005. [Informe](impl_H-071.md) y [revisión aprobada](review_H-071.md).
+- **H-069 cerrada localmente (R2).** En Captura aislada, 32 casos sintéticos reproducen mezcla, cruce e inversión; H-005 pasa en procesos separados. [Comando](../docs/verification.md#unity), [resultados](impl_H-069.md) y [revisión aprobada](review_H-069.md).
+- **Continuidad CAFA:** H-070 requiere un nodo y el receptor. H-072 requiere H-070 y H-071, y debe validar un gesto reservado antes de activar el ajuste en Captura. [Plan CAFA](../docs/plan-calibracion-funcional.md), [tareas y criterios](../feature_list.json) y [revisión H-068](review_H-068.md).
+
+## Antecedentes recientes
+
+- **H-067 cerrada localmente (R3):** composición compartida de las vistas y un adaptador compatible con las preferencias legadas. La [revisión independiente](review_H-067.md) aprobó el código y se cumplió su condición con el [banco final](impl_H-067.md#correcciones-de-revisión-y-banco-del-líder) `H009-05362ce1`.
 - **Antecedente:** H-066 integrada por [PR #9](https://github.com/Cmouthong/Semillero/pull/9) (`20aa28e`), con [CI de main verde](https://github.com/Cmouthong/Semillero/actions/runs/50209366398).
 - **Antecedente:** H-065 integrada por [PR #8](https://github.com/Cmouthong/Semillero/pull/8) (`1c6d6c2`), con [CI de main verde](https://github.com/Cmouthong/Semillero/actions/runs/50187751227). H-047 y la ejecución física de H-050 siguen pendientes.
 - **Antecedente:** H-064 integrada por [PR #7](https://github.com/Cmouthong/Semillero/pull/7) (`38d18b6`), con [CI de main verde](https://github.com/Cmouthong/Semillero/actions/runs/49978719306). H-066 y H-067 siguen pendientes.

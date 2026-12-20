@@ -158,6 +158,38 @@ Para H-041, `presentacion-sensores.log` comprueba los textos de estado y el form
 
 Sin `-OmitirMontaje`, `-VerificarOverlayCaptura` exige también `[H-025] PASS Captura` en cada tamaño. Comprueba que **Calibrar montaje (C)** guarda una referencia con señal sintética quieta, explica falta de señal o de reposo, y no queda pendiente al salir. Desde ambos orígenes de **Ajustar ejes**, el banco comprueba la edición individual y global, el descarte, el guardado y el regreso al foco de origen. Conserva los PNG del resultado de montaje junto a los de Captura. Para comprobar además el cálculo y la recuperación de la referencia en procesos distintos, ejecuta `.\tests\unity_h005.ps1 -Directorio <ruta-nueva-fuera-del-repositorio>` sin `-CsvReposo` para usar únicamente datos sintéticos.
 
+Para caracterizar el rumbo del montaje estático sin sensores (H-069), usa una ruta corta, nueva y fuera del repositorio:
+
+```powershell
+.\tests\unity_h005.ps1 -Directorio C:\Semillero-local\H69 -CaracterizarRumbo
+```
+
+El banco abre Captura en modo edición y pasa tramas crudas sintéticas por el decodificador, el Madgwick de montaje y el controlador de la escena. Ejecuta **C** en reposo y repite una elevación de 36° desde T y vuelta para ambos `UpperArm`, con rumbo inicial de 0°, 45°, 90° y 180°, montaje alineado u oblicuo y raíz a 0° o 37°. Usa sensibilidad 100 para aplicar la pose directamente. Exige la firma estática: elevación, mezcla de ejes, giro sobre el brazo e inversión, respectivamente. El oráculo ideal parte del gesto y la geometría en T, y exige por separado un error geodésico menor de 1° respecto a esa trayectoria. `correccion_ideal=no` en los casos desviados es evidencia de la limitación actual; el `PASS caracterizar` verifica que se reproduzca.
+
+`H069-traza.csv` conserva las entradas (incluidos los 12 campos de cada trama), la orientación fija, la rotación ideal, la candidata reconstruida a partir de la relativa guardada antes de restringir, el objetivo post-restricción y la pose del `Transform`. Las rotaciones del brazo se expresan en el marco del avatar. El CSV incluye la dirección hombro–codo esperada y visible (X lateral, Y vertical, Z frente), el cambio de altura firmado desde T y las proyecciones del giro pre en el eje de elevación, el ortogonal horizontal y el vertical. La altura es la componente vertical de un vector unitario. En reposo previo a **C** quedan vacías las columnas de pose de montaje. Conserva `Caracterizar.log`, `Guardar.log` y `Recuperar.log` con los tres `PASS`; el runner retira la copia y sus preferencias aisladas también si falla. La prueba no mide hardware ni el suavizado de Play Mode.
+
+Para verificar la alineación funcional de rumbo de un `UpperArm` (H-071), usa Unity 6000.5.8f1 y una ruta corta, nueva y fuera del repositorio:
+
+```powershell
+.\tests\unity_h005.ps1 -Directorio C:\Semillero-local\H71 -VerificarAlineacionRumbo -CaracterizarRumbo
+```
+
+Busca `[H071] PASS verificar` en `Verificar.log`, el `PASS` de H-069 y los dos `PASS` de H-005. Conserva `H071-reservados.csv`: compara orientación en avatar y dos ejes en mundo, además de las componentes firmadas del vector hombro–codo. El banco ajusta `H` con tres bajadas laterales. Luego verifica elevaciones laterales y frontales desde el costado, con vuelta, sin volver a ajustar. Prueba los 32 montajes de H-069 con orientaciones ideales y con tramas crudas procesadas por el decodificador y el Madgwick de montaje. En los ideales cambia el signo de los cuaterniones y el rumbo libre del filtro, añade un giro compuesto y repite con montaje invertido y vertical inclinada en el filtro. La cota geodésica es estrictamente menor de 1° en los ideales. La rama filtrada tiene su propia cota sintética, menor de 2,5°. Ninguna mide exactitud física.
+
+El módulo `AlineacionRumboBrazo` recibe una traza cronológica completa y cuatro ventanas por índice inclusivo: la T inicial y tres bajadas no solapadas. El tiempo de adquisición y `ahoraMs` usan el mismo reloj transcurrido, en milisegundos. La última muestra de la traza determina la edad, no la hora de llegada de un lote. El llamador aporta la época y la cambia si reinicia el filtro, reasigna el nodo o recoloca el sensor. Cada muestra trae `Q` de sensor a filtro ya en base Unity, aceleración en g y giro en °/s en esa misma base. Al convertir desde telemetría cruda, la aceleración usa `(x,z,y)` y el giro usa `-(x,z,y)`. No vuelvas a convertir `orientacionFija`.
+
+| Comprobación | Umbral del banco |
+|---|---|
+| Traza completa | Misma época no vacía, muestras finitas, aceleración no nula, norma de `Q` en `[0,98; 1,02]`, adquisición creciente sin fechas futuras, hueco y edad final de hasta 150 ms, salto de hasta 25° incluso fuera de las bajadas. |
+| Referencia del brazo | `B_T` finito con norma en `[0,98; 1,02]`. Vector hombro–codo a no más de 10° del lateral del lado indicado. |
+| T inicial | Al menos 3000 ms; aceleración a no más de 0,08 g de 1 g; giro pico de hasta 5°/s y RMS de hasta 2°/s ponderado por tiempo; deriva de pose y de vertical respecto a la primera muestra de hasta 2°. Vertical media del filtro a no más de 3° de `+Y`. |
+| Cada bajada | Empieza a no más de 5° de `Q0`. Arco proyectado neto de 25° a 110°. Se admite hasta el 15 % del arco fuera del cono firmado de 15°, hasta el 10 % de retroceso sobre el arco proyectado y hasta 20° de inclinación del eje respecto a la horizontal. |
+| Tres bajadas | Separación máxima entre pares de ejes horizontales firmados de 12°. Cada bajada aporta un voto. |
+
+Los extremos de las cotas pasan, con margen de redondeo de 0,001° para las comparaciones de ángulos expresadas en grados, `0,000001 g` para la norma en reposo y `0,00001` para las fracciones. El banco prueba los límites de quietud, hueco, edad, inclinación, arco, salto, retroceso, arco fuera del cono y consenso. El ajuste usa solo los incrementos de bajada. Valida las pausas y retornos como parte de la continuidad de la traza, sin deducir las fases ni imponer su duración o quietud. Si las tres bajadas están mal etiquetadas del mismo modo, el ajuste interno puede pasar; los gestos reservados comprueban ese caso por separado.
+
+Solo una aceptación entrega `Ajuste`, con `Q0`, `H` y la referencia del brazo en T. `Predecir` comprueba época y vigencia. Calcula `H · (Q · inv(Q0)) · inv(H) · B_T` en el marco del avatar. La raíz queda a cargo del llamador. No hay integración con Captura, persistencia ni cambios de filtro.
+
 Para repetir Comparación en esos tres tamaños efectivos, añade `-VerificarOverlayComparacion`. Requiere PyInstaller, además de las dependencias de DTW, accesible desde `python.exe` (puede estar en `PYTHONPATH`). El banco compila un auxiliar `--onefile` de prueba dentro de la carpeta aislada. Comprueba frames y foco durante una espera lenta, drenaje de stdout y stderr, terminación de los PID del padre y su trabajador al cancelar, al cambiar programáticamente la selección y al salir, y borrado de su extracción. También comprueba errores por fila, fallo del auxiliar, respaldo Python y un reintento con DTW real; cada tamaño exige `[H-024] PASS Overlay`. Conserva `comparacion-*.log` y las capturas de la espera, cancelación y resultados. El banco no genera un ejecutable de SINCO.
 
 Para H-043, cada tamaño exige `[H-043] PASS resumen`. En la primera vista de Resultados se deben leer **100 %**, **1 de 4**, **2.00 s**, **20.00 s**, la procedencia de ambos CSV y el aviso de demostración. La rueda desplaza las barras y el informe sin mover el resumen. La prueba coteja las series omitidas, el PNG y una segunda salida sin el porcentaje estructurado ni datos de cobertura o duración: el porcentaje anunciado en el informe se mantiene, así como su texto y la barra disponible.

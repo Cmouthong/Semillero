@@ -377,3 +377,19 @@
 
 - El compositor comparte estilos y controles; cada disposición estable tiene un propietario en la escena o en código. Las preferencias conservan claves, valores por defecto e identidad de Unity. Pasaron la recuperación de preferencias legadas y el reinicio aislado, Historial y guía angular, y el banco final de Inicio, Captura, Comparación y Resultados en tres resoluciones. [Implementación y bancos](impl_H-067.md) · [Revisión independiente](review_H-067.md).
 - El primer banco general no detectó estados de color duplicados en Comparación ni márgenes cambiados en el visor de Captura. La revisión de escenas encontró ambos; una prueba estática rechaza ahora esas regresiones.
+
+## 2026-12-18 - Plan de calibración funcional (H-068)
+
+- El [plan CAFA](../docs/plan-calibracion-funcional.md) y las tareas H-069 a H-076 separan el banco sintético, la comprobación con objetos cotidianos y el piloto de un brazo. El gesto que estima el rumbo se contrasta con otra trayectoria para detectar errores repetibles. [Informe documental](impl_H-068.md).
+- La mesa, la pared y el cuaderno permiten comparar sentido y plano. La precisión angular requiere la referencia independiente de H-050. Quedan pendientes la implementación y las pruebas físicas.
+- [Revisión aprobada](review_H-068.md) tras sustituir el cuarto de vuelta guiado por giros libres de ida y vuelta. H-068 cerrada localmente; siguiente tarea: H-069.
+
+## 2026-12-18 - Banco sintético de rumbo (H-069)
+
+- En 32 combinaciones de ambos brazos, montaje y raíz, una misma elevación sube con rumbo alineado, mezcla ejes a 45°, cruza de eje a 90° y baja a 180°. H-005 pasa al guardar y recuperar. [Resultados y evidencia](impl_H-069.md) · [Revisión aprobada](review_H-069.md).
+- Separar la expectativa ideal de la firma estática permite reutilizar la trayectoria para verificar la corrección en H-071 sin confundir el `PASS` de caracterización con un movimiento corregido.
+
+## 2026-12-18 - Estimador de rumbo (H-071)
+
+- Tres bajadas dirigidas y la vertical de reposo permiten estimar una alineación por sesión. El banco de Unity verificó gestos reservados, rotaciones compuestas y rechazos, con H-069 y H-005 en verde. [Informe](impl_H-071.md) · [Revisión aprobada](review_H-071.md).
+- Un gesto mal etiquetado puede producir un ajuste coherente. H-072 debe verificar un gesto reservado antes de activarlo en Captura.
