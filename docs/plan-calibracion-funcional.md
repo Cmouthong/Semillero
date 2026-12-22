@@ -1,5 +1,7 @@
 # CAFA: plan de calibración anatómica funcional automática
 
+**Investigación en pausa desde el 21 de diciembre de 2026.** Para las próximas pruebas del equipo, seguir el [plan de captura simple con montaje estándar](plan-captura-simple.md). Los criterios que siguen se conservan para quien retome CAFA.
+
 **Propuesta, no función disponible.** La pregunta del piloto es si un nodo montado de distintas maneras mueve el brazo en el plano y sentido pedidos. La [calibración actual](architecture.md#calibración) con **C** fija una referencia quieta; la gravedad no determina el rumbo. CAFA añadiría un movimiento dirigido por nodo, sin cambiar firmware, protocolo ni CSV. El [backlog](../feature_list.json) rige estados, dependencias y aceptación.
 
 ## Banco de un nodo

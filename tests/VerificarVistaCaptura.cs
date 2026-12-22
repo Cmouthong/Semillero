@@ -290,7 +290,6 @@ public static partial class VerificarPerfilEjercicio
                     VerificarFocoVisible(reintentar);
                     VerificarTextoVisible(gestor.textoEstado);
                     Exigir(fila.inputFieldMac.text == macPendiente && gestor.PerfilAplicado?.Nombre == "Press banca plano" &&
-                        TieneOffset(Buscar<ControladorHuesosMoCap>(), HumanBodyBones.LeftUpperArm) &&
                         PlayerPrefs.GetString(ClaveMontaje) == MontajeDePrueba &&
                         PlayerPrefs.GetString("MoCap_COM") == PuertoSerieSimulado.Ausente &&
                         PuertoSerieSimulado.Intentos.Count == 3 && PuertoSerieSimulado.Abiertos == 1,
@@ -699,7 +698,7 @@ public static partial class VerificarPerfilEjercicio
                 if ((bool)quietud.Invoke(conexion, new object[] { slot.MacAddress }))
                 {
                     SometerFoco(boton);
-                    Siguiente(Captura, ComprobarGuardado);
+                    Siguiente(Captura, ComprobarCentrado);
                     return;
                 }
                 Exigir(Time.realtimeSinceStartupAsDouble < limiteQuietud, "No se completó la ventana sintética de reposo.");
@@ -707,20 +706,19 @@ public static partial class VerificarPerfilEjercicio
             }
         });
 
-        void ComprobarGuardado()
+        void ComprobarCentrado()
         {
-            string guardado = PlayerPrefs.GetString(clave);
-            Exigir(guardado.Length > 0 && resultado.text.Contains("Montaje guardado: 1/6") &&
+            Exigir(!PlayerPrefs.HasKey(clave) && resultado.text.Contains("Centrado en esta sesión: 1/6") &&
                 resultado.text.Contains("Cadera") && resultado.text.Contains("Sin señal reciente: 5"),
-                "La calibración no guardó el segmento quieto o no explicó el resultado parcial.");
+                "El centrado no fue temporal, o no explicó el resultado parcial.");
             VerificarTextoVisible(resultado);
             VerificarFocoVisible(boton);
-            TomarPNG("montaje-guardado");
+            TomarPNG("montaje-centrado");
             // La trama de giro entra en el mismo Dynamic Update que C, antes de Update/LateUpdate.
             EnviarTeclas(new[] { Key.C }, () => Siguiente(Captura, () =>
             {
-                Exigir(resultado.text.Contains("Sin reposo estable: 1") && PlayerPrefs.GetString(clave) == guardado,
-                    $"C no rechazó el giro o reemplazó el montaje anterior. Resultado: {resultado.text}");
+                Exigir(resultado.text.Contains("Sin reposo estable: 1") && !PlayerPrefs.HasKey(clave),
+                    $"C no rechazó el giro o escribió un montaje. Resultado: {resultado.text}");
                 VerificarTextoVisible(resultado);
                 TomarPNG("montaje-movimiento");
                 var abrir = GameObject.Find("Cambiar EJES").GetComponentInParent<Button>();
@@ -734,7 +732,7 @@ public static partial class VerificarPerfilEjercicio
                 SometerFoco(cancelar);
                 Siguiente(Captura, () =>
                 {
-                    Exigir(resultado.text == texto && PlayerPrefs.GetString(clave) == guardado,
+                    Exigir(resultado.text == texto && !PlayerPrefs.HasKey(clave),
                         "La solicitud del botón sobrevivió al salir de Captura.");
                     Buscar<GrabadorDatosCSV>().textoBotonGrabacion.GetComponentInParent<Button>().Select();
                     EsperarEnCaptura(() => TextoInicio("Estado de señal").text == "Sin señal · 0/6",
@@ -1583,7 +1581,7 @@ public static partial class VerificarPerfilEjercicio
         var estados = new[] { "preparacion", "preparacion-sin-senal", "preparacion-atajo", "preparacion-completa",
             "ejes", "captura", "parcial", "grabando", "detalle-sensor", "detalle-sensor-temperatura",
             "detalle-sensor-cerrado", "reintentar-csv", "guardada", "manual" };
-        var estadosMontaje = new[] { "montaje-sin-senal", "montaje-guardado", "montaje-movimiento" };
+        var estadosMontaje = new[] { "montaje-sin-senal", "montaje-centrado", "montaje-movimiento" };
         foreach (string estado in OmitirMontaje ? estados : estados.Concat(estadosMontaje))
         {
             string ruta = Path.Combine(CarpetaPNG(), $"{estado}-{TamanoOverlay}.png");

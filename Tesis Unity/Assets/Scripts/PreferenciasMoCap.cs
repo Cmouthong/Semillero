@@ -49,18 +49,18 @@ internal static class PreferenciasMoCap
 
     internal static void GuardarMontaje(string claveMontaje, string json) => PlayerPrefs.SetString(claveMontaje, json);
 
-    internal static void AplicarAsignacion(string idPerfil, SensorSlot slot)
+    internal static void AplicarAsignacion(string idPerfil, SensorSlot slot, bool usaMontajeFijo = false)
     {
         slot.MacAddress = PlayerPrefs.GetString(ClaveSlot(idPerfil, "MAC", slot.Nombre), slot.MacAddress);
-        slot.mapX = LeerEje("MapX", slot.mapX, "x");
-        slot.mapY = LeerEje("MapY", slot.mapY, "z");
-        slot.mapZ = LeerEje("MapZ", slot.mapZ, "-y");
+        slot.mapX = LeerEje("MapX", slot.mapX, SensorSlot.EjeXPredeterminado);
+        slot.mapY = LeerEje("MapY", slot.mapY, SensorSlot.EjeYPredeterminado);
+        slot.mapZ = LeerEje("MapZ", slot.mapZ, SensorSlot.EjeZPredeterminado);
 
         string LeerEje(string campo, string valorDelAsset, string respaldo)
         {
             string defecto = string.IsNullOrEmpty(valorDelAsset) ? respaldo : valorDelAsset;
             string eje = PlayerPrefs.GetString(ClaveSlot(idPerfil, campo, slot.Nombre), defecto);
-            return idPerfil == null || ReglasPerfilEjercicio.EsEjeValido(eje) ? eje : defecto;
+            return usaMontajeFijo || idPerfil == null || ReglasPerfilEjercicio.EsEjeValido(eje) ? eje : defecto;
         }
     }
 

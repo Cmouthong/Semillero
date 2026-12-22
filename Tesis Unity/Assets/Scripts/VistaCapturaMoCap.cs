@@ -62,6 +62,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
     {
         configuracion = gestor;
         grabador = registro;
+        bool montajeFijo = configuracion.CatalogoMontajeFijo != null;
         string ejercicio = gestor.PerfilAplicado?.Nombre ?? "Configuración manual";
         string condicion = registro.SinCargaExterna ? "Sin carga externa" :
             gestor.PerfilAplicado != null && gestor.PerfilAplicado.AdmiteSinCargaExterna ? "Con carga externa" : "";
@@ -85,6 +86,11 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         var captura = (RectTransform)paneles.panelCapturaDatos.transform;
         Ui.Captura(captura, ejercicio, condicion, reiniciar, listaCaptura, sensibilidad, valorSensibilidad,
             ejesCaptura, grabador.textoBotonGrabacion);
+        if (montajeFijo)
+        {
+            Ui.calibrar.GetComponentInChildren<TMP_Text>().text = "Centrar en T (C)";
+            Ui.ayudaMontaje.text = "Para centrar: brazos en cruz (T) y sin moverte.";
+        }
         Ui.vistasAvatar.frente.onClick.AddListener(camara.VistaFrente);
         Ui.vistasAvatar.atras.onClick.AddListener(camara.VistaAtras);
         Ui.vistasAvatar.izquierda.onClick.AddListener(camara.VistaIzquierda);
@@ -106,6 +112,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
         Ui.Ejes((RectTransform)paneles.panelDeCambioEjes.transform, tituloEjesAnterior, aplicarEjes, guardarEjes,
             listaEjes, configuracion.dropdownGlobalMapX, configuracion.dropdownGlobalMapY, configuracion.dropdownGlobalMapZ);
+        if (montajeFijo)
+            Ui.ayudaEjes.text = "Solo cambia la telemetría. El avatar usa el mapa fijo del segmento.";
         Ui.cancelarEjes.onClick.AddListener(paneles.CerrarPanelCambioEjes);
     }
 
@@ -519,22 +527,26 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             superposicionGuia.EstablecerVisible(false);
             MostrarPanelGuia();
         }
-        var guardados = resultado?.Where(slot => slot.estado == EstadoMontaje.Guardado).ToArray();
-        int cantidad = guardados?.Length ?? 0;
+        bool fijo = configuracion.CatalogoMontajeFijo != null;
+        var exito = fijo ? EstadoMontaje.Centrado : EstadoMontaje.Guardado;
+        var ajustados = resultado?.Where(slot => slot.estado == exito).ToArray();
+        int cantidad = ajustados?.Length ?? 0;
         Ui.resultadoMontaje.color = cantidad > 0 ? Accion : Alerta;
         if (resultado == null || resultado.Count == 0)
         {
-            Ui.resultadoMontaje.text = resultado == null ? "Sin guardar: avatar no disponible." :
-                "Sin guardar: no hay sensores vinculados al avatar.";
+            Ui.resultadoMontaje.text = resultado == null ? "Avatar no disponible." :
+                "No hay sensores vinculados al avatar.";
             return;
         }
 
         var lineas = new List<string>
         {
-            cantidad == 0 ? "Montaje sin guardar." : $"Montaje guardado: {cantidad}/{resultado.Count}."
+            fijo
+                ? cantidad == 0 ? "Sin centrar." : $"Centrado en esta sesión: {cantidad}/{resultado.Count}."
+                : cantidad == 0 ? "Montaje sin guardar." : $"Montaje guardado: {cantidad}/{resultado.Count}."
         };
-        if (cantidad == 1) lineas.Add(guardados[0].segmento);
-        foreach (var grupo in resultado.Where(slot => slot.estado != EstadoMontaje.Guardado).GroupBy(slot => slot.estado))
+        if (cantidad == 1) lineas.Add(ajustados[0].segmento);
+        foreach (var grupo in resultado.Where(slot => slot.estado != exito).GroupBy(slot => slot.estado))
         {
             string motivo = grupo.Key switch
             {

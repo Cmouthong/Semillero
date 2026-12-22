@@ -464,7 +464,7 @@ public static partial class VerificarPerfilEjercicio
         string[] variantes = { "Press banca inclinado", "Press de hombros de pie", "Peso muerto", "Flexión de prueba" };
         if (indice == variantes.Length)
         {
-            ProbarBanca();
+            VerificarMontajeFijo(ProbarBanca);
             return;
         }
 
@@ -505,8 +505,6 @@ public static partial class VerificarPerfilEjercicio
         Siguiente(Captura, () =>
         {
             VerificarCaptura(SlotsBanca, "Press banca plano");
-            var avatar = Buscar<ControladorHuesosMoCap>();
-            Exigir(TieneOffset(avatar, HumanBodyBones.LeftUpperArm), "No se recuperó el vínculo de montaje de prueba.");
             Exigir(Buscar<GrabadorDatosCSV>().SinCargaExterna, "No se entregó la condición de la sesión.");
             var conexion = Buscar<Conexion>();
             var slot = conexion.configuracionSensores.ObtenerSensorPorNombre("Brazo Izquierdo");
@@ -515,7 +513,6 @@ public static partial class VerificarPerfilEjercicio
             var fila = GameObject.Find("FilaMac_Brazo Izquierdo").GetComponent<FilaConfiguracionSensor>();
             fila.inputFieldMac.text = "02:00:00:00:00:02";
             Pulsar("GuardarCambiosEIniciar");
-            Exigir(!TieneOffset(avatar, HumanBodyBones.LeftUpperArm), "El montaje quedó asociado a otra MAC.");
             Siguiente(Captura, DespuesDeGuardarBanca);
         });
     }
@@ -621,15 +618,11 @@ public static partial class VerificarPerfilEjercicio
 
     private static void ProbarPerdidaOrientacion(Conexion conexion, string mac)
     {
-        string clave = $"MoCap_MontajeV1_Brazo Izquierdo_LeftUpperArm_{mac}";
-        PlayerPrefs.SetString(clave, MontajeDePrueba);
         Buscar<GestorConfiguracionInicial>().GuardarCambiosEIniciar();
         EsperarEnCaptura(() => TextoInicio("Estado del puerto en captura").text.Contains("abierto"), () =>
         {
             var grabador = Buscar<GrabadorDatosCSV>();
             string antebrazo = conexion.configuracionSensores.ObtenerSensorPorNombre("Antebrazo Izquierdo").MacAddress;
-            Exigir(TieneOffset(Buscar<ControladorHuesosMoCap>(), HumanBodyBones.LeftUpperArm),
-                "No se cargó el montaje para la prueba de pérdida de orientación.");
             InyectarTrama(conexion, mac);
             InyectarTrama(conexion, antebrazo);
             Pulsar("ToggleGrabacion");
@@ -647,14 +640,13 @@ public static partial class VerificarPerfilEjercicio
                             TextoGuardado().Contains("Sin orientación: Brazo Izquierdo") &&
                             TextoInicio("Estado de señal").text == "Señal parcial · 2/6",
                             "Una trama reciente que el avatar no puede aplicar contaminó la toma.");
-                        PlayerPrefs.DeleteKey(clave);
                         Buscar<GestorConfiguracionInicial>().GuardarCambiosEIniciar();
                         EsperarEnCaptura(() => TextoInicio("Estado del puerto en captura").text.Contains("abierto"),
-                            () => ProbarDiagnosticoNominal(conexion, mac, antebrazo), "reapertura tras retirar el montaje de prueba");
+                            () => ProbarDiagnosticoNominal(conexion, mac, antebrazo), "reapertura tras perder la orientación");
                     }, "guardado tras perder orientación");
                 });
             });
-        }, "conexión con montaje de prueba");
+        }, "conexión para prueba de pérdida de orientación");
     }
 
     private static void ProbarDiagnosticoNominal(Conexion conexion, string brazo, string antebrazo)
@@ -1434,8 +1426,6 @@ public static partial class VerificarPerfilEjercicio
             Siguiente(Captura, () =>
             {
                 VerificarCaptura(SlotsSentadilla, "Sentadilla");
-                Exigir(!TieneOffset(Buscar<ControladorHuesosMoCap>(), HumanBodyBones.LeftUpperLeg),
-                    "El montaje se trasladó con la MAC a otro slot/hueso.");
                 Pulsar("IrAlMenuPrincipal");
                 Siguiente(Menu, () =>
                 {
@@ -1651,14 +1641,6 @@ public static partial class VerificarPerfilEjercicio
         var camara = Buscar<ControladorVistaCamara>();
         Exigir(Mathf.Approximately(camara.distancia, perfil.distanciaCamara) &&
             Mathf.Approximately(camara.alturaOffset, perfil.alturaCamara), "La cámara no aplicó el perfil.");
-    }
-
-    private static bool TieneOffset(ControladorHuesosMoCap avatar, HumanBodyBones hueso)
-    {
-        var vinculos = (IDictionary)typeof(ControladorHuesosMoCap)
-            .GetField("vinculos", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(avatar);
-        var vinculo = vinculos[hueso];
-        return vinculo?.GetType().GetField("offset").GetValue(vinculo) != null;
     }
 
     private static string Registros() => Path.GetFullPath(Path.Combine(Application.dataPath, "../Registros_MoCap"));

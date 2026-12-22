@@ -6,7 +6,7 @@
   "body_parts": {
     "Cadera": {
       "group": "tronco",
-      "mount": "Sacro / pelvis, plano. X derecha, Y arriba, Z adelante.",
+      "mount": "Centro del sacro. Componentes hacia atras, antena hacia la cabeza.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -14,7 +14,7 @@
     },
     "Pecho": {
       "group": "tronco",
-      "mount": "Esternon, plano. X derecha, Y arriba, Z adelante.",
+      "mount": "Centro del esternon. Componentes al frente, antena hacia la cabeza.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -22,7 +22,7 @@
     },
     "Cabeza": {
       "group": "cabeza",
-      "mount": "Frente o lateral de la cabeza, fijo. Evitar correas flojas.",
+      "mount": "Centro de la frente con soporte protector. Componentes al frente, antena hacia la coronilla.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -30,7 +30,7 @@
     },
     "Brazo Izquierdo": {
       "group": "brazo",
-      "mount": "Cara lateral del brazo, X a lo largo del hueso (distal), Y adelante, Z lateral.",
+      "mount": "Mitad externa del brazo. Componentes afuera, antena hacia el hombro, bornera azul hacia el codo.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -38,7 +38,7 @@
     },
     "Antebrazo Izquierdo": {
       "group": "antebrazo",
-      "mount": "Cara lateral del antebrazo, X distal, Y adelante, Z lateral.",
+      "mount": "Cara externa por encima de la muneca. Componentes afuera, antena hacia el codo.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -46,7 +46,7 @@
     },
     "Mano Izquierda": {
       "group": "mano",
-      "mount": "Dorso de la mano, X hacia los dedos, Y adelante, Z lateral.",
+      "mount": "Dorso de la mano sin limitar los dedos. Componentes afuera, antena hacia la muneca.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -54,7 +54,7 @@
     },
     "Brazo Derecho": {
       "group": "brazo",
-      "mount": "Cara lateral del brazo, X a lo largo del hueso (distal), Y adelante, Z lateral.",
+      "mount": "Mitad externa del brazo. Componentes afuera, antena hacia el hombro, bornera azul hacia el codo.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -62,7 +62,7 @@
     },
     "Antebrazo Derecho": {
       "group": "antebrazo",
-      "mount": "Cara lateral del antebrazo, X distal, Y adelante, Z lateral.",
+      "mount": "Cara externa por encima de la muneca. Componentes afuera, antena hacia el codo.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -70,7 +70,7 @@
     },
     "Mano Derecha": {
       "group": "mano",
-      "mount": "Dorso de la mano, X hacia los dedos, Y adelante, Z lateral.",
+      "mount": "Dorso de la mano sin limitar los dedos. Componentes afuera, antena hacia la muneca.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -78,7 +78,7 @@
     },
     "Muslo Izquierdo": {
       "group": "muslo",
-      "mount": "Cara lateral del muslo, X distal, Y adelante, Z lateral. Lejos de la rodilla.",
+      "mount": "Mitad externa del muslo. Componentes afuera, antena hacia la cadera.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -86,7 +86,7 @@
     },
     "Pierna Izquierda": {
       "group": "pierna",
-      "mount": "Cara lateral de la pierna, X distal, Y adelante, Z lateral. Lejos del tobillo.",
+      "mount": "Cara externa de la pantorrilla. Componentes afuera, antena hacia la rodilla.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -94,7 +94,7 @@
     },
     "Muslo Derecho": {
       "group": "muslo",
-      "mount": "Cara lateral del muslo, X distal, Y adelante, Z lateral. Lejos de la rodilla.",
+      "mount": "Mitad externa del muslo. Componentes afuera, antena hacia la cadera.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",
@@ -102,7 +102,7 @@
     },
     "Pierna Derecha": {
       "group": "pierna",
-      "mount": "Cara lateral de la pierna, X distal, Y adelante, Z lateral. Lejos del tobillo.",
+      "mount": "Cara externa de la pantorrilla. Componentes afuera, antena hacia la rodilla.",
       "mapX": "x",
       "mapY": "y",
       "mapZ": "z",

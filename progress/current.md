@@ -1,8 +1,15 @@
 # Sesión actual
 
-- **Sin tarea activa. H-071 cerrada localmente (R2).** El estimador de [CAFA](../docs/plan-calibracion-funcional.md) alinea el rumbo con tres bajadas dirigidas. Pasaron los gestos reservados, rotaciones compuestas, límites de rechazo y regresiones H-069 y H-005. [Informe](impl_H-071.md) y [revisión aprobada](review_H-071.md).
+- **H-077 cerrada localmente (R2).** El borrador H-080 quedó respaldado. `GrabadorDatosCSV.cs` coincide con `origin/main`. Pasaron compilación, toma simulada, relectura en Unity aislado y revisión independiente. [Informe y auditoría](impl_H-077.md) · [Revisión](review_H-077.md).
+- **H-078 cerrada (R2).** Pasaron los bancos manual/perfil, CSV, centrado, H-005 y rendimiento. Captura recibió 602 tramas en diez segundos por COM5 con el nodo 2 montado; el operador confirmó la entrada directa. [Informe](impl_H-078.md) · [Revisión](review_H-078.md). Siguiente entrega: H-079.
+
+## Investigación en pausa
+
+- **Piloto H-072 separado.** Las tres tomas con T válida se cerraron por `Ambiguedad` en la primera bajada. No hubo gesto reservado ni activación. Se restauró el firmware habitual y se verificó la señal normal. El banco experimental y sus trazas se conservan aparte de Captura.
+- **H-070 cerrada localmente (R2).** El nodo #2 completó la prueba de seis caras y tres giros en COM5. [Informe](impl_H-070.md) y [revisión aprobada](review_H-070.md).
+- **H-071 integrada (R2).** El estimador de [CAFA](../docs/plan-calibracion-funcional.md) alinea el rumbo con tres bajadas dirigidas. Pasaron los gestos reservados, rotaciones compuestas, límites de rechazo y regresiones H-069 y H-005. [Informe](impl_H-071.md), [revisión aprobada](review_H-071.md) y [PR #11](https://github.com/Cmouthong/Semillero/pull/11).
 - **H-069 cerrada localmente (R2).** En Captura aislada, 32 casos sintéticos reproducen mezcla, cruce e inversión; H-005 pasa en procesos separados. [Comando](../docs/verification.md#unity), [resultados](impl_H-069.md) y [revisión aprobada](review_H-069.md).
-- **Continuidad CAFA:** H-070 requiere un nodo y el receptor. H-072 requiere H-070 y H-071, y debe validar un gesto reservado antes de activar el ajuste en Captura. [Plan CAFA](../docs/plan-calibracion-funcional.md), [tareas y criterios](../feature_list.json) y [revisión H-068](review_H-068.md).
+- **Continuidad CAFA:** H-072 queda bloqueada hasta que el equipo autorice retomar el ensayo físico. H-073 a H-076 dependen de ese piloto. Se conservan el [plan CAFA](../docs/plan-calibracion-funcional.md) y los [criterios originales](../feature_list.json).
 
 ## Antecedentes recientes
 

@@ -1,6 +1,6 @@
 {
   "project": "SINCO",
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "rules": "Una sola feature in_progress. No marcar done sin init.ps1 y tests verdes.",
   "features": [
     {
@@ -964,9 +964,9 @@
       "title": "CAFA: identificar los ejes físicos de un nodo con objetos cotidianos",
       "area": "integration",
       "priority": 1,
-      "status": "pending",
-      "notes": "Tras H-069, cuando esté disponible un nodo con receptor. Si falta, avanzar con H-071.",
-      "refs": ["docs/plan-calibracion-funcional.md", "docs/architecture.md#diagnóstico-del-enlace-serie"],
+      "status": "done",
+      "notes": "Cierre local con el nodo #2 en COM5: dos rondas de seis caras y tres giros con signos opuestos. El informe distingue los sentidos físicos de los arranques y ciclos incompletos.",
+      "refs": ["docs/plan-calibracion-funcional.md", "progress/impl_H-070.md", "progress/review_H-070.md"],
       "acceptance": [
         "Con un único lector del receptor y la MAC del emisor comprobada, conservar una traza cruda reproducible con reposo, seis orientaciones opuestas por pares y giros de ida y vuelta en tres ejes; anotar cara, borde, sentido y orden.",
         "Contrastar canal dominante, signo, norma en reposo, sesgo y continuidad por repetición. Registrar discrepancias o casos inconclusos y aislarlos antes del piloto; no aplicar permutaciones para ocultarlos.",
@@ -992,8 +992,9 @@
       "title": "CAFA: pilotar un brazo superior en Captura",
       "area": "integration",
       "priority": 1,
-      "status": "pending",
-      "notes": "Requiere H-070 y H-071. Primer hito físico; habilitación explícita y reversible por sesión.",
+      "status": "blocked",
+      "blocked_by": "El equipo suspendió las pruebas corporales de autocalibración. Reanudar solo con autorización expresa y disponibilidad del banco físico. Las tres tomas terminaron en Ambiguedad antes del gesto reservado; la evidencia se conserva en el banco local del piloto.",
+      "notes": "Investigación futura tras H-070 y H-071. H-073 a H-076 siguen dependiendo de este piloto. H-077 a H-082 pueden avanzar por separado.",
       "refs": ["docs/plan-calibracion-funcional.md", "docs/architecture.md#calibración"],
       "acceptance": [
         "Captura permite ensayar con un único UpperArm entre hombro y codo, mantiene los demás slots y usa la orientación fija antes de las restricciones. Registra entrada, candidato y resultado sin cambiar CSV ni DTW.",
@@ -1055,6 +1056,90 @@
         "Registrar por nodo reposo en mesa y retornos al neutro por separado a 1, 5, 10 y 20 minutos, temperatura, sesgo, huecos de recepción y reinicios. Diferenciar discrepancia inicial de cambio acumulado.",
         "Comparar sesiones repetidas e informar qué puede atribuirse a señal, montaje o deriva y qué queda indeterminado. No deducir precisión angular física de los retornos corporales ni de DTW.",
         "Justificar con las trazas si conviene revalidar rumbo, mejorar diagnóstico del emisor o investigar magnetómetro. Conservar el protocolo de 22 bytes y documentar cómo comprobar y revertir cualquier propuesta futura."
+      ]
+    },
+    {
+      "id": "H-077",
+      "title": "Captura simple: recuperar la compilación y documentar el punto de partida",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "T00 y T01 verificadas en el árbol local. El grabador restaurado coincide con origin/main; no hay parche de producto que publicar.",
+      "refs": ["docs/plan-captura-simple.md", "docs/verification.md", "progress/impl_H-077.md", "progress/review_H-077.md"],
+      "acceptance": [
+        "Conservar una copia recuperable del borrador de GrabadorDatosCSV.cs y resolver la discrepancia entre TramaAceptada y ContarTramaAceptada sin introducir el cambio de formato de H-080.",
+        "Importar y compilar en Unity aislado. Abrir Captura, grabar con señal simulada y volver a leer el CSV. Conservar log y resultado de referencia.",
+        "Identificar dónde se elige el mapa, qué referencia tiene prioridad, cómo se centra la pose y cuándo se corta una toma. Registrar qué se reutiliza y qué requiere cambios."
+      ]
+    },
+    {
+      "id": "H-078",
+      "title": "Captura simple: separar el montaje fijo del piloto experimental",
+      "area": "unity",
+      "priority": 1,
+      "status": "done",
+      "notes": "T02 a T04 verificadas y aprobadas. H-079 verifica el movimiento y la grabación del brazo.",
+      "refs": ["docs/plan-captura-simple.md", "docs/presets.md", "progress/impl_H-070.md", "progress/impl_H-078.md", "progress/review_H-078.md"],
+      "acceptance": [
+        "La captura habitual no inicia el piloto ni pide gestos. Conservar código, evidencia e instrucciones para retomar H-072 fuera de la sesión habitual.",
+        "Una sola ruta determina la orientación en el montaje estándar. Una referencia anterior guardada con C no sustituye el mapa fijo ni se borra. Probar con preferencias nuevas y previas.",
+        "Relacionar caras A a F, antena, bornera y correa con la colocación de cada segmento. Diferenciar posiciones propuestas y mapas probados."
+      ]
+    },
+    {
+      "id": "H-079",
+      "title": "Captura simple: grabar el brazo derecho desde una postura relajada",
+      "area": "integration",
+      "priority": 1,
+      "status": "pending",
+      "notes": "T05 a T09. Requiere H-078. Primer hito físico obligatorio antes de ampliar a otros segmentos.",
+      "refs": ["docs/plan-captura-simple.md", "docs/presets.md", "GLOSSARY.md"],
+      "acceptance": [
+        "Con un módulo en Brazo Derecho, iniciar de pie con brazos al costado y palmas hacia los muslos. Centrar postura con botón o C sin editar ejes ni exigir T. Conservar el mapa al repetir.",
+        "Los segmentos sin señal acompañan al padre en posición neutral. La sensibilidad predeterminada permite pequeños giros y temblores sin perder el movimiento principal. Comprobar también el ajuste avanzado.",
+        "Con el nodo 2 y firmware habitual, documentar elevación lateral, frontal, giro axial y retorno. Verificar lado, plano, sentido y amplitud aproximada en el avatar y recuperar una toma real. Registrar límites sin atribuir precisión clínica."
+      ]
+    },
+    {
+      "id": "H-080",
+      "title": "Captura simple: conservar las mediciones y continuar ante pérdidas de señal",
+      "area": "integration",
+      "priority": 1,
+      "status": "pending",
+      "notes": "T10 a T13. Requiere H-079. Revisar el contrato de corte de H-049 y el diagnóstico de H-053.",
+      "refs": ["docs/plan-captura-simple.md", "docs/architecture.md", "docs/verification.md"],
+      "acceptance": [
+        "Probar inicio con 1, 3 y 6 módulos. Una caída parcial o total durante la toma genera aviso y huecos identificables. Al volver la señal se continúa en la misma toma sin repetir valores caducados.",
+        "Contrastar las mediciones originales con las tramas recibidas al variar el suavizado visual. Verificar guardado, fallo de escritura y reintento sin sobrescribir archivos.",
+        "Leer grabaciones previas y nuevas en Resultados y Comparación. DTW no puntúa huecos como movimiento observado. Probar una pausa del proceso por separado de una pérdida de radio."
+      ]
+    },
+    {
+      "id": "H-081",
+      "title": "Captura simple: validar los montajes corporales y seis módulos simultáneos",
+      "area": "integration",
+      "priority": 1,
+      "status": "pending",
+      "notes": "T14 a T18. Requiere H-080. Validar por familia antes de habilitar sus mapas.",
+      "refs": ["docs/plan-captura-simple.md", "docs/presets.md", "presets/presets_ejes.json"],
+      "acceptance": [
+        "Registrar por separado ambos brazos, antebrazos y manos, tronco y cabeza, muslos y piernas. Cada uno de los 13 segmentos tiene evidencia física antes de marcar su mapa como validado.",
+        "Intercambiar módulos sin trasladar el mapa entre segmentos. Descartar inversiones y cruces de lado con gestos aislados y combinados.",
+        "Guardar y volver a abrir una toma física con seis módulos simultáneos. Verificar identidades, señal, retorno y cobertura de los segmentos presentes."
+      ]
+    },
+    {
+      "id": "H-082",
+      "title": "Captura simple: completar una prueba autónoma con la guía visual",
+      "area": "ux",
+      "priority": 1,
+      "status": "pending",
+      "notes": "T19 a T22. Requiere H-081. La prueba del equipo es distinta del estudio de H-047.",
+      "refs": ["docs/plan-captura-simple.md", "docs/app_flow.md", "docs/presets.md"],
+      "acceptance": [
+        "El recorrido principal permite colocar, asignar, centrar y grabar. Tras reiniciar, conservar las asignaciones del perfil. Ejes y sensibilidad quedan en ajustes avanzados.",
+        "La guía muestra la orientación física y cómo distinguir derecha e izquierda. Comprobar visibilidad y uso con teclado y ratón en las resoluciones del banco.",
+        "Un compañero completa y recupera una toma sin ayuda técnica ni agente. Registrar tiempo hasta grabar, intentos, errores y resultado de una segunda sesión."
       ]
     }
   ]

@@ -18,6 +18,8 @@ public class IMUData
     public float temp;
     [NonSerialized] internal bool muestraCruda;
     [NonSerialized] internal Quaternion? orientacionFija;
+    [NonSerialized] internal Quaternion? orientacionEnEjesDelSensor;
+    [NonSerialized] internal Quaternion? telemetriaSinMapa;
 }
 
 public class Conexion : MonoBehaviour
@@ -28,6 +30,7 @@ public class Conexion : MonoBehaviour
 
     [Header("Configuración de Sensores")]
     public SensorConfig configuracionSensores;
+    internal bool UsaMontajeFijo { private get; set; }
 
     [Header("Mapeo de Ejes del Cuaternión ICM-20948 (Mano Derecha a Izquierda)")]
     [Tooltip("Asignación para el eje X (opciones: x, -x, y, -y, z, -z, w, -w)")]
@@ -39,21 +42,16 @@ public class Conexion : MonoBehaviour
     [Tooltip("Asignación para el eje W")]
     public string mapW = "w";
 
-    private float GetMappedAxis(float qw, float qx, float qy, float qz, string mapStr)
+    private static float GetMappedAxis(Quaternion q, string eje)
     {
-        if (string.IsNullOrEmpty(mapStr)) return 0f;
-        
-        string cleanMap = mapStr.Trim().ToLower();
-        bool isNeg = cleanMap.StartsWith("-");
-        string axis = isNeg ? cleanMap.Substring(1) : cleanMap;
-        
-        float val = 0f;
-        if (axis == "x") val = qx;
-        else if (axis == "y") val = qy;
-        else if (axis == "z") val = qz;
-        else if (axis == "w") val = qw;
-        
-        return isNeg ? -val : val;
+        return eje?.Trim().ToLowerInvariant() switch
+        {
+            "x" => q.x, "-x" => -q.x,
+            "y" => q.y, "-y" => -q.y,
+            "z" => q.z, "-z" => -q.z,
+            "w" => q.w, "-w" => -q.w,
+            _ => 0f
+        };
     }
 
     private float GetMappedSensorValue(float x, float y, float z, string mapStr)
@@ -553,6 +551,8 @@ public class Conexion : MonoBehaviour
         filtro.Update6DoF(datos.gx, datos.gy, datos.gz, datos.ax, datos.ay, datos.az, dt);
         if (filtro.TieneReferenciaGravedad)
         {
+            datos.orientacionEnEjesDelSensor = new Quaternion(filtro.QuaternionX, filtro.QuaternionY,
+                filtro.QuaternionZ, filtro.QuaternionW);
             // Ejes polares (X,Y,Z) de Madgwick -> (X,Z,Y) de Unity (Z arriba -> Y arriba).
             // Al cambiar de mano, la parte vectorial del cuaternión se transforma como pseudovector.
             datos.orientacionFija = new Quaternion(-filtro.QuaternionX, -filtro.QuaternionZ,
@@ -634,21 +634,69 @@ public class Conexion : MonoBehaviour
         return intervalo;
     }
 
-    private void MapearCuaternion(IMUData datos)
+    private static Quaternion MapearCuaternion(Quaternion q, string x, string y, string z, string w) =>
+        new Quaternion(-GetMappedAxis(q, x), -GetMappedAxis(q, y),
+            GetMappedAxis(q, z), GetMappedAxis(q, w));
+
+    internal static Quaternion AplicarMapaFijo(Quaternion giro, SensorSlot segmento) =>
+        MapearCuaternion(giro,
+            string.IsNullOrEmpty(segmento.mapX) ? SensorSlot.EjeXPredeterminado : segmento.mapX,
+            string.IsNullOrEmpty(segmento.mapY) ? SensorSlot.EjeYPredeterminado : segmento.mapY,
+            string.IsNullOrEmpty(segmento.mapZ) ? SensorSlot.EjeZPredeterminado : segmento.mapZ,
+            string.IsNullOrEmpty(segmento.mapW) ? SensorSlot.EjeWPredeterminado : segmento.mapW);
+
+    private static int ComponenteDelEje(string eje) => eje?.Trim().ToLowerInvariant() switch
+    {
+        "x" or "-x" => 1,
+        "y" or "-y" => 2,
+        "z" or "-z" => 4,
+        "w" or "-w" => 8,
+        _ => 0
+    };
+
+    private Quaternion MapearCuaternionDeTelemetria(Quaternion q, SensorSlot slot)
+    {
+        string x = slot == null ? mapX : slot.mapX;
+        string y = slot == null ? mapY : slot.mapY;
+        string z = slot == null ? mapZ : slot.mapZ;
+        string w = slot == null ? mapW : slot.mapW;
+        int todosLosEjes = 1 | 2 | 4 | 8;
+        if (UsaMontajeFijo && (ComponenteDelEje(x) | ComponenteDelEje(y) |
+            ComponenteDelEje(z) | ComponenteDelEje(w)) != todosLosEjes)
+        {
+            return MapearCuaternion(q, SensorSlot.EjeXPredeterminado, SensorSlot.EjeYPredeterminado,
+                SensorSlot.EjeZPredeterminado, SensorSlot.EjeWPredeterminado);
+        }
+        return MapearCuaternion(q, x, y, z, w);
+    }
+
+    internal void ActualizarMapaDeTelemetria(SensorSlot slot)
+    {
+        if (!UsaMontajeFijo) return;
+        string mac = slot.MacAddress?.Trim().ToUpperInvariant();
+        if (!string.IsNullOrEmpty(mac) && SensoresActivos.TryGetValue(mac, out var datos) &&
+            datos?.telemetriaSinMapa is Quaternion q && configuracionSensores.ObtenerSensorPorMac(mac) == slot)
+        {
+            GuardarCuaternionDeTelemetria(datos, MapearCuaternionDeTelemetria(q, slot));
+        }
+    }
+
+    private void MapearTelemetria(IMUData datos)
     {
         var slot = configuracionSensores != null ? configuracionSensores.ObtenerSensorPorMac(datos.mac) : null;
-        string mX = slot != null ? slot.mapX : mapX;
-        string mY = slot != null ? slot.mapY : mapY;
-        string mZ = slot != null ? slot.mapZ : mapZ;
-        string mW = slot != null ? slot.mapW : mapW;
-        float mqx = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mX);
-        float mqy = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mY);
-        float mqz = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mZ);
-        float mqw = GetMappedAxis(datos.qw, datos.qx, datos.qy, datos.qz, mW);
-        datos.qw = mqw;
-        datos.qx = -mqx;
-        datos.qy = -mqy;
-        datos.qz = mqz;
+        var q = new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw);
+        if (!datos.muestraCruda) datos.orientacionEnEjesDelSensor = q;
+        if (UsaMontajeFijo) datos.telemetriaSinMapa = q;
+        GuardarCuaternionDeTelemetria(datos, MapearCuaternionDeTelemetria(q, slot));
+    }
+
+    private static void GuardarCuaternionDeTelemetria(IMUData datos, Quaternion telemetria)
+    {
+        float signo = telemetria.w < 0f ? -1f : 1f;
+        datos.qx = signo * telemetria.x;
+        datos.qy = signo * telemetria.y;
+        datos.qz = signo * telemetria.z;
+        datos.qw = signo * telemetria.w;
     }
 
     void ProcessData(string rawData)
@@ -662,22 +710,13 @@ public class Conexion : MonoBehaviour
                 return;
             }
             if (sensorData.muestraCruda) FusionarLecturaCruda(sensorData, timestamp);
-            MapearCuaternion(sensorData);
+            MapearTelemetria(sensorData);
             float norma = sensorData.qw * sensorData.qw + sensorData.qx * sensorData.qx +
                 sensorData.qy * sensorData.qy + sensorData.qz * sensorData.qz;
             if (!float.IsFinite(norma) || norma <= 0f)
             {
                 descartes.rechazosCuaternion++;
                 return;
-            }
-
-            // Garantizar siempre hemisferio canónico positivo (QW >= 0) tras el mapeo de ejes
-            if (sensorData.qw < 0f)
-            {
-                sensorData.qw = -sensorData.qw;
-                sensorData.qx = -sensorData.qx;
-                sensorData.qy = -sensorData.qy;
-                sensorData.qz = -sensorData.qz;
             }
 
             string macRecibida = sensorData.mac;
@@ -706,6 +745,8 @@ public class Conexion : MonoBehaviour
                     existData.qz = sensorData.qz;
                     existData.muestraCruda = sensorData.muestraCruda;
                     existData.orientacionFija = sensorData.orientacionFija;
+                    existData.orientacionEnEjesDelSensor = sensorData.orientacionEnEjesDelSensor;
+                    existData.telemetriaSinMapa = sensorData.telemetriaSinMapa;
                     // Persistir lecturas de telemetría y datos crudos para grabación CSV
                     existData.ax = sensorData.ax;
                     existData.ay = sensorData.ay;

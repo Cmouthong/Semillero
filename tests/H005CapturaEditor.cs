@@ -159,6 +159,7 @@ public static class H005CapturaEditor
                 PlayerPrefs.DeleteAll();
                 PlayerPrefs.Save();
             }
+            ComprobarRechazoLegacy();
             Debug.Log($"[H005] PASS {(recuperar ? "recuperar" : "guardar")}");
             EditorApplication.Exit(0);
         }
@@ -174,6 +175,18 @@ public static class H005CapturaEditor
         Campo("autocalibradoInicial").SetValue(controlador, false);
         Campo("tiempoPrimerDato").SetValue(controlador, Time.time - 1f);
         Call(controlador, "LateUpdate");
+    }
+
+    private static void ComprobarRechazoLegacy()
+    {
+        cadera.mapX = "-y";
+        cadera.mapY = "z";
+        cadera.mapZ = "-y";
+        Call(conexion, "ReiniciarRecepcion");
+        Call(conexion, "ProcessData", $"{{\"mac\":\"{Mac}\",\"qw\":0,\"qx\":1,\"qy\":0,\"qz\":0,\"gx\":90}}");
+        Exigir(conexion.SensoresActivos[Mac] == null, "el modo legado rechaza el cuaternion anulado por su mapa");
+        Call(conexion, "ProcessData", $"{{\"mac\":\"{Mac}\",\"qw\":1}}");
+        Exigir(conexion.SensoresActivos[Mac] != null, "el mismo mapa legado acepta un cuaternion no anulado");
     }
 
     private static void PulsarC()
