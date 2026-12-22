@@ -1,8 +1,10 @@
 # Roadmap Unity
 
-## Próxima implementación: calibración funcional
+## Próxima implementación: captura simple con montaje estándar
 
-El [plan CAFA](plan-calibracion-funcional.md) parte de un brazo superior y un gesto dirigido. El [backlog H-069 a H-076](../feature_list.json) separa el banco sin sensores, la comprobación doméstica y la integración en Captura. Empieza por H-069. El montaje estático de H-005 sigue siendo la referencia para comparar.
+El [plan de captura simple](plan-captura-simple.md) organiza H-077 a H-082 en el [backlog](../feature_list.json). Primero se recupera la compilación del espacio de trabajo. El primer hito físico es una grabación del brazo derecho con el brazo inicialmente relajado, sin editar ejes. La ampliación al resto del cuerpo depende de esa prueba.
+
+El [plan CAFA](plan-calibracion-funcional.md) queda como investigación futura. La prueba de H-072 se detuvo antes de validar el gesto frontal. La captura simple puede avanzar de forma independiente.
 
 El arranque y la arquitectura vigentes están en la [guía técnica de SINCO](architecture.md). Esta página conserva el inventario de recuperación, el procedimiento detallado de montaje y las notas de planificación anteriores.
 

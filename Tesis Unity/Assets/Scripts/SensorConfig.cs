@@ -15,10 +15,15 @@ public class SensorSlot
     public HumanBodyBones HuesoAsociado = HumanBodyBones.LastBone;
 
     [Header("Mapeo Personalizado de Ejes")]
-    public string mapX = "x";
-    public string mapY = "z";
-    public string mapZ = "-y";
-    public string mapW = "w";
+    public string mapX = EjeXPredeterminado;
+    public string mapY = EjeYPredeterminado;
+    public string mapZ = EjeZPredeterminado;
+    public string mapW = EjeWPredeterminado;
+
+    internal const string EjeXPredeterminado = "x";
+    internal const string EjeYPredeterminado = "z";
+    internal const string EjeZPredeterminado = "-y";
+    internal const string EjeWPredeterminado = "w";
 
     public SensorSlot Copiar() => (SensorSlot)MemberwiseClone();
 }

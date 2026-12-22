@@ -52,6 +52,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
     public PerfilEjercicio PerfilAplicado { get; private set; }
     private PerfilEjercicio ejercicioSeleccionado;
     private bool sinCargaExterna;
+    internal SensorConfig CatalogoMontajeFijo { get; private set; }
     internal string ErrorPreparacion { get; private set; }
     internal string PuertoEditado => inputPuertoCOM != null
         ? inputPuertoCOM.text.Trim().ToUpperInvariant() : PreferenciasMoCap.LeerPuerto();
@@ -60,6 +61,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
 
     public void ConfigurarEjercicio(PerfilEjercicio perfil, bool sinCarga)
     {
+        CatalogoMontajeFijo = configuracionSensores;
         ejercicioSeleccionado = perfil;
         sinCargaExterna = sinCarga;
     }
@@ -253,18 +255,24 @@ public class GestorConfiguracionInicial : MonoBehaviour
         }
 
         foreach (var slot in configuracionSensores.sensores)
-            PreferenciasMoCap.AplicarAsignacion(IdPerfilAplicado, slot);
+            PreferenciasMoCap.AplicarAsignacion(IdPerfilAplicado, slot, CatalogoMontajeFijo != null);
 
         // Los consumidores de Captura deben compartir la copia antes de OnEnable/Start.
         foreach (var conexion in FindObjectsByType<Conexion>(FindObjectsInactive.Include))
         {
             if (conexion.gameObject.scene == gameObject.scene && conexion.configuracionSensores == fuente)
+            {
                 conexion.configuracionSensores = configuracionRuntime;
+                conexion.UsaMontajeFijo = CatalogoMontajeFijo != null;
+            }
         }
         foreach (var avatar in FindObjectsByType<ControladorHuesosMoCap>(FindObjectsInactive.Include))
         {
             if (avatar.gameObject.scene == gameObject.scene && avatar.configuracionSensores == fuente)
+            {
                 avatar.configuracionSensores = configuracionRuntime;
+                avatar.CatalogoMontajeFijo = CatalogoMontajeFijo;
+            }
         }
         foreach (var grabador in FindObjectsByType<GrabadorDatosCSV>(FindObjectsInactive.Include))
         {
@@ -579,11 +587,12 @@ public class GestorConfiguracionInicial : MonoBehaviour
     public void GuardarEjesYVolver()
     {
         if (!editandoEjes || controladorPaneles?.panelDeCambioEjes?.activeInHierarchy != true) return;
+        if (controladorPaneles.CapturaOcupada) return;
 
         GuardarEjesDeLasFilas();
         PreferenciasMoCap.ConfirmarCambios();
         controladorPaneles?.CerrarPanelCambioEjes();
-        ActualizarConfiguracionDelAvatar();
+        if (CatalogoMontajeFijo == null) ActualizarConfiguracionDelAvatar();
     }
 
     private void GuardarEjesDeLasFilas()
@@ -597,6 +606,7 @@ public class GestorConfiguracionInicial : MonoBehaviour
             slot.mapX = borrador.mapX;
             slot.mapY = borrador.mapY;
             slot.mapZ = borrador.mapZ;
+            sistemaConexion?.ActualizarMapaDeTelemetria(slot);
             PreferenciasMoCap.GuardarEjes(IdPerfilAplicado, slot, ValorDelPerfil(slot));
         }
     }

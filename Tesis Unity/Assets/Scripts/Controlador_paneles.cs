@@ -50,7 +50,7 @@ public class Controlador_paneles : MonoBehaviour
             return video != null && video.Ocupado;
         }
     }
-    private bool CapturaOcupada => (grabador != null && grabador.Ocupado) || VideoOcupado;
+    internal bool CapturaOcupada => (grabador != null && grabador.Ocupado) || VideoOcupado;
     private bool PuedeReiniciar(bool ocupada) => !ocupada && !(grabador != null && grabador.PuedeReintentarGuardado);
 
     void Start()

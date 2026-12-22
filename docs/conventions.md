@@ -41,7 +41,7 @@ HKCU\Software\DefaultCompany\Tesis
 | `MoCap_ModoVentana` | Int | `0`; solo `1` inicia en ventana. |
 | `MoCap_AngulosOverlay` | Int | Conserva `mostrar` del Inspector. Una clave existente se lee con respaldo `1` y solo `1` activa la superposición. La guía de perfil no lee ni escribe esa clave. |
 | `MoCap_MAC_<Slot>` y `MoCap_MapX/Y/Z_<Slot>` | String | MAC y ejes del `SensorConfig`; un eje sin valor en el asset usa `x`, `z`, `-y`, respectivamente. |
-| `MoCap_Perfil_<asset>_MAC_<Slot>` y `MoCap_Perfil_<asset>_MapX/Y/Z_<Slot>` | String | MAC y ejes resueltos para el perfil; un eje guardado inválido vuelve al del perfil y no se busca la clave manual. |
+| `MoCap_Perfil_<asset>_MAC_<Slot>` y `MoCap_Perfil_<asset>_MapX/Y/Z_<Slot>` | String | MAC y ejes resueltos para el perfil. En Captura fija se valida el [mapa completo](architecture.md#calibración). En la ruta legada, un eje guardado inválido vuelve al del perfil. Ninguna ruta busca la clave manual. |
 | `MoCap_MontajeV1_<Slot>_<Hueso>_<MAC>` | String (JSON) | `""` (sin referencia guardada). |
 
 Un eje vacío no se escribe. En perfiles, una MAC vacía se guarda si difiere del valor del asset; volver al valor del asset elimina el override. En manual se guarda la asignación aunque coincida con el asset, incluida una MAC vacía. El montaje es independiente del perfil y su MAC ya está normalizada. Los [presets PowerShell](presets.md) siguen leyendo y escribiendo los tres mapas manuales directamente.

@@ -6,6 +6,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
     [Header("Referencias del Sistema")]
     public Conexion sistemaConexion; // Arrastra el objeto con Conexion.cs
     public SensorConfig configuracionSensores; // Arrastra tu ScriptableObject aquí
+    internal SensorConfig CatalogoMontajeFijo { private get; set; }
 
     [Header("Configuración Sensibilidad")]
     [Tooltip("Sensibilidad de movimiento (1-100%).")]
@@ -18,6 +19,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
     {
         public string mac;
         public string nombre;
+        public SensorSlot mapaFijo;
         public string claveMontaje;
         public Quaternion huesoReferencia;
         public Quaternion? offset;
@@ -167,19 +169,22 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 if (t != null && !vinculos.ContainsKey(bone))
                 {
                     string mac = slot.MacAddress.Trim().ToUpperInvariant();
+                    SensorSlot mapaFijo = CatalogoMontajeFijo?.ObtenerSensorPorNombre(slot.Nombre);
+                    if (CatalogoMontajeFijo != null && mapaFijo == null) continue;
                     var vinculo = new VinculoSensor
                     {
                         mac = mac,
                         nombre = slot.Nombre,
-                        claveMontaje = PreferenciasMoCap.ClaveMontaje(slot.Nombre, bone, mac)
+                        mapaFijo = mapaFijo,
+                        claveMontaje = mapaFijo == null ? PreferenciasMoCap.ClaveMontaje(slot.Nombre, bone, mac) : null
                     };
                     if (!nuevaSesion && anteriores.TryGetValue(bone, out VinculoSensor anterior) &&
-                        anterior.claveMontaje == vinculo.claveMontaje)
+                        anterior.mac == mac && anterior.nombre == slot.Nombre && anterior.mapaFijo == mapaFijo)
                     {
                         vinculo = anterior;
                         anteriores.Remove(bone);
                     }
-                    CargarReferenciaMontaje(vinculo);
+                    if (mapaFijo == null) CargarReferenciaMontaje(vinculo);
                     vinculos.Add(bone, vinculo);
                     huesosTransform[bone] = t;
                     sensoresExitosos++;
@@ -251,6 +256,9 @@ public class ControladorHuesosMoCap : MonoBehaviour
     {
         rotacion = default;
         conMontaje = vinculo.offset.HasValue && datos.muestraCruda;
+        if (vinculo.mapaFijo != null)
+            return datos.orientacionEnEjesDelSensor is Quaternion sinMapa && NormalizarRotacion(sinMapa, out rotacion);
+
         return conMontaje
             ? datos.orientacionFija.HasValue && NormalizarRotacion(datos.orientacionFija.Value, out rotacion)
             : NormalizarRotacion(new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw), out rotacion);
@@ -316,7 +324,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
         }
 
         // Auto-calibración automática 0.5 segundos después de que los datos comiencen a fluir
-        if (!autocalibradoInicial && HaySensoresActivos())
+        if (CatalogoMontajeFijo == null && !autocalibradoInicial && HaySensoresActivos())
         {
             if (tiempoPrimerDato == 0f) tiempoPrimerDato = Time.time;
             if (Time.time - tiempoPrimerDato > 0.5f)
@@ -425,17 +433,10 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 Quaternion qRelCongelada = ultimasRotacionesRelativasEstables[bone];
                 Quaternion relativeRotCongelada = transform.rotation * qRelCongelada * Quaternion.Inverse(transform.rotation);
                 Quaternion rotCandidataCongelada = relativeRotCongelada * rotOriginalGlobal;
-                Quaternion rotRestringidaCongelada = AplicarRestriccionAnatomica(bone, rotCandidataCongelada);
-                rotacionesObjetivoEstables[bone] = rotRestringidaCongelada;
-                if (huesosTransform.TryGetValue(bone, out Transform tDepInmovil) && tDepInmovil != null)
-                {
-                    tDepInmovil.rotation = rotRestringidaCongelada;
-                }
+                rotEstableActual = AplicarRestriccionAnatomica(bone, rotCandidataCongelada);
+                rotacionesObjetivoEstables[bone] = rotEstableActual;
             }
-            else if (huesosTransform.TryGetValue(bone, out Transform tInmovil) && tInmovil != null)
-            {
-                tInmovil.rotation = rotEstableActual;
-            }
+            MostrarRotacionHueso(bone, rotEstableActual, suavizar: vinculo.mapaFijo != null);
             return;
         }
 
@@ -444,6 +445,8 @@ public class ControladorHuesosMoCap : MonoBehaviour
         Quaternion qRelLocal = vinculo.usandoMontaje
             ? rawSensorRot * vinculo.offset.Value * Quaternion.Inverse(vinculo.huesoReferencia)
             : Quaternion.Inverse(sensorRotCalibracion[bone]) * rawSensorRot;
+        if (vinculo.mapaFijo != null)
+            qRelLocal = Conexion.AplicarMapaFijo(qRelLocal, vinculo.mapaFijo).normalized;
 
         // Mantener qRelLocal siempre en el hemisferio canónico positivo (w >= 0, arco corto <= 180°)
         if (qRelLocal.w < 0f)
@@ -456,16 +459,16 @@ public class ControladorHuesosMoCap : MonoBehaviour
         Quaternion rotSensorCandidata = relativeRotGlobal * rotOriginalGlobal;
 
         // 5. Aplicar restricciones anatómicas y biomecánicas estrictas (rodillas, codos, caderas)
-        Quaternion rotSensorRestringida = AplicarRestriccionAnatomica(bone, rotSensorCandidata);
-
-        // 6. Rotación final validada por los límites biomecánicos humanos
-        Quaternion rotacionFinal = rotSensorRestringida;
+        Quaternion rotacionFinal = AplicarRestriccionAnatomica(bone, rotSensorCandidata);
         rotacionesObjetivoEstables[bone] = rotacionFinal;
+        MostrarRotacionHueso(bone, rotacionFinal, suavizar: true);
+    }
 
-        // 7. Representación en vivo sobre el modelo 3D sin retraso ni acumulación temporal:
+    private void MostrarRotacionHueso(HumanBodyBones bone, Quaternion rotacionFinal, bool suavizar)
+    {
         if (huesosTransform.TryGetValue(bone, out Transform tActual) && tActual != null)
         {
-            if (sensibilidadFiltro >= 85.0f)
+            if (!suavizar || sensibilidadFiltro >= 85.0f)
             {
                 tActual.rotation = rotacionFinal;
             }
@@ -484,7 +487,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
         return new Quaternion(0f, q.y / mag, 0f, q.w / mag);
     }
 
-    internal enum EstadoMontaje { Guardado, SinSenal, SinReposo, Temporal, SinOrientacion }
+    internal enum EstadoMontaje { Guardado, SinSenal, SinReposo, Temporal, SinOrientacion, Centrado }
 
     public void CalibrarTPose() => CalibrarMontaje();
 
@@ -507,19 +510,27 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 continue;
             }
 
+            if (datos.muestraCruda && !sistemaConexion.HayQuietudParaMontaje(vinculo.mac))
+            {
+                resultado.Add((vinculo.nombre, EstadoMontaje.SinReposo));
+                Debug.Log($"[MOCAP T-pose] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
+                continue;
+            }
+
+            if (vinculo.mapaFijo != null)
+            {
+                bool centrado = TryRotacionParaPose(vinculo, datos, out Quaternion rotacion, out _);
+                if (centrado) CentrarReferencia(entry.Key, datos, rotacion);
+                resultado.Add((vinculo.nombre, centrado ? EstadoMontaje.Centrado : EstadoMontaje.SinOrientacion));
+                continue;
+            }
+
             if (!datos.muestraCruda)
             {
                 bool temporal = CalibrarReferenciaLegacy(entry.Key, datos);
                 recalibrarLegacy |= temporal;
                 resultado.Add((vinculo.nombre, temporal ? EstadoMontaje.Temporal : EstadoMontaje.SinOrientacion));
                 Debug.Log($"[MOCAP T-pose] {etiqueta}: {(temporal ? "calibración temporal legacy" : "cuaternión inválido")}; referencia persistente conservada.");
-                continue;
-            }
-
-            if (!sistemaConexion.HayQuietudParaMontaje(vinculo.mac))
-            {
-                resultado.Add((vinculo.nombre, EstadoMontaje.SinReposo));
-                Debug.Log($"[MOCAP T-pose] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
                 continue;
             }
 
@@ -552,10 +563,15 @@ public class ControladorHuesosMoCap : MonoBehaviour
         if (!NormalizarRotacion(new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw), out Quaternion rawRot))
             return false;
 
-        LimpiarEstadoHueso(bone);
-        sensorRotCalibracion[bone] = rawRot;
-        sensorAccelCalibracion[bone] = new Vector3(datos.ax, datos.ay, datos.az);
+        CentrarReferencia(bone, datos, rawRot);
         return true;
+    }
+
+    private void CentrarReferencia(HumanBodyBones bone, IMUData datos, Quaternion orientacion)
+    {
+        LimpiarEstadoHueso(bone);
+        sensorRotCalibracion[bone] = orientacion;
+        sensorAccelCalibracion[bone] = new Vector3(datos.ax, datos.ay, datos.az);
     }
 
     private void AutocalibrarTPose()

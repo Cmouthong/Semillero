@@ -11,6 +11,7 @@ internal static partial class CompositorMoCap
 
         internal TMP_Text resumenPreparacion, ayudaPreparacion, etiquetaIniciar, estadoPreparacion, etiquetaVerSinSenal;
         internal TMP_Text senal, estadoPuertoCaptura, ayudaSenal, tituloToma, resultadoMontaje, estadoSesion;
+        internal TMP_Text ayudaMontaje, ayudaEjes;
         internal Button verSinSenal, reintentarCaptura, grabar, descartarCsv, calibrar, prepararEjes;
         internal Button reintentarPreparacion, reiniciarCaptura, cancelarEjes, Comparar;
         internal TMP_Dropdown puertos;
@@ -112,7 +113,7 @@ internal static partial class CompositorMoCap
             var montaje = Caja(controlesCaptura, "Montaje de sensores", 0, 200, 156, 196, Superficie, 12);
             panelMontaje = montaje;
             calibrar = NuevoBoton(montaje, "Calibrar montaje (C)", 8, 8, 140, 28, Tinta, Texto);
-            Rotulo(montaje, "Ayuda de montaje", "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.",
+            ayudaMontaje = Rotulo(montaje, "Ayuda de montaje", "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.",
                 8, 39, 140, 54, 12, Secundario, alineacion: TextAlignmentOptions.TopLeft);
             Linea(montaje, 8, 94, 140, Secundario);
             resultadoMontaje = Rotulo(montaje, "Resultado de montaje", "", 8, 101, 140, 90, 12, Secundario,
@@ -212,7 +213,7 @@ internal static partial class CompositorMoCap
             titulo.text = "Ajustar ejes";
             Tipografia(titulo, 34, Texto, titulo: true);
             AjustarTitulo(titulo, 34);
-            Rotulo(hoja, "Ayuda de ejes", "Edita un segmento o aplica un mapa a todos. Los cambios solo se usan al guardar.",
+            ayudaEjes = Rotulo(hoja, "Ayuda de ejes", "Edita un segmento o aplica un mapa a todos. Los cambios solo se usan al guardar.",
                 20, 58, 520, 22, 14, Secundario);
             Linea(hoja, 20, 90, 520, Accion);
             Rotulo(hoja, "Rótulo de ejes globales", "Mapa global", 20, 110, 174, 33, 17, Texto);

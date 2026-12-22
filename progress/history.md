@@ -393,3 +393,19 @@
 
 - Tres bajadas dirigidas y la vertical de reposo permiten estimar una alineación por sesión. El banco de Unity verificó gestos reservados, rotaciones compuestas y rechazos, con H-069 y H-005 en verde. [Informe](impl_H-071.md) · [Revisión aprobada](review_H-071.md).
 - Un gesto mal etiquetado puede producir un ajuste coherente. H-072 debe verificar un gesto reservado antes de activarlo en Captura.
+
+## 2026-12-20 - Ejes físicos del nodo #2 (H-070)
+
+- Dos rondas de seis caras y tres giros distinguieron los tres canales y confirmaron sus signos con el nodo #2 y el receptor en COM5. El orden real de cada fase se cotejó con la gravedad de las mesetas; los tramos recortados se excluyeron. [Informe](impl_H-070.md) · [Revisión aprobada](review_H-070.md).
+
+## 2026-12-21 - Prioridad de pruebas con montaje estándar
+
+- El equipo suspendió el [piloto H-072](../docs/plan-calibracion-funcional.md#piloto-y-decisión) y acordó priorizar la colocación repetible y el inicio con los brazos relajados. El [plan H-077 a H-082](../docs/plan-captura-simple.md) separa la recuperación de la compilación, el primer brazo, la continuidad de la toma, la extensión corporal y la prueba autónoma.
+
+## 2026-12-21 - Base local de Captura recuperada (H-077)
+
+- El grabador restaurado coincide con `origin/main`. Se conservó el borrador de H-080 y pasaron la compilación, la toma simulada, la relectura y la revisión independiente. Un preflight verde no detectó la firma incompatible. Para cambios de Unity, compilar en copia aislada antes de dar por buena la edición. [Informe](impl_H-077.md) · [Revisión](review_H-077.md).
+
+## 2026-12-21 - Montaje fijo en Captura (H-078)
+
+- Cierre tras prueba real con el nodo 2 y aprobación independiente. El CSV de regresión cruza 180° con un mapa repetido y verifica que se mantenga la misma base durante toda la secuencia. Primera grabación de movimiento y postura relajada pendientes en H-079. [Informe](impl_H-078.md) · [Revisión](review_H-078.md).
