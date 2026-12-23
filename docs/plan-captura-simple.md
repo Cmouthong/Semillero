@@ -45,16 +45,18 @@ Resultados: [implementación H-078](../progress/impl_H-078.md) y [revisión inde
 
 ## H-079. Guardar la primera toma del brazo derecho
 
-- [ ] Confirmar H-078 integrada y los archivos de H-079.
-- [ ] T05. Asignar solo el nodo 2, `5C:CF:7F:12:85:17`, a `Brazo Derecho`. Aplicar el mapa del segmento, no uno ligado a la MAC.
-- [ ] T06. Tomar como referencia la postura de pie, brazos abajo y palmas hacia los muslos. Mantener los segmentos ausentes en postura neutra relativa al padre. El antebrazo debe acompañar al brazo.
-- [ ] T07. Hacer equivalentes **Centrar postura** y la tecla `C`. Repetir el centrado sin modificar mapas ni asignaciones.
-- [ ] T08. Proporcionar sensibilidad predeterminada ajustable. Comprobar que cambiarla modifica la respuesta sin invertir el movimiento ni alterar el mapa.
-- [ ] T09. Con firmware normal, elevar el brazo al costado, elevarlo al frente y girarlo sobre su eje. Volver al reposo tras cada gesto y guardar la toma. No exigir postura en T, edición manual de ejes, IA ni calibración guiada.
-- [ ] Unitarias. Comprobar el mapa, la neutralidad local de los ausentes y la equivalencia de ambos controles de centrado.
-- [ ] En vivo. Reabrir el CSV real de T09. Contrastar el gesto y el avatar mediante observación registrada o vídeo autorizado. Anotar plano, sentido, amplitud aproximada, retorno y respuesta a pequeños temblores. Verificar que los segmentos sin nodo acompañan al padre.
-- [ ] Rendimiento. Medir un módulo durante centrado y grabación.
-- [ ] Revisión del operador. Validar la toma y los controles antes de ampliar el banco.
+- [x] Confirmar H-078 integrada y los archivos de H-079.
+- [x] T05. Asignar solo el nodo 2, `5C:CF:7F:12:85:17`, a `Brazo Derecho`. Aplicar el mapa del segmento, no uno ligado a la MAC.
+- [x] T06. Tomar como referencia la postura de pie, brazos abajo y palmas hacia los muslos. Mantener los segmentos ausentes en postura neutra relativa al padre. El antebrazo debe acompañar al brazo.
+- [x] T07. Hacer equivalentes **Centrar postura** y la tecla `C`. Repetir el centrado sin modificar mapas ni asignaciones.
+- [x] T08. Proporcionar sensibilidad predeterminada ajustable. Comprobar que cambiarla modifica la respuesta sin invertir el movimiento ni alterar el mapa.
+- [x] T09. Con firmware normal, elevar el brazo al costado, elevarlo al frente y girarlo sobre su eje. Volver al reposo tras cada gesto y guardar la toma. No exigir postura en T, edición manual de ejes, IA ni calibración guiada.
+- [x] Unitarias. Comprobar el mapa, la neutralidad local de los ausentes y la equivalencia de ambos controles de centrado.
+- [x] En vivo. Reabrir el CSV real de T09. Contrastar el gesto y el avatar mediante observación registrada o vídeo autorizado. Anotar plano, sentido, amplitud aproximada, retorno y respuesta a pequeños temblores. Verificar que los segmentos sin nodo acompañan al padre.
+- [x] Rendimiento. Medir un módulo durante centrado y grabación.
+- [x] Revisión del operador. Validar la toma y los controles antes de ampliar el banco.
+
+Resultados y límites de la toma, el centrado y las pruebas de sensibilidad: [implementación H-079](../progress/impl_H-079.md#toma-física-con-el-ajuste).
 
 ## H-080. Conservar la toma ante pérdidas de señal
 

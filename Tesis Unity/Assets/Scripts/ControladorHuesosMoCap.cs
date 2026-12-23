@@ -24,6 +24,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
         public Quaternion huesoReferencia;
         public Quaternion? offset;
         public bool usandoMontaje;
+        public Quaternion? centroFijo;
     }
 
     [System.Serializable]
@@ -38,7 +39,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
     private Quaternion rotacionAvatarInicial;
     // Diccionario para guardar la referencia al Transform del hueso en el modelo
     private Dictionary<HumanBodyBones, Transform> huesosTransform = new Dictionary<HumanBodyBones, Transform>();
-    // Guardar la rotación original perfecta del modelo en T-Pose
+    // Referencia del avatar: postura de pie en Captura y T-pose en el modo legado.
     private Dictionary<HumanBodyBones, Quaternion> rotacionesInicialesTPose = new Dictionary<HumanBodyBones, Quaternion>();
     private Dictionary<HumanBodyBones, Vector3> posicionesInicialesTPose = new Dictionary<HumanBodyBones, Vector3>();
     private Dictionary<HumanBodyBones, Quaternion> rotacionesLocalesInicialesTPose = new Dictionary<HumanBodyBones, Quaternion>();
@@ -95,7 +96,14 @@ public class ControladorHuesosMoCap : MonoBehaviour
         }
 
         rotacionAvatarInicial = transform.rotation;
-        // Guardar la T-Pose perfecta original del modelo antes de que los sensores la deformen (Espacio Global)
+        if (CatalogoMontajeFijo != null)
+        {
+            RelajarBrazo(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+                HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftIndexProximal, HumanBodyBones.LeftLittleProximal, -1f);
+            RelajarBrazo(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+                HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightIndexProximal, HumanBodyBones.RightLittleProximal, 1f);
+        }
+
         foreach (HumanBodyBones bone in System.Enum.GetValues(typeof(HumanBodyBones)))
         {
             if (bone != HumanBodyBones.LastBone)
@@ -121,6 +129,30 @@ public class ControladorHuesosMoCap : MonoBehaviour
             superposicionExistente.mostrarBotonUI = false;
             superposicionExistente.enabled = false;
         }
+    }
+
+    private void RelajarBrazo(HumanBodyBones brazo, HumanBodyBones codo, HumanBodyBones mano,
+        HumanBodyBones dedoMedio, HumanBodyBones indice, HumanBodyBones menique, float lado)
+    {
+        Transform hombro = animator.GetBoneTransform(brazo);
+        Transform antebrazo = animator.GetBoneTransform(codo);
+        if (hombro == null || antebrazo == null) return;
+
+        // Dejar holgura entre los brazos y el torso sin imponer los ejes locales del FBX.
+        Vector3 direccion = -transform.up + lado * 0.12f * transform.right;
+        hombro.rotation = Quaternion.FromToRotation(antebrazo.position - hombro.position, direccion) * hombro.rotation;
+
+        Transform muneca = animator.GetBoneTransform(mano);
+        Transform centroPalma = animator.GetBoneTransform(dedoMedio);
+        Transform baseIndice = animator.GetBoneTransform(indice);
+        Transform baseMenique = animator.GetBoneTransform(menique);
+        if (muneca == null || centroPalma == null || baseIndice == null || baseMenique == null) return;
+
+        Vector3 ejeMano = (centroPalma.position - muneca.position).normalized;
+        Vector3 normalPalma = lado * Vector3.Cross(ejeMano, baseIndice.position - baseMenique.position);
+        Vector3 haciaMuslo = Vector3.ProjectOnPlane(-lado * transform.right, ejeMano);
+        float giroMuneca = Vector3.SignedAngle(normalPalma, haciaMuslo, ejeMano);
+        muneca.rotation = Quaternion.AngleAxis(giroMuneca, ejeMano) * muneca.rotation;
     }
 
     [ContextMenu("Recargar Configuración")]
@@ -350,9 +382,16 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 if (ObtenerMuestraActual(vinculo, out IMUData datos) &&
                     TryRotacionParaPose(vinculo, datos, out Quaternion rotacion, out bool conMontaje))
                 {
-                    if (vinculo.usandoMontaje != conMontaje) LimpiarEstadoHueso(bone);
-                    vinculo.usandoMontaje = conMontaje;
-                    ActualizarRotacionHueso(bone, datos, rotacion, vinculo);
+                    if (vinculo.mapaFijo != null)
+                    {
+                        ActualizarPoseFija(bone, rotacion, vinculo);
+                    }
+                    else
+                    {
+                        if (vinculo.usandoMontaje != conMontaje) LimpiarEstadoHueso(bone);
+                        vinculo.usandoMontaje = conMontaje;
+                        ActualizarRotacionHueso(bone, datos, rotacion, vinculo);
+                    }
                     datosValidos = true;
                 }
             }
@@ -361,7 +400,13 @@ public class ControladorHuesosMoCap : MonoBehaviour
             {
                 // Al volver en reposo se debe calcular el objetivo desde la primera muestra fija nueva.
                 if (vinculo != null && vinculo.usandoMontaje) ultimasRotacionesSensorEstables.Remove(bone);
-                if (EsHuesoDependiente(bone))
+                if (CatalogoMontajeFijo != null)
+                {
+                    if (huesosTransform.TryGetValue(bone, out Transform hueso) &&
+                        rotacionesLocalesInicialesTPose.TryGetValue(bone, out Quaternion neutra))
+                        hueso.localRotation = neutra;
+                }
+                else if (EsHuesoDependiente(bone))
                 {
                     SeguirPadreRigidamente(bone);
                 }
@@ -377,6 +422,24 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 }
             }
         }
+    }
+
+    private void ActualizarPoseFija(HumanBodyBones bone, Quaternion orientacion, VinculoSensor vinculo)
+    {
+        Transform hueso = huesosTransform[bone];
+        vinculo.centroFijo ??= orientacion;
+        Quaternion giroSensor = Quaternion.Inverse(vinculo.centroFijo.Value) * orientacion;
+        Quaternion giroAvatar = Conexion.AplicarMapaFijo(giroSensor, vinculo.mapaFijo).normalized;
+        Quaternion rotacionRaiz = transform.rotation;
+        Quaternion objetivo = rotacionRaiz * giroAvatar *
+            (Quaternion.Inverse(rotacionAvatarInicial) * rotacionesInicialesTPose[bone]);
+        objetivo = AplicarRestriccionAnatomica(bone, objetivo);
+
+        // Suavizar la pose para cualquier giro, sin un umbral de movimiento por fotograma.
+        float amortiguamiento = 1f - sensibilidadFiltro / 100f;
+        float semivida = 0.035f * amortiguamiento * amortiguamiento;
+        float avance = semivida == 0f ? 1f : 1f - Mathf.Pow(0.5f, Time.deltaTime / semivida);
+        hueso.rotation = Quaternion.Slerp(hueso.rotation, objetivo, avance);
     }
 
     void ActualizarRotacionHueso(HumanBodyBones bone, IMUData datos, Quaternion rawSensorRot, VinculoSensor vinculo)
@@ -436,7 +499,7 @@ public class ControladorHuesosMoCap : MonoBehaviour
                 rotEstableActual = AplicarRestriccionAnatomica(bone, rotCandidataCongelada);
                 rotacionesObjetivoEstables[bone] = rotEstableActual;
             }
-            MostrarRotacionHueso(bone, rotEstableActual, suavizar: vinculo.mapaFijo != null);
+            MostrarRotacionHueso(bone, rotEstableActual, suavizar: false);
             return;
         }
 
@@ -445,9 +508,6 @@ public class ControladorHuesosMoCap : MonoBehaviour
         Quaternion qRelLocal = vinculo.usandoMontaje
             ? rawSensorRot * vinculo.offset.Value * Quaternion.Inverse(vinculo.huesoReferencia)
             : Quaternion.Inverse(sensorRotCalibracion[bone]) * rawSensorRot;
-        if (vinculo.mapaFijo != null)
-            qRelLocal = Conexion.AplicarMapaFijo(qRelLocal, vinculo.mapaFijo).normalized;
-
         // Mantener qRelLocal siempre en el hemisferio canónico positivo (w >= 0, arco corto <= 180°)
         if (qRelLocal.w < 0f)
         {
@@ -506,21 +566,25 @@ public class ControladorHuesosMoCap : MonoBehaviour
             if (!ObtenerMuestraActual(vinculo, out IMUData datos))
             {
                 resultado.Add((vinculo.nombre, EstadoMontaje.SinSenal));
-                Debug.Log($"[MOCAP T-pose] {etiqueta}: sin muestra reciente; referencia conservada.");
+                Debug.Log($"[MOCAP] {etiqueta}: sin muestra reciente; referencia conservada.");
                 continue;
             }
 
             if (datos.muestraCruda && !sistemaConexion.HayQuietudParaMontaje(vinculo.mac))
             {
                 resultado.Add((vinculo.nombre, EstadoMontaje.SinReposo));
-                Debug.Log($"[MOCAP T-pose] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
+                Debug.Log($"[MOCAP] {etiqueta}: falta una ventana reciente y estable de reposo con gravedad válida; referencia conservada.");
                 continue;
             }
 
             if (vinculo.mapaFijo != null)
             {
                 bool centrado = TryRotacionParaPose(vinculo, datos, out Quaternion rotacion, out _);
-                if (centrado) CentrarReferencia(entry.Key, datos, rotacion);
+                if (centrado)
+                {
+                    vinculo.centroFijo = rotacion;
+                    angulosArticularesFiltrados.Remove(entry.Key);
+                }
                 resultado.Add((vinculo.nombre, centrado ? EstadoMontaje.Centrado : EstadoMontaje.SinOrientacion));
                 continue;
             }
@@ -791,10 +855,14 @@ public class ControladorHuesosMoCap : MonoBehaviour
         Vector3 dirBrazoWorld = (boneCodo == HumanBodyBones.LeftLowerArm) ? -transform.right : transform.right;
         dirPadreLocal[boneCodo] = (Quaternion.Inverse(rotBrazoTPose) * dirBrazoWorld).normalized;
 
-        Vector3 dirAntebrazoWorld = dirBrazoWorld;
-        dirHuesoLocal[boneCodo] = (Quaternion.Inverse(rotCodoTPose) * dirAntebrazoWorld).normalized;
-
         Vector3 axisWorld = (boneCodo == HumanBodyBones.LeftLowerArm) ? transform.up : -transform.up;
+        Vector3 dirAntebrazoWorld = dirBrazoWorld;
+        if (CatalogoMontajeFijo != null && posicionesInicialesTPose.TryGetValue(boneMano, out Vector3 muneca))
+        {
+            dirAntebrazoWorld = (muneca - posicionesInicialesTPose[boneCodo]).normalized;
+            axisWorld = Vector3.Cross(dirAntebrazoWorld, transform.forward).normalized;
+        }
+        dirHuesoLocal[boneCodo] = (Quaternion.Inverse(rotCodoTPose) * dirAntebrazoWorld).normalized;
 
         ejesHingeCodoLocal[boneCodo] = (Quaternion.Inverse(rotCodoTPose) * axisWorld).normalized;
         ejeHingePadreLocal[boneCodo] = (Quaternion.Inverse(rotBrazoTPose) * axisWorld).normalized;

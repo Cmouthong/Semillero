@@ -1,5 +1,6 @@
 # Sesión actual
 
+- **H-079 cerrada localmente (R2).** En COM3 con el nodo 2, el operador confirmó el centrado de pie con botón y C y el seguimiento de la elevación lateral, frontal y giro axial. Se reabrió el CSV de 53,5 s (3.079 filas) y otra toma confirmó el sentido de los giros pequeños. Pasaron la regresión H-005, el contrato CSV y el rendimiento (p95 +0,098 %). [Informe](impl_H-079.md) · [Revisión aprobada](review_H-079.md). H-080 sigue después de integrar H-079.
 - **H-077 cerrada localmente (R2).** El borrador H-080 quedó respaldado. `GrabadorDatosCSV.cs` coincide con `origin/main`. Pasaron compilación, toma simulada, relectura en Unity aislado y revisión independiente. [Informe y auditoría](impl_H-077.md) · [Revisión](review_H-077.md).
 - **H-078 cerrada (R2).** Pasaron los bancos manual/perfil, CSV, centrado, H-005 y rendimiento. Captura recibió 602 tramas en diez segundos por COM5 con el nodo 2 montado; el operador confirmó la entrada directa. [Informe](impl_H-078.md) · [Revisión](review_H-078.md). Siguiente entrega: H-079.
 

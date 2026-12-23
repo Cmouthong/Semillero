@@ -464,7 +464,7 @@ public static partial class VerificarPerfilEjercicio
         string[] variantes = { "Press banca inclinado", "Press de hombros de pie", "Peso muerto", "Flexión de prueba" };
         if (indice == variantes.Length)
         {
-            VerificarMontajeFijo(ProbarBanca);
+            VerificarMontajeFijo(() => VerificarBrazoDerecho(ProbarBanca));
             return;
         }
 
@@ -867,7 +867,7 @@ public static partial class VerificarPerfilEjercicio
     {
         Exigir(File.Exists(ruta) && ruta.Contains("Proyecto MoCap"), "No se escribió la sesión en la ruta con espacios.");
         var video = Buscar<GrabadorVideoMoCap>();
-        var calibrar = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
+        var calibrar = GameObject.Find("Centrar postura (C)").GetComponent<Button>();
         var resultadoMontaje = TextoInicio("Resultado de montaje");
         string antes = resultadoMontaje.text;
         // Ejercita la espera real del grabador con un proceso sin vídeo ni acceso a sensores.
@@ -1463,28 +1463,34 @@ public static partial class VerificarPerfilEjercicio
             "El mapa manual no se restauró al reabrir Captura.");
         Pulsar("GuardarCambiosEIniciar");
         var conexion = Buscar<Conexion>();
+        var grabador = Buscar<GrabadorDatosCSV>();
+        var registrarFrame = typeof(GrabadorDatosCSV).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
         InyectarTrama(conexion, MacManual);
-        Pulsar("ToggleGrabacion");
-        Siguiente(Captura, () =>
+        GrabarMuestra();
+        EsperarEnCaptura(() => !grabador.Ocupado, () =>
+        {
+            string telemetria = grabador.RutaSesionGuardada;
+            Exigir(File.Exists(telemetria) && File.ReadLines(telemetria).First() ==
+                "Tiempo(s),Cadera_EulerX(deg),Cadera_EulerY(deg),Cadera_EulerZ(deg)" &&
+                !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Solo telemetría"),
+                "Un solo sensor debe guardar telemetría sin inventar ángulos ni ofrecer Comparar.");
+            InyectarTrama(conexion, MacManual);
+            InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Muslo Izquierdo").MacAddress);
+            GrabarMuestra();
+            GuardarConAngulo();
+        }, "guardado de telemetría manual");
+
+        void GrabarMuestra()
         {
             Pulsar("ToggleGrabacion");
-            EsperarEnCaptura(() => !Buscar<GrabadorDatosCSV>().Ocupado, () =>
-            {
-                string telemetria = Buscar<GrabadorDatosCSV>().RutaSesionGuardada;
-                Exigir(File.Exists(telemetria) && File.ReadLines(telemetria).First() ==
-                    "Tiempo(s),Cadera_EulerX(deg),Cadera_EulerY(deg),Cadera_EulerZ(deg)" &&
-                    !CompararCaptura().isActiveAndEnabled && TextoGuardado().Contains("Solo telemetría"),
-                    "Un solo sensor debe guardar telemetría sin inventar ángulos ni ofrecer Comparar.");
-                InyectarTrama(conexion, MacManual);
-                InyectarTrama(conexion, conexion.configuracionSensores.ObtenerSensorPorNombre("Muslo Izquierdo").MacAddress);
-                Pulsar("ToggleGrabacion");
-                Siguiente(Captura, GuardarConAngulo);
-            }, "guardado de telemetría manual");
-        });
+            Exigir(grabador.estaGrabando, "No se inició la captura de la lectura manual.");
+            // La prueba comprueba el CSV de una muestra, sin depender de la pausa entre fotogramas del Editor.
+            registrarFrame.Invoke(grabador, null);
+            Pulsar("ToggleGrabacion");
+        }
 
         void GuardarConAngulo()
         {
-            Pulsar("ToggleGrabacion");
             EsperarEnCaptura(() => !Buscar<GrabadorDatosCSV>().Ocupado, () =>
             {
                 string rutaManual = Buscar<GrabadorDatosCSV>().RutaSesionGuardada;

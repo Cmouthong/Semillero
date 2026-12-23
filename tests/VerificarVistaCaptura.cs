@@ -671,7 +671,7 @@ public static partial class VerificarPerfilEjercicio
 
     private static void ProbarMontajeOverlay(Action continuar)
     {
-        var boton = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
+        var boton = GameObject.Find("Centrar postura (C)").GetComponent<Button>();
         var resultado = TextoInicio("Resultado de montaje");
         var conexion = Buscar<Conexion>();
         var slot = conexion.configuracionSensores.ObtenerSensorPorNombre("Cadera");
@@ -935,7 +935,7 @@ public static partial class VerificarPerfilEjercicio
                 ProbarDetalleSensor(ContinuarSinTeclado);
                 return;
             }
-            var calibrar = GameObject.Find("Calibrar montaje (C)").GetComponent<Button>();
+            var calibrar = GameObject.Find("Centrar postura (C)").GetComponent<Button>();
             var resultado = TextoInicio("Resultado de montaje");
             string anterior = resultado.text;
             Exigir(!calibrar.interactable, "Calibrar montaje siguió habilitado durante la grabación.");

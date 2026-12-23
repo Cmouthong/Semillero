@@ -160,6 +160,7 @@ public static class H005CapturaEditor
                 PlayerPrefs.Save();
             }
             ComprobarRechazoLegacy();
+            if (!recuperar) ComprobarQuietudCapturaFija();
             Debug.Log($"[H005] PASS {(recuperar ? "recuperar" : "guardar")}");
             EditorApplication.Exit(0);
         }
@@ -256,6 +257,68 @@ public static class H005CapturaEditor
 
     private static bool HayQuietud() => (bool)conexion.GetType().GetMethod("HayQuietudParaMontaje", Privado)
         .Invoke(conexion, new object[] { Mac });
+
+    private static void ComprobarQuietudCapturaFija()
+    {
+        var modoFijo = typeof(Conexion).GetProperty("UsaMontajeFijo", Privado);
+        Vector3 gravity = Vector3.up;
+        Vector3 inclinacionModerada = Quaternion.AngleAxis(1.4f, Vector3.forward) * gravity;
+        Vector3 inclinacionExcesiva = Quaternion.AngleAxis(2.5f, Vector3.forward) * gravity;
+        var casos = new (string nombre, Vector3 otraGravedad, float giroA, float giroB, float? picoFinal, bool quietoEnCaptura)[]
+        {
+            ("sesgo de giro 0,487 °/s", gravity, 0.487f, 0.487f, null, true),
+            ("oscilación de 1,8 °/s RMS", gravity, 1.8f, -1.8f, null, true),
+            ("pico de 3,8 °/s", gravity, 0f, 0f, 3.8f, true),
+            ("variación de gravedad de 1,4°", inclinacionModerada, 0f, 0f, null, true),
+            ("giro sostenido de 1 °/s", gravity, 1f, 1f, null, false),
+            ("oscilación de 3,5 °/s RMS", gravity, 3.5f, -3.5f, null, false),
+            ("pico de 7 °/s", gravity, 0f, 0f, 7f, false),
+            ("variación de gravedad de 2,5°", inclinacionExcesiva, 0f, 0f, null, false),
+            ("gravedad fuera de rango", 1.22f * gravity, 0f, 0f, null, false)
+        };
+
+        foreach (bool fijo in new[] { false, true })
+        {
+            modoFijo.SetValue(conexion, fijo);
+            Ventana(gravity, 0f, 0f, null);
+            Exigir(HayQuietud(), $"reposo sin ruido elegible en {(fijo ? "Captura fija" : "H-005")}");
+            foreach (var caso in casos)
+            {
+                Ventana(caso.otraGravedad, caso.giroA, caso.giroB, caso.picoFinal);
+                Exigir(HayQuietud() == (fijo && caso.quietoEnCaptura),
+                    $"{(fijo ? "Captura fija" : "H-005")}: decisión esperada con {caso.nombre}");
+            }
+        }
+
+        foreach (float sensibilidad in new[] { 1f, 100f })
+        {
+            conexion.CambiarSensibilidad(sensibilidad);
+            Ventana(inclinacionModerada, 0.487f, 0.487f, 3.8f);
+            Exigir(HayQuietud(), $"Captura fija acepta reposo moderado con sensibilidad {sensibilidad}%");
+        }
+        modoFijo.SetValue(conexion, false);
+        Debug.Log("[H-079] PASS quietud fija y legado");
+
+        void Ventana(Vector3 otraGravedad, float giroA, float giroB, float? picoFinal)
+        {
+            Call(conexion, "ReiniciarRecepcion");
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            int indice = 0;
+            do
+            {
+                bool alterna = indice++ % 2 != 0;
+                timestamp += 17;
+                EnviarTrama(timestamp, alterna ? otraGravedad : gravity, (alterna ? giroB : giroA) * gravity);
+                Thread.Sleep(16);
+            } while (reloj.Elapsed.TotalSeconds < 0.80);
+            if (picoFinal.HasValue)
+            {
+                Exigir(HayQuietud(), "ventana elegible antes del pico de giro");
+                timestamp += 17;
+                EnviarTrama(timestamp, gravity, picoFinal.Value * gravity);
+            }
+        }
+    }
 
     private static void ReproducirDiagnostico()
     {

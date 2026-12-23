@@ -409,3 +409,8 @@
 ## 2026-12-21 - Montaje fijo en Captura (H-078)
 
 - Cierre tras prueba real con el nodo 2 y aprobación independiente. El CSV de regresión cruza 180° con un mapa repetido y verifica que se mantenga la misma base durante toda la secuencia. Primera grabación de movimiento y postura relajada pendientes en H-079. [Informe](impl_H-078.md) · [Revisión](review_H-078.md).
+
+## 2026-12-23 - Primera toma del brazo derecho desde reposo (H-079)
+
+- El nodo 2 en COM3 centró el avatar de pie con los brazos relajados y grabó la elevación lateral, la frontal y el giro axial. Se recuperaron 3.079 filas en 53,5 s. El operador confirmó el sentido de los giros pequeños en una segunda toma. El antebrazo siguió al brazo sin sensor propio. Pasaron rendimiento (+0,098 % de p95), H-005 y revisión independiente.
+- El reposo en mesa no reprodujo los rechazos con el nodo puesto. Registrar la ventana exacta que recibe **Centrar postura** permitió ajustar el detector de Captura y conservar la política estricta del montaje persistente. [Informe](impl_H-079.md) · [Revisión](review_H-079.md).

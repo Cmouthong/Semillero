@@ -15,7 +15,7 @@ Inicio → Historial → Filtrar por perfil → Consultar sesiones por fecha →
 | Historial | Sesiones locales por fecha, incluidas las que aún no tienen análisis | Filtrar por perfil y contrastar similitud, repeticiones y rango de movimiento | Al volver se conserva la selección de Inicio. Consultar el historial no modifica CSV, diagnósticos ni gráficas. |
 | Preparar captura | Ejercicio, puerto guardado, puertos detectados, estado del enlace y sensores | Guardar e iniciar / Continuar con N de M | Reintentar puerto conserva las ediciones; MAC y ejes se guardan por perfil o en modo manual. |
 | Ajustar ejes | Mapas de telemetría por segmento y mapa global, desde Preparación o Captura | Guardar ejes y volver / Cancelar | Cancelar descarta el borrador local; ambas acciones devuelven el foco a Ajustar ejes en la vista de origen. |
-| Captura | Avatar, señal, ayuda y resultado del centrado, estado de grabación | Centrar en T (C) / Iniciar o detener grabación | El avatar usa el mismo mapa fijo por segmento en manual y con perfil. Centrar es opcional y solo ajusta la orientación de la sesión. |
+| Captura | Avatar, señal, ayuda y resultado del centrado, estado de grabación | Centrar postura (C) / Iniciar o detener grabación | El avatar usa el mismo mapa fijo por segmento en manual y con perfil. Centrar es opcional y solo ajusta la orientación de la sesión. |
 | Guía angular de Captura | Objetivos configurados por articulación y fase, con el estado de señal de cada lectura | **Ángulos (F9)** → **Elegir fase**, si el perfil tiene objetivos | La guía no cambia el perfil, la calibración ni el CSV. |
 | Sesión guardada | Nombre del CSV y confirmación de guardado, dentro de Captura | Comparar esta sesión | Ruta de esa captura y perfil con el que se creó. |
 | Comparación | Referencia y sesión evaluada, estado del análisis y avisos por fila | Iniciar comparación / Cancelar análisis | Ambos CSV y su procedencia al cancelar, corregir un error o volver desde Resultados. |
@@ -101,7 +101,7 @@ Debajo de las cifras se leen la duración y la procedencia de cada CSV. Si el an
 
 ## Ayuda junto a la acción (H-025)
 
-Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia el borrador de ejes de telemetría. El [mapa fijo del avatar](presets.md#montaje-físico-estándar) se aplica al abrir Captura. Si necesitas recentrar, ponte en T con señal, quédate inmóvil y pulsa **Centrar en T (C)**. El resultado indica cuántos segmentos se centraron para la sesión y por qué se rechazaron los demás.
+Preparación indica dónde identificar el COM del receptor y qué poner en cada fila de sensores. **Aplicar a todos** cambia el borrador de ejes de telemetría. El [mapa fijo del avatar](presets.md#montaje-físico-estándar) se aplica al abrir Captura. Con señal, ponte de pie con los brazos abajo y las palmas hacia los muslos, quédate inmóvil y pulsa **Centrar postura** o **C** con el foco fuera de los campos de edición. El resultado indica cuántos segmentos se centraron para la sesión y por qué se rechazaron los demás. La sensibilidad empieza en 50 %; en los controles de la vista del avatar puedes reducirla para suavizar la respuesta o subirla para reducir el retardo.
 
 ## Probar sin sensores (H-046)
 

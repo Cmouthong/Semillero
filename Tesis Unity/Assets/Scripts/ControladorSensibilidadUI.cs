@@ -3,13 +3,12 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Control de UI para ajustar la sensibilidad (BetaBase) del Filtro Madgwick en tiempo real.
-/// Permite calibrar qué tan rápido corrige el avatar su inclinación con el acelerómetro o si responde con giroscopio puro.
+/// Control de UI para ajustar la respuesta del avatar y la zona muerta de la telemetría.
 /// </summary>
 public class ControladorSensibilidadUI : MonoBehaviour
 {
     [Header("Referencias UI")]
-    [Tooltip("El Slider UI para ajustar la sensibilidad Madgwick")]
+    [Tooltip("Ajusta cuánto suaviza el avatar los movimientos")]
     public Slider sliderSensibilidad;
 
     [Tooltip("Texto (TMP_Text) que muestra el valor numérico actual de la sensibilidad")]
@@ -54,8 +53,7 @@ public class ControladorSensibilidadUI : MonoBehaviour
             sliderSensibilidad.minValue = 1f;
             sliderSensibilidad.maxValue = 100f;
 
-            // Iniciar por defecto en 50 (Umbral de zona muerta de giroscopio a 50 deg/s)
-            sliderSensibilidad.value = 50f;
+            sliderSensibilidad.SetValueWithoutNotify(conexionSistema != null ? conexionSistema.sensibilidadGlobal : 50f);
 
             sliderSensibilidad.onValueChanged.RemoveListener(OnSliderValChanged);
             sliderSensibilidad.onValueChanged.AddListener(OnSliderValChanged);
@@ -117,9 +115,6 @@ public class ControladorSensibilidadUI : MonoBehaviour
 
     private void OnSliderValChanged(float val)
     {
-        // El valor del slider (1 a 100) representa la sensibilidad de movimiento:
-        // 100% = Máxima sensibilidad (responde a todo movimiento, umbral 0)
-        // Entre menor sea el porcentaje, menor sensibilidad (filtra micromovimientos e imperceptibles)
         string textoDisplay = $"Sensibilidad: {(int)val}%";
 
         if (textoSensibilidadTMP != null)
@@ -135,9 +130,9 @@ public class ControladorSensibilidadUI : MonoBehaviour
         if (conexionSistema != null)
         {
             conexionSistema.CambiarSensibilidad(val);
+            return;
         }
 
-        // Sincronizar directamente con el controlador cinemático para eliminar micro-movimientos y temblores
         ControladorHuesosMoCap mocap = FindAnyObjectByType<ControladorHuesosMoCap>();
         if (mocap != null)
         {
