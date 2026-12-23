@@ -156,6 +156,12 @@ public class Conexion : MonoBehaviour
     private const float MaximoGiroMedio = 0.35f;
     private const float MaximoGiroRms = 1.25f;
     private const float MaximoPicoGiro = 3f;
+    private const float MinimaSimilitudGravedad = 0.9998f; // ≈1,1°
+    // Centrar Captura exige estabilidad del operador; H-005 guarda un montaje persistente.
+    private const float MaximoGiroMedioCaptura = 0.75f;
+    private const float MaximoGiroRmsCaptura = 3f;
+    private const float MaximoPicoGiroCaptura = 6f;
+    private const float MinimaSimilitudGravedadCaptura = 0.999390827f; // cos(2°)
     private readonly Dictionary<string, EstadoMontaje> estadosMontaje = new Dictionary<string, EstadoMontaje>();
     internal int SesionOrientacion { get; private set; }
     private Dictionary<string, float> ultimoTiempoTrama = new Dictionary<string, float>();
@@ -564,10 +570,11 @@ public class Conexion : MonoBehaviour
         float gravedad = magnitud > 100f ? 1000f : magnitud > 4f ? 9.81f : 1f;
         Vector3 accelUnity = new Vector3(datos.ax, datos.az, datos.ay) / magnitud;
         Vector3 giro = new Vector3(datos.gx, datos.gy, datos.gz);
+        float maximoPico = UsaMontajeFijo ? MaximoPicoGiroCaptura : MaximoPicoGiro;
         if (ahora - estado.ultimaMuestra > MaximoIntervaloMuestra) estado.quietud.Clear();
         estado.ultimaMuestra = ahora;
         if (datos.orientacionFija is Quaternion fija &&
-            giro.sqrMagnitude <= MaximoPicoGiro * MaximoPicoGiro &&
+            giro.sqrMagnitude <= maximoPico * maximoPico &&
             Mathf.Abs(magnitud - gravedad) <= 0.08f * gravedad &&
             Vector3.Dot(fija * accelUnity, Vector3.up) >= 0.9986f) // ≈ 3° respecto a la gravedad del filtro
         {
@@ -591,17 +598,20 @@ public class Conexion : MonoBehaviour
 
         // El promedio vectorial detecta giro coherente; el RMS impide que mucha agitación se cancele.
         Vector3 gravedadInicial = estado.quietud.Peek().gravedad;
+        float minimaSimilitud = UsaMontajeFijo ? MinimaSimilitudGravedadCaptura : MinimaSimilitudGravedad;
+        float maximoGiroMedio = UsaMontajeFijo ? MaximoGiroMedioCaptura : MaximoGiroMedio;
+        float maximoGiroRms = UsaMontajeFijo ? MaximoGiroRmsCaptura : MaximoGiroRms;
         Vector3 sumaGiro = Vector3.zero;
         float sumaCuadrados = 0f;
         foreach (var muestra in estado.quietud)
         {
-            if (Vector3.Dot(muestra.gravedad, gravedadInicial) < 0.9998f) return false; // ≈ 1.1°
+            if (Vector3.Dot(muestra.gravedad, gravedadInicial) < minimaSimilitud) return false;
             sumaGiro += muestra.gyro;
             sumaCuadrados += muestra.gyro.sqrMagnitude;
         }
         int total = estado.quietud.Count;
-        return sumaGiro.sqrMagnitude <= MaximoGiroMedio * MaximoGiroMedio * total * total &&
-            sumaCuadrados <= MaximoGiroRms * MaximoGiroRms * total;
+        return sumaGiro.sqrMagnitude <= maximoGiroMedio * maximoGiroMedio * total * total &&
+            sumaCuadrados <= maximoGiroRms * maximoGiroRms * total;
     }
 
     private void FusionarLecturaCruda(IMUData datos, uint? timestamp)
@@ -640,10 +650,16 @@ public class Conexion : MonoBehaviour
 
     internal static Quaternion AplicarMapaFijo(Quaternion giro, SensorSlot segmento) =>
         MapearCuaternion(giro,
-            string.IsNullOrEmpty(segmento.mapX) ? SensorSlot.EjeXPredeterminado : segmento.mapX,
-            string.IsNullOrEmpty(segmento.mapY) ? SensorSlot.EjeYPredeterminado : segmento.mapY,
-            string.IsNullOrEmpty(segmento.mapZ) ? SensorSlot.EjeZPredeterminado : segmento.mapZ,
-            string.IsNullOrEmpty(segmento.mapW) ? SensorSlot.EjeWPredeterminado : segmento.mapW);
+            EjeDeMontaje(segmento.mapaFijoX, segmento.mapX, SensorSlot.EjeXPredeterminado),
+            EjeDeMontaje(segmento.mapaFijoY, segmento.mapY, SensorSlot.EjeYPredeterminado),
+            EjeDeMontaje(segmento.mapaFijoZ, segmento.mapZ, SensorSlot.EjeZPredeterminado),
+            EjeDeMontaje(null, segmento.mapW, SensorSlot.EjeWPredeterminado));
+
+    private static string EjeDeMontaje(string ejeFijo, string ejeCatalogo, string ejePredeterminado)
+    {
+        if (!string.IsNullOrEmpty(ejeFijo)) return ejeFijo;
+        return string.IsNullOrEmpty(ejeCatalogo) ? ejePredeterminado : ejeCatalogo;
+    }
 
     private static int ComponenteDelEje(string eje) => eje?.Trim().ToLowerInvariant() switch
     {

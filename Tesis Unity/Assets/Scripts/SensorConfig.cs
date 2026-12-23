@@ -20,6 +20,11 @@ public class SensorSlot
     public string mapZ = EjeZPredeterminado;
     public string mapW = EjeWPredeterminado;
 
+    [Header("Mapa fijo del avatar (vacío: usa el mapa del catálogo)")]
+    public string mapaFijoX;
+    public string mapaFijoY;
+    public string mapaFijoZ;
+
     internal const string EjeXPredeterminado = "x";
     internal const string EjeYPredeterminado = "z";
     internal const string EjeZPredeterminado = "-y";

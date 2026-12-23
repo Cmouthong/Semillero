@@ -74,9 +74,9 @@ Coloca los módulos de pie, con los brazos relajados y las palmas hacia los musl
 
 **Primera prueba: brazo derecho, nodo 2.** Con el brazo caído, el módulo morado queda hacia atrás y el ESP hacia delante. En el brazo izquierdo quedan al revés. No gires la placa para que ambos lados parezcan iguales. Marca la correa junto a la antena. Toma una foto de referencia por zona.
 
-Para el ensayo corporal pendiente, comprueba una elevación lateral y otra al frente, a una altura cómoda. Observa si el codo del avatar sigue el lado y el sentido y vuelve al costado. Si se desplazó la placa, recolócala. Si la placa quedó fija y el gesto sale invertido o en otro plano, registra el resultado para revisar el mapa fijo de ese lado. Captura abre directamente desde Preparación. **Centrar en T (C)** es opcional y dura la sesión de orientación; las referencias guardadas por versiones anteriores no intervienen en el montaje fijo.
+En **Configuración manual**, asigna el número `2` (o `5C:CF:7F:12:85:17`) a **Brazo Derecho** y deja vacías las demás filas antes de guardar. Comprueba la señal en Captura y, en la postura de montaje, pulsa **Centrar postura** o **C** sin moverte. El centrado dura la sesión de orientación. Graba una elevación lateral, otra al frente y un giro sobre el eje del brazo, a una altura cómoda y regresando al reposo entre cada gesto. Observa plano, sentido, amplitud, retorno y si el antebrazo y la mano acompañan al brazo. Si se desplazó la placa, recolócala y vuelve a centrar.
 
-Estas posiciones son el estándar propuesto para placas iguales a la fotografiada. El cotejo de etiquetas y canales identifica caras del nodo 2 en mesa. Quedan pendientes la comprobación del montaje corporal y la validación de los mapas por zona. La postura inicial de pie para el avatar se aborda en H-079.
+Estas posiciones son el estándar propuesto para placas iguales a la fotografiada. El cotejo de etiquetas y canales identifica caras del nodo 2 en mesa. El mapa de **Brazo Derecho** corresponde a esa colocación (`+X` del sensor hacia delante, `+Y` arriba y `+Z` a la derecha) y está comprobado con tramas sintéticas; la validación anatómica corresponde a la toma física. El mapa de pose depende del segmento. El catálogo de presets manuales de telemetría conserva sus ejes.
 
 ## Comandos
 

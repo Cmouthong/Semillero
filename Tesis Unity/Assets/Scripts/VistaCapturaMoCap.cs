@@ -85,12 +85,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
 
         var captura = (RectTransform)paneles.panelCapturaDatos.transform;
         Ui.Captura(captura, ejercicio, condicion, reiniciar, listaCaptura, sensibilidad, valorSensibilidad,
-            ejesCaptura, grabador.textoBotonGrabacion);
-        if (montajeFijo)
-        {
-            Ui.calibrar.GetComponentInChildren<TMP_Text>().text = "Centrar en T (C)";
-            Ui.ayudaMontaje.text = "Para centrar: brazos en cruz (T) y sin moverte.";
-        }
+            ejesCaptura, grabador.textoBotonGrabacion, montajeFijo);
         Ui.vistasAvatar.frente.onClick.AddListener(camara.VistaFrente);
         Ui.vistasAvatar.atras.onClick.AddListener(camara.VistaAtras);
         Ui.vistasAvatar.izquierda.onClick.AddListener(camara.VistaIzquierda);

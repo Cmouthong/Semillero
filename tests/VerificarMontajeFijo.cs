@@ -71,10 +71,10 @@ public static partial class VerificarPerfilEjercicio
                 (caso != 2 || slot.mapX == "-y") &&
                 (caso < 3 || (slot.mapX == "invalido" && slot.mapY == "-z")),
                 "No se aplicaron la asignación y los mapas editables de control.");
-            Exigir(GameObject.Find("Calibrar montaje (C)").GetComponent<Button>().interactable,
+            Exigir(GameObject.Find("Centrar postura (C)").GetComponent<Button>().interactable,
                 "Captura no abrió con sus controles ordinarios.");
             conexion.CambiarSensibilidad(100);
-            Quaternion posturaT = brazo.rotation;
+            Quaternion posturaNeutra = brazo.rotation;
             uint timestamp = 1000;
             var medidas = new Quaternion[4];
             Muestra(0);
@@ -86,10 +86,10 @@ public static partial class VerificarPerfilEjercicio
             for (int i = 0; i < 24; i++) Muestra(-90);
             medidas[3] = brazo.rotation;
             float giro = Quaternion.Angle(medidas[0], medidas[2]);
-            Exigir(giro > 30f && Quaternion.Angle(medidas[0], posturaT) < 0.1f &&
-                Quaternion.Angle(medidas[3], posturaT) < 0.15f, $"La trayectoria no salió de T y volvió: {giro:F2}°.");
+            Exigir(giro > 30f && Quaternion.Angle(medidas[0], posturaNeutra) < 0.1f &&
+                Quaternion.Angle(medidas[3], posturaNeutra) < 0.15f, $"La trayectoria no salió de la postura neutra y volvió: {giro:F2}°.");
             Vector3 eje = avatar.transform.TransformDirection(caso == 4 ? Vector3.right : Vector3.down);
-            var esperada = Quaternion.AngleAxis(24 * 0.016f * 90, eje) * posturaT;
+            var esperada = Quaternion.AngleAxis(24 * 0.016f * 90, eje) * posturaNeutra;
             Exigir(Quaternion.Angle(medidas[2], esperada) < 0.3f,
                 $"El mapa del catálogo no dio el eje, sentido y amplitud esperados (caso {caso}).");
 
@@ -108,7 +108,7 @@ public static partial class VerificarPerfilEjercicio
                 if (caso == 0)
                 {
                     MuestraCuaternion("0", "1", 90);
-                    Exigir(Quaternion.Angle(brazo.rotation, posturaT) > 179f, "El avatar perdió la media vuelta del cuaternión legado.");
+                    Exigir(Quaternion.Angle(brazo.rotation, posturaNeutra) > 179f, "El avatar perdió la media vuelta del cuaternión legado.");
                     poseMediaVuelta = brazo.rotation;
                     MuestraCuaternion("0.98480775", "0.17364818", 90);
                     var paneles = Buscar<Controlador_paneles>();
@@ -144,7 +144,7 @@ public static partial class VerificarPerfilEjercicio
             }
 
             for (int i = 0; i < 24; i++) Muestra(90);
-            Exigir(Quaternion.Angle(brazo.rotation, posturaT) > 30f, "No hubo giro antes de centrar.");
+            Exigir(Quaternion.Angle(brazo.rotation, posturaNeutra) > 30f, "No hubo giro antes de centrar.");
             var quietud = typeof(Conexion).GetMethod("HayQuietudParaMontaje", BindingFlags.Instance | BindingFlags.NonPublic);
             double limiteQuietud = Time.realtimeSinceStartupAsDouble + 8;
             paso = EsperarQuietud;
@@ -238,7 +238,7 @@ public static partial class VerificarPerfilEjercicio
                         float distanciaEnReposo = Quaternion.Angle(brazo.rotation, objetivo);
                         Exigir(distanciaEnGiro > 1f && distanciaEnReposo > 0.2f && distanciaEnReposo < distanciaEnGiro,
                             $"La pose no continuó interpolándose al parar: {distanciaEnGiro:F2}° → {distanciaEnReposo:F2}°.");
-                        for (int i = 0; i < 4; i++) MuestraCuaternion("0.98480775", "0.17364818", 0);
+                        for (int i = 0; i < 20; i++) MuestraCuaternion("0.98480775", "0.17364818", 0);
                         Exigir(Quaternion.Angle(brazo.rotation, objetivo) < 0.15f, "La pose no llegó al objetivo en reposo.");
                     }
                     finally
@@ -259,13 +259,13 @@ public static partial class VerificarPerfilEjercicio
                     paso = EsperarQuietud;
                     return;
                 }
-                GameObject.Find("Calibrar montaje (C)").GetComponent<Button>().onClick.Invoke();
+                GameObject.Find("Centrar postura (C)").GetComponent<Button>().onClick.Invoke();
                 Siguiente(Captura, () =>
                 {
-                    Exigir(Quaternion.Angle(brazo.rotation, posturaT) < 0.1f &&
+                    Exigir(Quaternion.Angle(brazo.rotation, posturaNeutra) < 0.1f &&
                         PlayerPrefs.GetString(ClaveMontaje) == MontajeDePrueba &&
                         TextoInicio("Resultado de montaje").text.Contains("Centrado en esta sesión: 1/"),
-                        "C no volvió a T sin modificar la referencia histórica.");
+                        "El botón no volvió a la postura neutra sin modificar la referencia histórica.");
                     Salir();
                 });
             }
@@ -289,7 +289,7 @@ public static partial class VerificarPerfilEjercicio
                 PlayerPrefs.DeleteKey(mapaManualX);
                 PlayerPrefs.DeleteKey(mapaPerfilX);
                 PlayerPrefs.DeleteKey(mapaPerfilY);
-                string centrado = OmitirMontaje ? "" : " y centrado en T";
+                string centrado = OmitirMontaje ? "" : " y centrado de postura";
                 Debug.Log("[H-078] PASS mapa fijo manual/perfil, referencia conservada" + centrado);
                 Siguiente(Menu, continuar);
             });

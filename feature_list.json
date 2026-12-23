@@ -1091,8 +1091,8 @@
       "title": "Captura simple: grabar el brazo derecho desde una postura relajada",
       "area": "integration",
       "priority": 1,
-      "status": "pending",
-      "notes": "T05 a T09. Requiere H-078. Primer hito físico obligatorio antes de ampliar a otros segmentos.",
+      "status": "done",
+      "notes": "T05 a T09 verificadas: nodo 2, centrado con botón y C, toma real reabierta, giros pequeños confirmados y revisión independiente aprobada.",
       "refs": ["docs/plan-captura-simple.md", "docs/presets.md", "GLOSSARY.md"],
       "acceptance": [
         "Con un módulo en Brazo Derecho, iniciar de pie con brazos al costado y palmas hacia los muslos. Centrar postura con botón o C sin editar ejes ni exigir T. Conservar el mapa al repetir.",

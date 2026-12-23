@@ -82,7 +82,7 @@ internal static partial class CompositorMoCap
 
         internal void Captura(RectTransform panel, string ejercicio, string condicion, Button reiniciar,
             ScrollRect listaCaptura, Slider sensibilidad, TMP_Text valorSensibilidad, Button ejesCaptura,
-            TMP_Text textoBotonGrabacion)
+            TMP_Text textoBotonGrabacion, bool montajeFijo)
         {
             panel.GetComponent<Image>().enabled = false;
 
@@ -112,8 +112,11 @@ internal static partial class CompositorMoCap
 
             var montaje = Caja(controlesCaptura, "Montaje de sensores", 0, 200, 156, 196, Superficie, 12);
             panelMontaje = montaje;
-            calibrar = NuevoBoton(montaje, "Calibrar montaje (C)", 8, 8, 140, 28, Tinta, Texto);
-            ayudaMontaje = Rotulo(montaje, "Ayuda de montaje", "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.",
+            calibrar = NuevoBoton(montaje, montajeFijo ? "Centrar postura (C)" : "Calibrar montaje (C)",
+                8, 8, 140, 28, Tinta, Texto);
+            string instrucciones = montajeFijo ? "De pie, brazos abajo.\nPalmas hacia los muslos.\nMantente inmóvil."
+                : "Comprueba la señal.\nBrazos en cruz (T-pose).\nMantente inmóvil.";
+            ayudaMontaje = Rotulo(montaje, "Ayuda de montaje", instrucciones,
                 8, 39, 140, 54, 12, Secundario, alineacion: TextAlignmentOptions.TopLeft);
             Linea(montaje, 8, 94, 140, Secundario);
             resultadoMontaje = Rotulo(montaje, "Resultado de montaje", "", 8, 101, 140, 90, 12, Secundario,

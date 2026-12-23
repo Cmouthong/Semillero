@@ -44,6 +44,9 @@ MonoBehaviour:
   - Nombre: Brazo Derecho
     MacAddress: 84:CC:A8:12:34:55
     HuesoAsociado: 14
+    mapaFijoX: z
+    mapaFijoY: y
+    mapaFijoZ: -x
   - Nombre: Antebrazo Derecho
     MacAddress: 84:CC:A8:12:34:56
     HuesoAsociado: 16
