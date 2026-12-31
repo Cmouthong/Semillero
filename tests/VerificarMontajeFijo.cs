@@ -167,7 +167,6 @@ public static partial class VerificarPerfilEjercicio
             {
                 var grabador = Buscar<GrabadorDatosCSV>();
                 var grabarFrame = typeof(GrabadorDatosCSV).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
-                MuestraCuaternion("0.0008726645", "0.9999996", 90);
                 grabador.IniciarGrabacion();
                 Exigir(grabador.estaGrabando, "No se inició la toma con el mapa de ejes repetidos.");
                 var paneles = Buscar<Controlador_paneles>();
@@ -175,6 +174,7 @@ public static partial class VerificarPerfilEjercicio
                 Exigir(!paneles.panelDeCambioEjes.activeInHierarchy, "Se permitió abrir Ajustar ejes durante la toma.");
 
                 // Cada muestra llega a un fotograma del grabador sin depender del ritmo del Editor.
+                MuestraCuaternion("0.0008726645", "0.9999996", 90);
                 grabarFrame.Invoke(grabador, null);
                 MuestraCuaternion("0", "1", 90);
                 grabarFrame.Invoke(grabador, null);
@@ -191,14 +191,12 @@ public static partial class VerificarPerfilEjercicio
                     var filas = File.ReadAllLines(ruta);
                     var columnas = filas[0].Split(',');
                     int x = Array.IndexOf(columnas, "Brazo_Izquierdo_EulerX(deg)");
-                    Exigir(x >= 0 && filas.Length == 4, "El CSV no contiene las tres muestras de Euler del brazo.");
-                    var euler = filas.Skip(1).Select(fila =>
-                    {
-                        var valores = fila.Split(',');
-                        return new Vector3(float.Parse(valores[x], CultureInfo.InvariantCulture),
+                    Exigir(x >= 0, "Faltan las columnas de Euler del brazo.");
+                    var euler = filas.Skip(1).Select(fila => fila.Split(',')).Where(valores => valores[x] != "")
+                        .Select(valores => new Vector3(float.Parse(valores[x], CultureInfo.InvariantCulture),
                             float.Parse(valores[x + 1], CultureInfo.InvariantCulture),
-                            float.Parse(valores[x + 2], CultureInfo.InvariantCulture));
-                    }).ToArray();
+                            float.Parse(valores[x + 2], CultureInfo.InvariantCulture))).ToArray();
+                    Exigir(euler.Length == 3, "El CSV no contiene exactamente las tres muestras de Euler del brazo.");
                     for (int i = 0; i < euler.Length; i++)
                     {
                         var esperada = Quaternion.AngleAxis(-179.9f - 0.1f * i, Vector3.right);
@@ -215,6 +213,8 @@ public static partial class VerificarPerfilEjercicio
                     File.Move(ruta, Path.Combine(evidencia, Path.GetFileName(ruta)));
                     string diagnostico = Path.ChangeExtension(ruta, ".diagnostico.json");
                     File.Move(diagnostico, Path.Combine(evidencia, Path.GetFileName(diagnostico)));
+                    string continuidad = RutaContinuidad(ruta);
+                    File.Move(continuidad, Path.Combine(evidencia, Path.GetFileName(continuidad)));
                     Debug.Log("[H-078] Euler continuos cerca y en 180° con mapa repetido.");
                     Salir();
                 }, "publicación del CSV de media vuelta");

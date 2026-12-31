@@ -111,7 +111,15 @@ public static class VerificarHistorial
                 "Tiempo(s),Codo_Der(deg),nota\n0,30,\"sin cerrar\n",
                 "Codo_Der(deg),nota\n30,\"texto\"extra\n", "Codo_Der(deg)\n\"1,2\"\n",
                 "Tiempo(s),desconocida\n0,10\n", "Tiempo(s)\n0\n", "Tiempo(s),Sensor_EulerX(deg)\n0,roto\n",
-                "Tiempo(s),Sensor_EulerX(deg),Sensor_EulerX(deg)\n0,roto,20\n" })
+                 "Tiempo(s),Sensor_EulerX(deg),Sensor_EulerX(deg)\n0,roto,20\n",
+                 "Tiempo(s),Codo_Der(deg),S_EulerX(deg),ContinuidadV1\nextra,0,10,0,1\n",
+                 "Tiempo(s),Codo_Der(deg),S_EulerX(deg),ContinuidadV1\n0,10,roto,1\n",
+                 "Tiempo(s),Codo_Der(deg),S_EulerX(deg),ContinuidadV1\n0,10,0,1\"extra\n",
+                 "Tiempo(s),Codo_Der(deg),ContinuidadV1,nota,nota\n0,10,1,a,b\n",
+                 "Codo_Der(deg),S_EulerX(deg),ContinuidadV1\n10,0,1\n",
+                 "Tiempo(s),Codo_Der(deg),ContinuidadV1\n-0.1,10,1\n",
+                 "Tiempo(s),Codo_Der(deg),IdContinuidad,ContinuidadV1\n0,10,1234567890abcdef1234567890abcdef,1\n" +
+                 "1,20,0234567890abcdef1234567890abcdef,1\n" })
             {
                 File.WriteAllText(ruta, corrupto);
                 for (int lectura = 0; lectura < 2; lectura++)
@@ -142,6 +150,8 @@ public static class VerificarHistorial
             File.WriteAllText(Path.Combine(registros, "parcial.csv"),
                 "Codo_Izq(deg),Codo_Der(deg),Sensor_EulerX(deg),SinCargaExterna\n10,,texto,1\n40\n");
             File.WriteAllText(Path.Combine(registros, "telemetria.csv"), "Tiempo(s),Sensor_EulerX(deg)\n0,10\n2,20\n");
+            File.WriteAllText(Path.Combine(registros, "continuidad.csv"),
+                "Tiempo(s),Codo_Izq(deg),Sensor_EulerX(deg),ContinuidadV1\n0,,,1\n0.5,50,,1\n1,,20,1\n2,,,1\n");
             File.WriteAllText(Path.Combine(registros, "comillas.csv"), "Tiempo(s),Codo_Izq(deg)\n0,\"10\"\n17,\"40\"\n");
             File.WriteAllText(Path.Combine(registros, "multilinea.csv"),
                 "\uFEFF\r\n  \r\n\"Tiempo(s)\",\"nota, libre\",\"Codo_Izq(deg)\",\"SinCargaExterna\"\r\n" +
@@ -153,6 +163,8 @@ public static class VerificarHistorial
             File.WriteAllText(Path.Combine(registros, "retroceso.csv"),
                 "Tiempo(s),Codo_Izq(deg),SinCargaExterna\n4,30,1\n3,35,1\n");
             var compatibles = Leer();
+            if (compatibles.Single(f => f.Csv == "continuidad.csv").Duracion != 2)
+                Fallar("Historial no leyó las celdas vacías de ContinuidadV1.");
             var comillas = compatibles.Single(f => f.Csv == "comillas.csv");
             var multilinea = compatibles.Single(f => f.Csv == "multilinea.csv");
             var retroceso = compatibles.Single(f => f.Csv == "retroceso.csv");

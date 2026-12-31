@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Collections.Concurrent;
+using System.Reflection;
 using System.Threading;
 
 // Solo se compila en la copia del banco de perfiles.
@@ -17,4 +19,15 @@ public static class DiagnosticoSerieSimulado
     }
 
     public static void ReiniciarRecepcion(Conexion conexion) => conexion.ReiniciarRecepcion();
+
+    public static bool EsperarEnCola(Conexion conexion, string texto)
+    {
+        var lectura = typeof(Conexion).GetField("lectura", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(conexion);
+        var cola = (ConcurrentQueue<(string Texto, long Llegada)>)lectura.GetType().GetField("lineas").GetValue(lectura);
+        return SpinWait.SpinUntil(() => cola.Any(linea => linea.Texto == texto), 1000);
+    }
+
+    public static long DescartesPorCierre(Conexion conexion) => conexion.MarcarDiagnostico().Descartes.lineasAlCerrar;
+    public static long DescartesPorSaturacion(Conexion conexion) => conexion.MarcarDiagnostico().Descartes.lineasPorSaturacion;
 }

@@ -4,106 +4,77 @@ public static class VerificarContinuidadToma
 {
     public static void Ejecutar()
     {
-        VerificarPausa();
-        VerificarBrecha();
-        VerificarPerdidaDeOrientacion();
-        VerificarPerdidaSelectiva();
-        VerificarPerdidaSimultanea();
-        VerificarEmpate();
-        const string resultado = "[H-037] PASS continuidad de la toma sin escena";
+        var brazo = new ContinuidadToma();
+        var cadera = new ContinuidadToma();
+        Exigir(!brazo.TieneSenal(0), "No hay lecturas vigentes antes de la primera entrega.");
+        Exigir(!brazo.Recibir(0.125, 100), "Una demora inicial breve no activa el aviso.");
+        Exigir(brazo.Huecos[0] == (0d, 0.125), "La demora inicial queda delimitada.");
+        Exigir(brazo.TieneSenal(0.374999) && !brazo.TieneSenal(0.375), "Límite exacto de vigencia.");
+        cadera.Recibir(0, 100);
+        for (int i = 1; i <= 4; i++) cadera.Recibir(i * 0.125, (uint)(100 + i * 125));
+        Exigir(brazo.Recibir(0.5, 475) && brazo.Huecos[1] == (0.125, 0.5),
+            "La recuperación delimita la pérdida selectiva.");
+        Exigir(cadera.Huecos.Count == 0 && cadera.TieneSenal(0.5), "El otro módulo siguió entregando.");
+        brazo.Cerrar(0.75);
+        cadera.Recibir(0.625, 725);
+        cadera.Cerrar(0.75);
+        Exigir(brazo.Huecos[2] == (0.5, 0.75) && cadera.Huecos.Count == 0, "Cierra solo la pérdida pendiente.");
+        var ausente = new ContinuidadToma();
+        ausente.Cerrar(0.75);
+        Exigir(ausente.Huecos[0] == (0d, 0.75), "Un módulo que nunca llegó cubre la ventana completa.");
+
+        var lote = new ContinuidadToma();
+        lote.Recibir(0.5, uint.MaxValue - 124);
+        Exigir(lote.Recibir(0.5, 125) && lote.CortesReceptor[0] == (0.5, 0.5, uint.MaxValue - 124, 125u),
+            "Dos tramas del mismo bloque conservan el corte observado por el reloj del receptor, incluido wrap.");
+        Exigir(lote.Huecos.Count == 1 && lote.Huecos[0] == (0d, 0.5), "El corte de receptor no inventa tiempos de PC.");
+        Exigir(!lote.Recibir(0.51, 120), "El retroceso del reloj no inventa un corte.");
+
+        var agrupado = new ContinuidadToma();
+        agrupado.Recibir(0.10, 100);
+        agrupado.Recibir(1.35, 700);
+        agrupado.Recibir(1.35, 1300);
+        agrupado.Recibir(1.35, 1900);
+        Exigir(agrupado.Huecos.Count == 2 && agrupado.Huecos[0] == (0d, 0.10) &&
+            agrupado.Huecos[1] == (0.10, 1.35) && agrupado.CortesReceptor.Count == 3 &&
+            agrupado.CortesReceptor[2] == (1.35, 1.35, 1300u, 1900u),
+            "Los intervalos de otro lote no pueden cubrir una entrega ya observada a 0.10 s.");
+        agrupado.Recibir(1.36, 80000, epoca: 1);
+        Exigir(agrupado.CortesReceptor.Count == 3, "No se resta el reloj del receptor a través de una reapertura.");
+
+        var registro = new RegistroLecturaToma(100, 1000);
+        registro.Registrar("previa", 99, 0);
+        registro.Registrar("primera", 100, 0);
+        registro.Sondear(140);
+        registro.OmitirPose("primera", 100, "saturacion");
+        registro.Sondear(510);
+        registro.Registrar("pendiente", 600, 0);
+        registro.OmitirPose("pendiente", 600, "pendiente_al_detener");
+        registro.Cerrar(600);
+        registro.Registrar("posterior", 601, 0);
+        Exigir(registro.Lineas.Count == 2 && registro.Lineas[0].Texto == "primera" &&
+            registro.Lineas[1].Texto == "pendiente" && registro.OmitidasPose.Count == 2 &&
+            registro.SinLectura.Count == 1 && registro.SinLectura[0] == (140L, 510L),
+            "El cierre debe conservar las líneas admitidas, incluso si la cola de pose no las entregó.");
+        Exigir(registro.HuboSondeoContinuo(100, 140) && registro.HuboSondeoContinuo(510, 600) &&
+            !registro.HuboSondeoContinuo(139, 141) && !registro.HuboSondeoContinuo(300, 400),
+            "Una pérdida no se atribuye al módulo si su intervalo coincide con un corte de lectura.");
+
+        var registroConSaturacion = new RegistroLecturaToma(0, 1000);
+        registroConSaturacion.Sondear(150);
+        registroConSaturacion.Registrar("módulo activo", 150, 1);
+        registroConSaturacion.OmitirPose("módulo activo", 150, "saturacion");
+        registroConSaturacion.Sondear(300);
+        Exigir(!registroConSaturacion.HuboCorteModulo(0, 300, 1, texto => texto == "módulo activo") &&
+            registroConSaturacion.HuboCorteModulo(0, 300, 1, texto => texto == "módulo interrumpido"),
+            "La saturación de pose no puede ocultar una entrega intermedia ni simular un corte de módulo.");
+
+        const string resultado = "[H-080] PASS continuidad de la toma sin escena";
 #if UNITY_EDITOR
         UnityEngine.Debug.Log(resultado);
 #else
         Console.WriteLine(resultado);
 #endif
-    }
-
-#if !UNITY_EDITOR
-    public static void Main() => Ejecutar();
-#endif
-
-    private static void VerificarPausa()
-    {
-        double antesDelLimite = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(0.25) - 1);
-        var continua = new ContinuidadToma(antesDelLimite, 0.0);
-        Exigir(!continua.HayPausa, "El double inmediatamente anterior a 250 ms no es pausa.");
-        ExigirContinua(continua);
-
-        var pausa = new ContinuidadToma(1048576.25, 1048576.0);
-        Exigir(pausa.HayPausa, "Una pausa de 250 ms exactos interrumpe la toma.");
-        pausa.RegistrarUltimaMuestraEnPausa(12.5f);
-        pausa.RegistrarUltimaMuestraEnPausa(12.25f);
-        pausa.RegistrarUltimaMuestraEnPausa(12.375f);
-        ExigirCorte(pausa, "Pausa en la captura", 12.25f);
-    }
-
-    private static void VerificarBrecha()
-    {
-        float antesDelLimite = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(0.25f) - 1);
-        var continua = new ContinuidadToma(0.125, 0.0);
-        Exigir(continua.RevisarSensor("Pecho", 0f, true, antesDelLimite, false),
-            "El float inmediatamente anterior a 250 ms permite avanzar la lectura.");
-        ExigirContinua(continua);
-
-        var corta = new ContinuidadToma(0.125, 0.0);
-        Exigir(!corta.RevisarSensor("Pecho", 2f, true, 2.25f, false),
-            "Una lectura vigente tras una brecha de 250 ms no puede avanzar.");
-        ExigirCorte(corta, "Falta: Pecho", 2f);
-
-        var sinOrientacion = new ContinuidadToma(0.125, 0.0);
-        Exigir(!sinOrientacion.RevisarSensor("Pecho", 2f, true, 2.25f, true),
-            "Una lectura sin orientación tras una brecha tampoco puede avanzar.");
-        ExigirCorte(sinOrientacion, "Falta: Pecho", 2f);
-    }
-
-    private static void VerificarPerdidaDeOrientacion()
-    {
-        var revision = new ContinuidadToma(1.125, 1.0);
-        Exigir(!revision.RevisarSensor("Cadera", 2f, true, 2.125f, true),
-            "Sin orientación no se acepta una lectura vigente.");
-        ExigirCorte(revision, "Sin orientación: Cadera", 2f);
-    }
-
-    private static void VerificarPerdidaSelectiva()
-    {
-        var revision = new ContinuidadToma(1.125, 1.0);
-        Exigir(revision.RevisarSensor("Cadera", 2f, true, 2.125f, false),
-            "Un sensor válido previo a la pérdida avanza su lectura.");
-        Exigir(!revision.RevisarSensor("Pecho", 2.125f, false, 2.125f, false),
-            "Un sensor sin lectura vigente no avanza.");
-        Exigir(revision.RevisarSensor("Muslo Izquierdo", 2.125f, true, 2.25f, false),
-            "Un sensor válido posterior a la pérdida también avanza su lectura.");
-        ExigirCorte(revision, "Falta: Pecho", 2.125f);
-    }
-
-    private static void VerificarPerdidaSimultanea()
-    {
-        var revision = new ContinuidadToma(1.125, 1.0);
-        Exigir(!revision.RevisarSensor("Pecho", 2.125f, false, 2.125f, false), "Pecho sin lectura.");
-        Exigir(!revision.RevisarSensor("Cadera", 2f, true, 2.125f, true), "Cadera sin orientación.");
-        Exigir(!revision.RevisarSensor("Brazo Derecho", 2.25f, true, 2.5f, false), "Brazo con brecha.");
-        ExigirCorte(revision, "Sin orientación: Cadera y 2 más", 2f);
-    }
-
-    private static void VerificarEmpate()
-    {
-        var revision = new ContinuidadToma(1.125, 1.0);
-        Exigir(!revision.RevisarSensor("Pecho", 2f, false, 2f, false), "Pecho sin lectura.");
-        Exigir(!revision.RevisarSensor("Cadera", 2f, true, 2.125f, true), "Cadera sin orientación.");
-        ExigirCorte(revision, "Falta: Pecho y 1 más", 2f);
-    }
-
-    private static void ExigirContinua(ContinuidadToma revision)
-    {
-        var (continuar, motivo, _) = revision.ObtenerDecision();
-        Exigir(continuar && motivo == null, "Se esperaba continuar sin motivo de interrupción.");
-    }
-
-    private static void ExigirCorte(ContinuidadToma revision, string motivoEsperado, float corteEsperado)
-    {
-        var (continuar, motivo, corte) = revision.ObtenerDecision();
-        Exigir(!continuar && motivo == motivoEsperado && corte == corteEsperado,
-            $"Corte esperado: «{motivoEsperado}» en {corteEsperado}; actual: «{motivo}» en {corte} (continuar: {continuar}).");
     }
 
     private static void Exigir(bool condicion, string mensaje)

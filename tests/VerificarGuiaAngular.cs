@@ -240,7 +240,8 @@ public static partial class VerificarPerfilEjercicio
             boton.Select();
             SometerFoco(boton);
             Exigir(grabador.estaGrabando, $"No se inició la grabación {caso}.");
-            Siguiente(Captura, () =>
+            double desde = Time.realtimeSinceStartupAsDouble;
+            EsperarEnCaptura(() => Time.realtimeSinceStartupAsDouble - desde >= 0.12, () =>
             {
                 SometerFoco(boton);
                 EsperarEnCaptura(() => grabador.RutaSesionGuardada != null && !grabador.Ocupado, () =>
@@ -249,18 +250,21 @@ public static partial class VerificarPerfilEjercicio
                     var csv = File.ReadAllLines(ruta);
                     var columnas = new[] { "Tiempo(s)", "Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)" }
                         .Concat(SlotsBanca.SelectMany(slot => new[] { "X", "Y", "Z" }.Select(eje =>
-                            $"{slot.Replace(' ', '_')}_Euler{eje}(deg)"))).Append("SinCargaExterna").ToArray();
+                             $"{slot.Replace(' ', '_')}_Euler{eje}(deg)"))).Append("SinCargaExterna")
+                         .Append("IdContinuidad").Append("ContinuidadV1").ToArray();
                     Exigir(csv.Length > 1 && csv[0].Split(',').SequenceEqual(columnas) && csv.Skip(1).All(linea =>
                     {
                         var celdas = linea.Split(',');
-                        return celdas.Length == columnas.Length && celdas.Last() == "1" && celdas.All(celda =>
-                            float.TryParse(celda, NumberStyles.Float, CultureInfo.InvariantCulture, out float valor) &&
-                            !float.IsInfinity(valor) && !float.IsNaN(valor));
+                         return celdas.Length == columnas.Length && celdas[0] != "" && celdas[^3] == "1" &&
+                             Guid.TryParseExact(celdas[^2], "N", out _) && celdas[^1] == "1" &&
+                             celdas.Take(celdas.Length - 2).All(celda => celda == "" ||
+                                 (float.TryParse(celda, NumberStyles.Float, CultureInfo.InvariantCulture, out float valor) &&
+                                  !float.IsInfinity(valor) && !float.IsNaN(valor)));
                     }), $"El CSV {caso} dejó de cumplir el contrato nominal.");
                     File.Copy(ruta, Path.Combine(carpeta, $"{caso}-{TamanoOverlay}.csv"), true);
                     continuar(csv[0]);
                 }, $"el CSV {caso}");
-            });
+            }, $"muestras nuevas de {caso}");
         }
 
         void VerificarPanel()

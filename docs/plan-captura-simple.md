@@ -60,15 +60,17 @@ Resultados y límites de la toma, el centrado y las pruebas de sensibilidad: [im
 
 ## H-080. Conservar la toma ante pérdidas de señal
 
-- [ ] Confirmar H-079 integrada con la toma real y los archivos previstos para H-080.
-- [ ] T10. Iniciar, detener y reabrir grabaciones con 1, 3 y 6 módulos. No exigir seis emisores para guardar.
-- [ ] T11. Interrumpir un emisor y luego todos. Avisar qué señales faltan, conservar lo recibido y seguir grabando los módulos activos.
-- [ ] T12. Conservar los datos crudos independientemente de la pose y la sensibilidad. Elegir el formato durante esta entrega.
-- [ ] T13. Reconectar durante la toma. Identificar por módulo el inicio y fin de cada hueco sin presentar valores retenidos como muestras nuevas. Mantener el [contrato CSV para DTW](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) y excluir los huecos de la puntuación.
-- [ ] Unitarias. Inyectar cortes conocidos y distinguirlos de una pausa del proceso. Cotejar muestras crudas y huecos con la entrada. Comprobar lectura de CSV anteriores y nuevos, fallo de escritura y reintento sin sobrescritura.
-- [ ] En vivo. Ejecutar T10 en banco. Probar el corte parcial con tres y seis módulos, y el total y la reconexión con las tres configuraciones. Adjuntar avisos, tomas y cronología de cortes. Abrir una toma compatible en **Comparación** y obtener el resultado DTW.
-- [ ] Rendimiento. Medir la grabación con seis módulos, corte y reconexión.
-- [ ] Revisión del operador. Confirmar que distingue una pérdida parcial de una total y reconoce la recuperación.
+- [x] Confirmar H-079 integrada con la toma real y los archivos previstos para H-080 ([PR #13](https://github.com/Cmouthong/Semillero/pull/13)).
+- [x] T10. Iniciar, detener y reabrir grabaciones con 1, 3 y 6 módulos. No exigir seis emisores para guardar.
+- [x] T11. Interrumpir un emisor y luego todos. Avisar qué señales faltan, conservar lo recibido y seguir grabando los módulos activos.
+- [x] T12. Conservar los datos crudos independientemente de la pose y la sensibilidad. Elegir el formato durante esta entrega.
+- [x] T13. Reconectar durante la toma. Identificar por módulo el inicio y fin de cada hueco sin presentar valores retenidos como muestras nuevas. Mantener el [contrato CSV para DTW](../Tesis%20Unity/Documentacion/manual_calculo_angulos_y_ia.md) y excluir los huecos de la puntuación.
+- [x] Unitarias. Inyectar cortes conocidos y distinguirlos de una pausa del proceso. Cotejar muestras crudas y huecos con la entrada. Comprobar lectura de CSV anteriores y nuevos, fallo de escritura y reintento sin sobrescritura.
+- [x] En vivo. Ejecutar T10 en banco. Probar el corte parcial con tres y seis módulos, y el total y la reconexión con las tres configuraciones. Adjuntar avisos, tomas y cronología de cortes. Abrir una toma compatible en **Comparación** y obtener el resultado DTW.
+- [x] Rendimiento. Medir la grabación con seis módulos, corte y reconexión.
+- [x] Revisión del operador. Confirmar que distingue una pérdida parcial de una total y reconoce la recuperación.
+
+Evidencia y límites: [implementación H-080](../progress/impl_H-080.md).
 
 ## H-081. Extender el montaje a los 13 segmentos
 

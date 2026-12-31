@@ -2,6 +2,11 @@
 param(
     [string]$Revision = 'HEAD',
     [switch]$IncluirArbolTrabajo,
+    [switch]$ConCortes,
+    [ValidateRange(1, 10)]
+    [int]$Repeticiones = 2,
+    [ValidateRange(5, 10)]
+    [int]$CalentamientoSegundos = 5,
     [string]$UnityEditorPath = "$env:ProgramFiles\Unity\Hub\Editor\6000.5.8f1\Editor\Unity.exe"
 )
 
@@ -9,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $commit = & git -C $root rev-parse --verify "$Revision^{commit}"
 if ($LASTEXITCODE -ne 0) { throw "Revision invalida: $Revision" }
-$id = [Guid]::NewGuid().ToString('N')
+$id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
 $scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\H039-$id"
 $temporary = Join-Path $scratch 'temporal'
 $project = Join-Path $temporary 'Tesis Unity'
@@ -26,7 +31,8 @@ function Invoke-Process([string]$path, [string[]]$arguments, [int]$timeout, [str
         if ($process.ExitCode -ne 0) { throw "Salida $($process.ExitCode): $log" }
     } finally {
         if (-not $process.HasExited) {
-            $process.Kill()
+            & taskkill.exe /PID $process.Id /T /F | Out-Null
+            if (-not $process.HasExited) { $process.Kill() }
             $process.WaitForExit()
         }
         $process.Dispose()
@@ -92,19 +98,41 @@ try {
     $conexion = Join-Path $scripts 'Conexion.cs'
     Editar-Copia $conexion 'string chunk = leer\(\);' '$0
                 if (!string.IsNullOrEmpty(chunk)) MedirCapturaH039.Leida(chunk);'
-    Editar-Copia $conexion 'sesion\.lineas\.Enqueue\(lineas\[i\]\);' '{
+    if ([IO.File]::ReadAllText($conexion).Contains('sesion.lineas.Enqueue((lineas[i], llegada));')) {
+        Editar-Copia $conexion 'sesion\.lineas\.Enqueue\(\(lineas\[i\], llegada\)\);' '{
+                            MedirCapturaH039.Encolada(lineas[i]);
+                            $0
+                        }'
+        if ([IO.File]::ReadAllText($conexion).Contains('registroToma?.OmitirPose(omitida.Texto, omitida.Llegada, "saturacion");')) {
+            Editar-Copia $conexion '(?m)^([ \t]*)registroToma\?\.OmitirPose\(omitida\.Texto, omitida\.Llegada, "saturacion"\);' '$0
+$1MedirCapturaH039.DescartadaCola(omitida.Texto);'
+        } else {
+            Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\)\s*descartes\.lineasPorSaturacion\+\+;' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out var descartada))
+                            {
+                                descartes.lineasPorSaturacion++;
+                                MedirCapturaH039.DescartadaCola(descartada.Texto);
+                            }'
+        }
+        Editar-Copia $conexion 'try \{ ProcessData\(linea\.Texto\); \}' 'try
+            {
+                MedirCapturaH039.Procesada(linea.Texto);
+                ProcessData(linea.Texto);
+            }'
+    } else {
+        Editar-Copia $conexion 'sesion\.lineas\.Enqueue\(lineas\[i\]\);' '{
                             MedirCapturaH039.Encolada(lineas[i]);
                             sesion.lineas.Enqueue(lineas[i]);
                         }'
-    Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\)(?: \{ \}|\s*(descartes\.lineasPorSaturacion\+\+;))' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out string descartada))
+        Editar-Copia $conexion 'while \(sesion\.lineas\.Count > 50 && sesion\.lineas\.TryDequeue\(out _\)\)(?: \{ \}|\s*(descartes\.lineasPorSaturacion\+\+;))' 'while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out string descartada))
                             {
                                 $1
                                 MedirCapturaH039.DescartadaCola(descartada);
                             }'
-    Editar-Copia $conexion '(?m)^([ \t]*)ProcessData\(linea\);' '$1{
+        Editar-Copia $conexion '(?m)^([ \t]*)ProcessData\(linea\);' '$1{
             MedirCapturaH039.Procesada(linea);
             ProcessData(linea);
         }'
+    }
     Editar-Copia $conexion 'if \(sensorData == null\)(?: |\s*\{\s*(descartes\.rechazosDecodificador\+\+;)\s*)return;(?(1)\s*\})' 'if (sensorData == null)
             {
                 $1
@@ -122,13 +150,21 @@ try {
     Editar-Copia $conexion '(catch \(Exception ex\)\s*\{\s*(?:descartes\.excepcionesProcesamiento\+\+;\s*)?)(if \(Time\.time - lastParseErrorTime)' '$1MedirCapturaH039.Rechazada(3);
             $2'
     $huesos = Join-Path $scripts 'ControladorHuesosMoCap.cs'
-    Editar-Copia $huesos '(?m)^(\s*tActual\.rotation = .*;)' '$1
+    if ([IO.File]::ReadAllText($huesos).Contains('private void ActualizarPoseFija(')) {
+        Editar-Copia $huesos '(?m)^([ \t]*)(?:ActualizarPoseFija\(bone, rotacion, vinculo\)|ActualizarRotacionHueso\(bone, datos, rotacion, vinculo\));' '$0
+$1MedirCapturaH039.Aplicada(datos.mac, bone);' 2
+    } else {
+        Editar-Copia $huesos '(?m)^(\s*tActual\.rotation = .*;)' '$1
                 MedirCapturaH039.Aplicada(datos.mac, bone);' 2
+    }
     # Igual que la beta: sin MP4. El CSV y las escenas no se parchean.
 
     $environment = [ordered]@{
         revision = $commit
         arbol_trabajo = [bool]$IncluirArbolTrabajo
+        cortes = [bool]$ConCortes
+        repeticiones = $Repeticiones
+        calentamiento_segundos = $CalentamientoSegundos
         powershell = $PSVersionTable.PSVersion.ToString()
         os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
         cpu = @(Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
@@ -142,20 +178,32 @@ try {
     Copy-Item (Join-Path $project 'Packages\packages-lock.json') $scratch
     $buildLog = Join-Path $scratch 'compilar.log'
     Invoke-Process $UnityEditorPath @('-batchmode', '-nographics', '-quit', '-projectPath', "`"$project`"",
-        '-logFile', "`"$buildLog`"", '-executeMethod', 'CompilarCapturaH039.Ejecutar', '-salidaH039', "`"$player`"") 600000 $buildLog
-    foreach ($numero in 1..2) {
-        $toma = Join-Path $scratch "toma-$numero"
-        New-Item $toma -ItemType Directory | Out-Null
-        $log = Join-Path $toma 'player.log'
-        Invoke-Process $player @('-force-d3d11', '-screen-fullscreen', '0', '-screen-width', '1536', '-screen-height', '864',
-            '-logFile', "`"$log`"", '-sincoH039', "`"$toma`"") 150000 $log
-        if (-not (Select-String -Path $log -SimpleMatch '[H-039] PASS' -Quiet)) { throw "Falta PASS: $log" }
-        Get-Content (Join-Path $toma 'resumen.txt')
-        Remove-Item -LiteralPath $prefs, $data -Recurse -Force -ErrorAction SilentlyContinue
-        if ((Test-Path $prefs) -or (Test-Path $data)) { throw 'No se pudo reiniciar la identidad de prueba.' }
+        '-logFile', "`"$buildLog`"", '-executeMethod', 'CompilarCapturaH039.Ejecutar', '-salidaH039', "`"$player`"") 1200000 $buildLog
+    $escenarios = @('nominal')
+    if ($ConCortes) { $escenarios += 'cortes' }
+    foreach ($escenario in $escenarios) {
+        foreach ($numero in 1..$Repeticiones) {
+            $nombreToma = if ($escenario -eq 'cortes') { "toma-cortes-$numero" } else { "toma-$numero" }
+            $toma = Join-Path $scratch $nombreToma
+            New-Item $toma -ItemType Directory | Out-Null
+            $log = Join-Path $toma 'player.log'
+            $argumentos = @('-force-d3d11', '-screen-fullscreen', '0', '-screen-width', '1536', '-screen-height', '864',
+                '-logFile', "`"$log`"", '-calentamientoH039', "$CalentamientoSegundos", '-sincoH039', "`"$toma`"")
+            if ($escenario -eq 'cortes') { $argumentos += '-cortesH039' }
+            Invoke-Process $player $argumentos 150000 $log
+            if (-not (Select-String -Path $log -SimpleMatch '[H-039] PASS' -Quiet)) { throw "Falta PASS: $log" }
+            Get-Content (Join-Path $toma 'resumen.txt')
+            Remove-Item -LiteralPath $prefs, $data -Recurse -Force -ErrorAction SilentlyContinue
+            if ((Test-Path $prefs) -or (Test-Path $data)) { throw 'No se pudo reiniciar la identidad de prueba.' }
+        }
     }
 } finally {
     if (Test-Path -LiteralPath $prefs) { Remove-Item -LiteralPath $prefs -Recurse -Force }
     if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force }
-    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }
+    if (Test-Path -LiteralPath $temporary) {
+        & cmd.exe /d /c ('rd /s /q "\\?\' + $temporary + '"')
+        if (Test-Path -LiteralPath $temporary) {
+            Write-Warning "No se pudo limpiar la copia temporal: $temporary."
+        }
+    }
 }

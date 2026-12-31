@@ -1105,8 +1105,8 @@
       "title": "Captura simple: conservar las mediciones y continuar ante pérdidas de señal",
       "area": "integration",
       "priority": 1,
-      "status": "pending",
-      "notes": "T10 a T13. Requiere H-079. Revisar el contrato de corte de H-049 y el diagnóstico de H-053.",
+      "status": "done",
+      "notes": "T10 a T13 verificadas: banco físico de 1, 3 y 6 módulos en COM3, cortes y recuperación en la misma toma, reintento, DTW, rendimiento y revisión independiente aprobada.",
       "refs": ["docs/plan-captura-simple.md", "docs/architecture.md", "docs/verification.md"],
       "acceptance": [
         "Probar inicio con 1, 3 y 6 módulos. Una caída parcial o total durante la toma genera aviso y huecos identificables. Al volver la señal se continúa en la misma toma sin repetir valores caducados.",

@@ -7,6 +7,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 [System.Serializable]
 public class IMUData
@@ -74,12 +75,14 @@ public class Conexion : MonoBehaviour
 
     private sealed class LecturaSerie
     {
-        public readonly ConcurrentQueue<string> lineas = new ConcurrentQueue<string>();
+        public readonly ConcurrentQueue<(string Texto, long Llegada)> lineas =
+            new ConcurrentQueue<(string Texto, long Llegada)>();
         public Thread hilo;
         public volatile bool detener;
         public volatile EstadoPuerto estado = EstadoPuerto.Abriendo;
         public EstadoPuerto estadoPublicado = EstadoPuerto.Abriendo;
         public string error;
+        public int epoca;
     }
 
     // Un cambio de escena puede crear otra instancia antes de que termine Dispose.
@@ -114,11 +117,51 @@ public class Conexion : MonoBehaviour
     private readonly object bloqueoContadoresSerie = new object();
     private DescartesPlayer descartes;
     internal event Action<string> TramaAceptada;
+    // Una entrega del decodificador, incluso si el procesamiento de pose no prospera.
+    internal event Action<string, string, uint?, long> TramaDecodificada;
+    private long llegadaLinea;
+    private int epocaSerie;
+    private RegistroLecturaToma registroToma;
+    internal int EpocaSerie => lectura?.epoca ?? 0;
 
     internal (long Instante, DescartesPlayer Descartes) MarcarDiagnostico()
     {
         lock (bloqueoContadoresSerie)
             return (System.Diagnostics.Stopwatch.GetTimestamp(), descartes);
+    }
+
+    internal (long Instante, DescartesPlayer Descartes) AbrirRegistroToma()
+    {
+        lock (bloqueoContadoresSerie)
+        {
+            long inicio = Stopwatch.GetTimestamp();
+            registroToma = new RegistroLecturaToma(inicio, Stopwatch.Frequency);
+            return (inicio, descartes);
+        }
+    }
+
+    internal (RegistroLecturaToma Registro, DescartesPlayer Descartes) CerrarRegistroToma()
+    {
+        lock (bloqueoContadoresSerie)
+        {
+            var registro = registroToma;
+            if (registro != null)
+            {
+                long fin = Stopwatch.GetTimestamp();
+                if (lectura != null)
+                    foreach (var linea in lectura.lineas)
+                        registro.OmitirPose(linea.Texto, linea.Llegada, "pendiente_al_detener");
+                registro.Cerrar(fin);
+                registroToma = null;
+            }
+            return (registro, descartes);
+        }
+    }
+
+    internal bool HuboCorteModulo(long desde, long hasta, int epoca, Predicate<string> esTramaDelModulo)
+    {
+        lock (bloqueoContadoresSerie)
+            return registroToma?.HuboCorteModulo(desde, hasta, epoca, esTramaDelModulo) == true;
     }
 
     internal EstadoPuerto Estado
@@ -287,7 +330,11 @@ public class Conexion : MonoBehaviour
         if (lectura != null)
         {
             lock (bloqueoContadoresSerie)
-                while (lectura.lineas.TryDequeue(out _)) descartes.lineasPorReinicio++;
+                while (lectura.lineas.TryDequeue(out var linea))
+                {
+                    descartes.lineasPorReinicio++;
+                    registroToma?.OmitirPose(linea.Texto, linea.Llegada, "reinicio");
+                }
         }
 
         if (configuracionSensores != null)
@@ -414,19 +461,26 @@ public class Conexion : MonoBehaviour
             sesion.estado = EstadoPuerto.Abierto;
             while (!sesion.detener)
             {
-                string chunk = leer();
-                if (!string.IsNullOrEmpty(chunk))
+                lock (bloqueoContadoresSerie)
                 {
-                    var lineas = (pendiente + chunk).Split('\n');
-                    lock (bloqueoContadoresSerie)
+                    // Leer y fechar dentro de la misma sección que inicia/cierra
+                    // la toma: no se puede cerrar entre la lectura y su admisión.
+                    string chunk = leer();
+                    long llegada = Stopwatch.GetTimestamp();
+                    registroToma?.Sondear(llegada);
+                    if (!string.IsNullOrEmpty(chunk))
                     {
+                        var lineas = (pendiente + chunk).Split('\n');
                         for (int i = 0; i < lineas.Length - 1; i++)
                         {
                             var contenido = lineas[i].AsSpan().Trim();
                             if (!descartarHastaSalto && !contenido.IsEmpty && !EsAvisoFirmware(contenido))
                             {
                                 if (lineas[i].Length <= 10000)
-                                    sesion.lineas.Enqueue(lineas[i]);
+                                {
+                                    sesion.lineas.Enqueue((lineas[i], llegada));
+                                    registroToma?.Registrar(lineas[i], llegada, sesion.epoca);
+                                }
                                 else
                                     descartes.lineasExcedidas++;
                             }
@@ -442,8 +496,11 @@ public class Conexion : MonoBehaviour
                         }
                         // Si Unity queda en pausa, conserva las tramas más nuevas y acota la cola.
                         if (sesion.lineas.Count > 150)
-                            while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out _))
+                            while (sesion.lineas.Count > 50 && sesion.lineas.TryDequeue(out var omitida))
+                            {
                                 descartes.lineasPorSaturacion++;
+                                registroToma?.OmitirPose(omitida.Texto, omitida.Llegada, "saturacion");
+                            }
                     }
                 }
                 Thread.Sleep(1);
@@ -465,7 +522,11 @@ public class Conexion : MonoBehaviour
             sesion.estado = fallo;
             lock (bloqueoContadoresSerie)
             {
-                while (sesion.lineas.TryDequeue(out _)) descartes.lineasAlCerrar++;
+                while (sesion.lineas.TryDequeue(out var linea))
+                {
+                    descartes.lineasAlCerrar++;
+                    registroToma?.OmitirPose(linea.Texto, linea.Llegada, "cierre");
+                }
                 if (!descartarHastaSalto && !pendiente.AsSpan().Trim().IsEmpty && !EsAvisoFirmware(pendiente.AsSpan()))
                     descartes.fragmentosAlCerrar++;
             }
@@ -485,7 +546,7 @@ public class Conexion : MonoBehaviour
     {
         if (aperturaPendiente && lectura?.hilo?.IsAlive != true && !puertosEnUso.ContainsKey(portName))
         {
-            var sesion = new LecturaSerie();
+            var sesion = new LecturaSerie { epoca = ++epocaSerie };
             string puerto = portName;
             if (puertosEnUso.TryAdd(puerto, sesion))
             {
@@ -514,8 +575,12 @@ public class Conexion : MonoBehaviour
         }
 
         var cola = lectura.lineas;
-        for (int i = 0; i < 50 && Estado == EstadoPuerto.Abierto && cola.TryDequeue(out string linea); i++)
-            ProcessData(linea);
+        for (int i = 0; i < 50 && Estado == EstadoPuerto.Abierto && cola.TryDequeue(out var linea); i++)
+        {
+            llegadaLinea = linea.Llegada;
+            try { ProcessData(linea.Texto); }
+            finally { llegadaLinea = 0; }
+        }
 
         if (Estado != EstadoPuerto.Abierto) InvalidarLecturas();
     }
@@ -719,12 +784,20 @@ public class Conexion : MonoBehaviour
     {
         try
         {
+            long llegada = llegadaLinea != 0 ? llegadaLinea : Stopwatch.GetTimestamp();
+#if UNITY_EDITOR
+            // Los bancos de pose también inyectan líneas directamente, sin transporte.
+            if (llegadaLinea == 0)
+                lock (bloqueoContadoresSerie)
+                    registroToma?.Registrar(rawData, llegada, EpocaSerie);
+#endif
             IMUData sensorData = DecodificadorTelemetria.Decodificar(rawData, out uint? timestamp);
             if (sensorData == null)
             {
                 descartes.rechazosDecodificador++;
                 return;
             }
+            TramaDecodificada?.Invoke(sensorData.mac, rawData, timestamp, llegada);
             if (sensorData.muestraCruda) FusionarLecturaCruda(sensorData, timestamp);
             MapearTelemetria(sensorData);
             float norma = sensorData.qw * sensorData.qw + sensorData.qx * sensorData.qx +

@@ -414,3 +414,13 @@
 
 - El nodo 2 en COM3 centró el avatar de pie con los brazos relajados y grabó la elevación lateral, la frontal y el giro axial. Se recuperaron 3.079 filas en 53,5 s. El operador confirmó el sentido de los giros pequeños en una segunda toma. El antebrazo siguió al brazo sin sensor propio. Pasaron rendimiento (+0,098 % de p95), H-005 y revisión independiente.
 - El reposo en mesa no reprodujo los rechazos con el nodo puesto. Registrar la ventana exacta que recibe **Centrar postura** permitió ajustar el detector de Captura y conservar la política estricta del montaje persistente. [Informe](impl_H-079.md) · [Revisión](review_H-079.md).
+
+## 2026-12-31 - Continuidad de Captura ante pérdidas de señal (H-080)
+
+- Se guardaron y reabrieron tomas físicas de 1, 3 y 6 módulos. En la de seis, 33.783 tramas originales y cuatro ángulos quedaron en una sola sesión pese a 45,876 s de pérdida parcial y 33,933 s de pérdida total. Resultados abrió la toma de tres; DTW excluyó los huecos. Pasaron reintento, auxiliar autónomo y rendimiento (+0,024 % de p95 nominal). [Informe](impl_H-080.md) · [Revisión aprobada](review_H-080.md).
+- El banco separó tres estados que una sola cola podía confundir: entrega en el lector, disponibilidad de pose y avance de Unity. La saturación comprobada con el lector activo evita volver a atribuir al módulo un hueco de pose.
+
+## 2026-12-31 - Retrospectiva H-065–H-080
+
+- Se mantiene la acción anterior: [H-080](review_H-080.md) cotejó un CSV legado, uno nuevo válido y variantes dañadas con la misma cabecera. La coexistencia con el ejecutable anterior necesitó una prueba adicional en el punto de entrada de Comparación.
+- Al cambiar adquisición o disponibilidad de datos, el líder incluirá desde el encargo una prueba con cola saturada y un caso de fallo del consumidor de la versión anterior. En el próximo corte se comprobará que la primera revisión cite ambos casos cuando apliquen, usando como referencia los hallazgos y las correcciones de H-080.

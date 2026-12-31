@@ -94,7 +94,7 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
         Ui.reintentarCaptura.onClick.AddListener(() =>
         {
             var conexion = grabador.sistemaConexion;
-            if (Ui.reintentarCaptura.interactable && !grabador.estaGrabando && conexion != null)
+            if (Ui.reintentarCaptura.interactable && conexion != null)
                 conexion.ReintentarPuerto(conexion.portName);
         });
         Ui.descartarCsv.onClick.AddListener(() =>
@@ -475,7 +475,8 @@ public sealed class VistaCapturaMoCap : MonoBehaviour
             Ui.estadoPuertoCaptura.text = DescribirPuerto(puerto, false);
             Ui.estadoPuertoCaptura.color = PuertoConError(puerto.estado) ? Alerta : Secundario;
         }
-        Ui.reintentarCaptura.interactable = !ocupada && puerto.estado != Conexion.EstadoPuerto.SinSeleccion;
+        Ui.reintentarCaptura.interactable = puerto.estado != Conexion.EstadoPuerto.SinSeleccion &&
+            (!ocupada || (grabando && PuertoConError(puerto.estado)));
         var estadoSenal = LeerSenalCaptura(conexion).Estado(puerto.estado);
         if (senalMostrada == estadoSenal) return;
 

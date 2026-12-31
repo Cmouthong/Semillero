@@ -84,6 +84,8 @@ internal static class SalidaAnalizadorDtw
                 errorEvaluado = "Revisa las muestras y los ángulos.";
             else if (linea.StartsWith("Error: No se encontraron columnas biomecánicas", StringComparison.Ordinal))
                 error = "Los CSV no tienen columnas de ángulos en común. Elige dos sesiones compatibles.";
+            else if (linea.StartsWith("Error: No hay series biomecánicas comunes con muestras observadas", StringComparison.Ordinal))
+                error = "Los CSV no tienen muestras observadas en una misma serie angular. Elige otras tomas.";
         }
         if (errorReferencia != null || errorEvaluado != null ||
             errores.Contains("pandas.errors.ParserError") || errores.Contains("pandas.errors.EmptyDataError"))
