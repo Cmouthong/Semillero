@@ -40,6 +40,7 @@ public static class VerificarTrabajoComparacion
                 !resultado.Reporte.Contains("__JSON_DATA__:") && !resultado.Reporte.Contains("======") &&
                 resultado.Importancias.Count == 1 && resultado.Importancias["Codo_Izq(deg)"] == 100f,
                 $"El respaldo Python no devolvió rutas, reporte e importancias: {resultado.Error ?? resultado.Reporte}");
+            VerificarProtocoloContinuidad();
 
             const string referenciaPerfil = "Referencia del perfil.v2 á.CSV";
             resultado = Analizar(referenciaPerfil, evaluado, Encoding.UTF8.GetBytes(csv));
@@ -111,6 +112,51 @@ public static class VerificarTrabajoComparacion
             var trabajo = new TrabajoComparacion(rutaReferencia, rutaEvaluada, csvPerfil, registros, temporales, auxiliares,
                 Debug.LogWarning, definicionRepeticiones: definicion);
             return Esperar(trabajo);
+        }
+
+        void VerificarProtocoloContinuidad()
+        {
+            string fixture = Environment.GetEnvironmentVariable("MOCAP_H080_AUXILIAR");
+            if (string.IsNullOrEmpty(fixture)) return;
+            string exe = Path.Combine(auxiliares, TrabajoComparacion.NombreEjecutable);
+            string respaldo = Path.Combine(auxiliares, TrabajoComparacion.NombreScript);
+            string oculto = respaldo + ".retirado";
+            const string entorno = "MOCAP_H080_AUX_MODO";
+            const string dispersa = "Tiempo(s),Codo_Izq(deg),ContinuidadV1\n0,60,1\n0.05,,1\n0.1,70,1\n0.2,80,1\n";
+            try
+            {
+                File.Copy(fixture, exe, true);
+                Environment.SetEnvironmentVariable(entorno, "legado");
+                Exigir(Analizar(referencia, evaluado).SimilitudAngular == 78, "Cambió la preferencia del EXE para el legado.");
+                File.WriteAllText(evaluado, dispersa);
+                var conRespaldo = Analizar(referencia, evaluado);
+                Exigir(conRespaldo.SimilitudAngular == 100 && conRespaldo.Reporte.Contains("DTW excluye"),
+                    "El error del auxiliar legado bloqueó el respaldo compatible.");
+
+                Environment.SetEnvironmentVariable(entorno, "sin_datos");
+                var sinMuestras = Analizar(referencia, evaluado);
+                Exigir(sinMuestras.Error?.Contains("no tienen muestras observadas") == true,
+                    "Un error de datos del auxiliar actual activó el respaldo o se convirtió en fallo de instalación.");
+
+                File.Move(respaldo, oculto);
+                Environment.SetEnvironmentVariable(entorno, "actual");
+                Exigir(Analizar(referencia, evaluado).SimilitudAngular == 78,
+                    "El auxiliar compatible no se usó sin respaldo Python.");
+                File.WriteAllText(evaluado, csv);
+                Exigir(Analizar(referencia, evaluado).SimilitudAngular == 78, "No se mantuvo el legado sin Python.");
+                File.WriteAllText(evaluado, dispersa);
+                Environment.SetEnvironmentVariable(entorno, "legado");
+                Exigir(Analizar(referencia, evaluado).Error?.Contains("compatible con ContinuidadV1") == true,
+                    "El auxiliar legado sin respaldo no explicó la incompatibilidad.");
+                Debug.Log("[H-080] PASS protocolo auxiliar");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(entorno, null);
+                if (File.Exists(oculto)) File.Move(oculto, respaldo);
+                File.WriteAllText(exe, "No es un ejecutable PE");
+                File.WriteAllText(evaluado, csv);
+            }
         }
 
         void VerificarNombresEmbebidos()

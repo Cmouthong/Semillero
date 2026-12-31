@@ -11,13 +11,14 @@ param(
     [string]$AuxiliarActual,
     [switch]$VerificarHistorial,
     [switch]$VerificarGuiaAngular,
-    [switch]$VerificarPreferencias
+    [switch]$VerificarPreferencias,
+    [switch]$VerificarContinuidad
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $id = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-$banco = if ($VerificarPreferencias) { 'H067' } elseif ($VerificarGuiaAngular) { 'H065' } elseif ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
+$banco = if ($VerificarContinuidad) { 'H080' } elseif ($VerificarPreferencias) { 'H067' } elseif ($VerificarGuiaAngular) { 'H065' } elseif ($VerificarHistorial) { 'H064' } elseif ($VerificarVariante) { 'H045' } else { 'H009' }
 $scratch = Join-Path $env:LOCALAPPDATA "Temp\opencode\$banco-$id"
 $project = Join-Path $scratch 'Proyecto MoCap'
 $product = "MoCapHarnessH009_$id"
@@ -70,7 +71,9 @@ function Invoke-Unity([string]$name, [string[]]$extra) {
     $process = Start-Process $UnityEditorPath -ArgumentList $arguments -PassThru
     $null = $process.Handle
     if (-not $process.WaitForExit(600000)) {
-        $process.Kill()
+        # Bee and IL Post Processing can keep the isolated Library locked.
+        & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+        if (-not $process.HasExited) { $process.Kill() }
         $process.WaitForExit()
         throw "Unity timed out. See $log"
     }
@@ -103,15 +106,75 @@ function Disable-BancoVideo {
     [IO.File]::WriteAllText($video, $content, $utf8)
 }
 
-if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular -or $VerificarPreferencias) {
+function Instrumentar-GuardadoCsv {
+    # Fail after closing the continuity file but before publishing the CSV.
+    $csv = Join-Path $project 'Assets\Scripts\GrabadorDatosCSV.cs'
+    $content = [IO.File]::ReadAllText($csv)
+    $pattern = 'File\.Move\(temporal, ruta\);'
+    if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one CSV publish.' }
+    $content = $content -replace $pattern, 'GuardadoCsvSimulado.AntesDePublicar(temporal, ruta, continuidad);
+                    $0'
+    $pattern = 'File\.Move\(temporal, destino\);'
+    if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one diagnostic publish.' }
+    $content = $content -replace $pattern, 'GuardadoCsvSimulado.AntesDePublicarDiagnostico(destino);
+            $0'
+    [IO.File]::WriteAllText($csv, $content, $utf8)
+}
+
+if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular -or $VerificarPreferencias -or $VerificarContinuidad) {
     $previousMplConfig = $env:MPLCONFIGDIR
     try {
         if ($VerificarOverlayInicio -or $VerificarOverlayCaptura -or $VerificarOverlayComparacion -or
-            (@(@($VerificarVariante, $VerificarHistorial, $VerificarGuiaAngular, $VerificarPreferencias) | Where-Object { $_ }).Count -gt 1)) {
-            throw 'Run variant, history, angular guide, preferences and general overlays separately.'
+            (@(@($VerificarVariante, $VerificarHistorial, $VerificarGuiaAngular, $VerificarPreferencias, $VerificarContinuidad) | Where-Object { $_ }).Count -gt 1)) {
+            throw 'Run variant, history, angular guide, preferences, continuity and general overlays separately.'
         }
         Initialize-Banco
         $env:MPLCONFIGDIR = Join-Path $project '.matplotlib'
+        if ($VerificarContinuidad) {
+            Disable-BancoVideo
+            Instrumentar-GuardadoCsv
+            Copy-Item (Join-Path $PSScriptRoot 'VerificarTrabajoComparacion.cs') (Join-Path $project 'Assets\Scripts')
+            $env:MOCAP_H080_AUXILIAR = Join-Path $project 'AuxiliarProtocoloH080.exe'
+            Add-Type -OutputAssembly $env:MOCAP_H080_AUXILIAR -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+public static class AuxiliarProtocoloH080
+{
+    public static int Main(string[] args)
+    {
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        string modo = Environment.GetEnvironmentVariable("MOCAP_H080_AUX_MODO");
+        if (args.Length == 4 && args[0] == "--continuidad-v1")
+        {
+            if (modo == "legado")
+            {
+                Console.WriteLine("Error: la sesi\u00f3n evaluada contiene \u00e1ngulos no num\u00e9ricos.");
+                return 1;
+            }
+            Console.WriteLine("__SINCO_CONTINUIDAD_V1__");
+            if (modo == "sin_datos")
+            {
+                Console.WriteLine("Error: No hay series biomec\u00e1nicas comunes con muestras observadas en ambos CSV.");
+                return 1;
+            }
+        }
+        Console.WriteLine("__JSON_DATA__:{\"similitud\":78,\"importancias\":{\"Codo_Izq(deg)\":78}}");
+        return 0;
+    }
+}
+'@
+            $null = Invoke-Unity 'importar' @('-quit')
+            $protocolo = Invoke-Unity 'protocolo-comparacion' @('-executeMethod', 'VerificarTrabajoComparacion.Ejecutar', '-quit')
+            if (-not (Select-String -Path $protocolo -Pattern '[H-080] PASS protocolo auxiliar' -SimpleMatch -Quiet)) {
+                throw "Missing comparison protocol PASS in $protocolo"
+            }
+            $log = Invoke-Unity 'continuidad' @('-executeMethod', 'VerificarPerfilEjercicio.Ejecutar', '-mocapPerfilTest', '-mocapH080')
+            foreach ($marca in @('[H-080] PASS 1 ', '[H-080] PASS 3 ', '[H-080] PASS 6 ',
+                    '[H-080] PASS limites', '[H-080] PASS arranque tardio', '[H-080] PASS reintento', '[H-080] PASS Resultados')) {
+                if (-not (Select-String -Path $log -Pattern $marca -SimpleMatch -Quiet)) { throw "Missing $marca in $log" }
+                Write-Host $marca
+            }
+            return
+        }
         if ($VerificarPreferencias) {
             $argumentos = @('-executeMethod', 'VerificarPreferenciasMoCap.Ejecutar', '-quit')
             foreach ($fase in @('preferencias', 'reinicio')) {
@@ -170,7 +233,14 @@ if ($VerificarVariante -or $VerificarHistorial -or $VerificarGuiaAngular -or $Ve
         $env:PYTHONPATH = $previousPythonPath
         $env:MPLBACKEND = $previousBackend
         $env:MPLCONFIGDIR = $previousMplConfig
-        foreach ($path in @($project, "HKCU:\Software\MoCapHarness\$product",
+        if ($VerificarContinuidad) {
+            Remove-Item Env:MOCAP_H080_AUXILIAR -ErrorAction SilentlyContinue
+            $registros = Join-Path $project 'Registros_MoCap'
+            if (Test-Path -LiteralPath $registros) { Move-Item -LiteralPath $registros -Destination $scratch }
+        }
+        # PackageCache can contain paths longer than MAX_PATH.
+        if ([IO.Directory]::Exists($project)) { [IO.Directory]::Delete(('\\?\' + $project), $true) }
+        foreach ($path in @("HKCU:\Software\MoCapHarness\$product",
                 "HKCU:\Software\Unity\UnityEditor\MoCapHarness\$product",
                 "$env:USERPROFILE\AppData\LocalLow\MoCapHarness\$product",
                 "$env:LOCALAPPDATA\Temp\MoCapHarness\$product")) {
@@ -199,18 +269,7 @@ $content = $content -replace $pattern, '$0
         GuardadoCsvSimulado.IdVideo = idSesion;'
 [IO.File]::WriteAllText($video, $content, $utf8)
 
-# Pause or fail the CSV worker after it closes the temporary file, before File.Move.
-$csv = Join-Path $project 'Assets\Scripts\GrabadorDatosCSV.cs'
-$content = [IO.File]::ReadAllText($csv)
-$pattern = 'pendiente\.Escribir\(salida\);'
-if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one CSV write.' }
-$content = $content -replace $pattern, '$0
-            GuardadoCsvSimulado.AntesDePublicar(temporal);'
-$pattern = 'File\.Move\(temporal, destino\);'
-if ([regex]::Matches($content, $pattern).Count -ne 1) { throw 'Expected one diagnostic publish.' }
-$content = $content -replace $pattern, 'GuardadoCsvSimulado.AntesDePublicarDiagnostico(destino);
-            $0'
-[IO.File]::WriteAllText($csv, $content, $utf8)
+Instrumentar-GuardadoCsv
 
 # Feed the native selector's result to the normal scene callbacks without opening a modal in batch mode.
 $comparator = Join-Path $project 'Assets\Scripts\ComparadorSesionesMoCap.cs'
@@ -229,10 +288,10 @@ if (-not (Select-String -Path $log -Pattern '[H-032] PASS decodificacion' -Simpl
 }
 Write-Host '[H-032] PASS decodificacion'
 $log = Invoke-Unity 'continuidad-toma' @('-executeMethod', 'VerificarContinuidadToma.Ejecutar', '-quit')
-if (-not (Select-String -Path $log -Pattern '[H-037] PASS continuidad de la toma' -SimpleMatch -Quiet)) {
-    throw "Missing H-037 PASS in $log"
+if (-not (Select-String -Path $log -Pattern '[H-080] PASS continuidad de la toma' -SimpleMatch -Quiet)) {
+    throw "Missing H-080 PASS in $log"
 }
-Write-Host '[H-037] PASS continuidad de la toma'
+Write-Host '[H-080] PASS continuidad de la toma'
 $log = Invoke-Unity 'intervalo-muestra' @('-executeMethod', 'VerificarPoliticaIntervaloMuestra.Ejecutar', '-quit')
 if (-not (Select-String -Path $log -Pattern '[H-040] PASS politica de intervalo sin escena' -SimpleMatch -Quiet)) {
     throw "Missing H-040 PASS in $log"

@@ -17,6 +17,7 @@ OTRAS_ARTICULACIONES = (
 )
 COLUMNAS_SESION = (TIEMPO, CADERA_PROMEDIO, *CADERAS_LATERALES, *OTRAS_ARTICULACIONES)
 VERSION_CONTRATO = 1
+MARCA_CONTINUIDAD = "ContinuidadV1"
 CAMPOS_JSON_ANALIZADOR = ("similitud", "nombre_sesion", "carpeta_graficos", "importancias")
 
 
@@ -82,7 +83,12 @@ def _angulos(df, columnas, etiqueta):
     if derivar_cadera:
         columnas_origen = list(CADERAS_LATERALES) + [col for col in columnas if col != CADERA_PROMEDIO]
     datos = df[columnas_origen].apply(_numeros)
-    if not np.isfinite(datos).to_numpy(dtype=bool, na_value=False).all():
+    permitidos = np.isfinite(datos)
+    if MARCA_CONTINUIDAD in df.columns:
+        if not df[MARCA_CONTINUIDAD].isin((1, "1")).all():
+            raise DatosComparacionInvalidos(f"la sesión {etiqueta} tiene una marca de continuidad inválida.")
+        permitidos |= df[columnas_origen].eq("")
+    if not permitidos.to_numpy(dtype=bool, na_value=False).all():
         raise DatosComparacionInvalidos(f"la sesión {etiqueta} contiene muestras con ángulos no numéricos o no finitos.")
     if derivar_cadera:
         izquierda, derecha = CADERAS_LATERALES
@@ -111,14 +117,16 @@ def calcular_dtw(df_ref: pd.DataFrame, df_eval: pd.DataFrame) -> ComparacionDTW:
         # Un lateral aislado no representa el promedio, ni el promedio representa ese lado.
         caderas_referencia.insert(0, CADERA_PROMEDIO)
     series_referencia = caderas_referencia + [col for col in OTRAS_ARTICULACIONES if col in df_ref.columns]
-    series_sin_comparar = tuple(col for col in series_referencia if col not in columnas)
-
     angulos_ref = _angulos(df_ref, columnas, "referencia")
     angulos_eval = _angulos(df_eval, columnas, "evaluada")
     articulaciones = {}
     for col in columnas:
-        y_ref = angulos_ref[col].to_numpy(copy=True)
-        y_eval = angulos_eval[col].to_numpy(copy=True)
+        serie_ref = angulos_ref[col].to_numpy(dtype=float, copy=True, na_value=np.nan)
+        serie_eval = angulos_eval[col].to_numpy(dtype=float, copy=True, na_value=np.nan)
+        y_ref = serie_ref[np.isfinite(serie_ref)]
+        y_eval = serie_eval[np.isfinite(serie_eval)]
+        if not len(y_ref) or not len(y_eval):
+            continue
         _, path = fastdtw(y_ref, y_eval, dist=_euclidean)
         mae_alineado = float(np.mean([abs(y_ref[i] - y_eval[j]) for i, j in path]))
 
@@ -126,12 +134,15 @@ def calcular_dtw(df_ref: pd.DataFrame, df_eval: pd.DataFrame) -> ComparacionDTW:
         rom_ref = float(np.max(y_ref) - np.min(y_ref))
         desviacion_maxima = max(5.0, rom_ref * 0.3)
         similitud = float(max(0.0, min(100.0, (1.0 - (mae_alineado / desviacion_maxima)) * 100.0)))
-        articulaciones[col] = ComparacionArticular(y_ref, y_eval, similitud, mae_alineado)
+        articulaciones[col] = ComparacionArticular(serie_ref, serie_eval, similitud, mae_alineado)
+
+    if not articulaciones:
+        raise DatosComparacionInvalidos("No hay series biomecánicas comunes con muestras observadas en ambos CSV.")
 
     return ComparacionDTW(
         similitud=float(np.mean([articulacion.similitud for articulacion in articulaciones.values()])),
         articulaciones=articulaciones,
-        series_sin_comparar=series_sin_comparar,
+        series_sin_comparar=tuple(col for col in series_referencia if col not in articulaciones),
         muestras_referencia=len(df_ref),
         muestras_evaluada=len(df_eval),
         tiempo_referencia=_leer_tiempo(df_ref),

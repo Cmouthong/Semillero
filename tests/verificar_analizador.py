@@ -379,6 +379,26 @@ def main(ejecutable):
         ])
         assert math.isclose(datos["similitud"], 83.33333333333333), datos
 
+        perdida = registros / "H080.csv"
+        perdida.write_text("Tiempo(s),Rodilla_Izq(deg),Cadera(deg),ContinuidadV1\n"
+                           "0,40,,1\n0.1,,,1\n0.5,40,,1\n0.6,,,1\n", encoding="utf-8")
+        argumentos_continuidad = ("--continuidad-v1", raiz / "sondeo-no-es-un-csv", angular_ref, perdida)
+        datos = verificar(comando, ["Rodilla_Izq(deg)"], *argumentos_continuidad, mensajes=[
+            "__SINCO_CONTINUIDAD_V1__\n",
+            "Cobertura de la referencia: 1 de 3 series angulares.",
+            "DTW excluye las celdas sin muestras",
+        ])
+        assert datos["similitud"] == 100, datos
+        perdida.write_text("Tiempo(s),Rodilla_Izq(deg),ContinuidadV1\n0,,1\n0.5,,1\n", encoding="utf-8")
+        reporte = ejecutar(comando, *argumentos_continuidad, codigo=1)
+        assert reporte.startswith("__SINCO_CONTINUIDAD_V1__\n"), reporte
+        assert "No hay series biomecánicas comunes con muestras observadas" in reporte, reporte
+        assert "__JSON_DATA__:" not in reporte, reporte
+        for valor in ("NaN", "Inf", "texto"):
+            perdida.write_text(f"Tiempo(s),Rodilla_Izq(deg),ContinuidadV1\n0,{valor},1\n0.5,40,1\n", encoding="utf-8")
+            reporte = ejecutar(comando, angular_ref, perdida, codigo=1)
+            assert "CSV ContinuidadV1 inválido" in reporte and "__JSON_DATA__:" not in reporte, reporte
+
         dos_filas = registros / "AnalisisPedaleo_dos_filas.csv"
         dos_filas.write_text("Tiempo(s),Rodilla_Izq(deg)\n0.016,40\n0.032,42\n", encoding="utf-8")
         datos = verificar(comando, ["Rodilla_Izq(deg)"], una_fila, dos_filas)

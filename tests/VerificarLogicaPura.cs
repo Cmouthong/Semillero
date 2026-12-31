@@ -424,6 +424,7 @@ public static class VerificarLogicaPura
             .Select(c => c.Nombre).ToList();
         var sensoresParcial = new List<string> { "Cadera" };
         EmitirSesion(carpeta, "sesion_parcial.csv", columnasParcial, sensoresParcial, false, 3, archivos);
+        EmitirSesion(carpeta, "sesion_continuidad.csv", columnasParcial, sensoresParcial, true, 3, archivos, continuidad: true);
 
         var columnasTelemetria = EsquemaAngulos.Planificar(new[] { HuesoEsquema.Pelvis }, todos)
             .Select(c => c.Nombre).ToList();
@@ -439,6 +440,7 @@ public static class VerificarLogicaPura
             version = ContratoSesion.Version,
             versionDiagnostico = ContratoSesion.VersionDiagnostico,
             marcaSinCargaExterna = ContratoSesion.MarcaSinCargaExterna,
+            marcaContinuidad = ContratoSesion.MarcaContinuidad,
             columnasSesion = ContratoSesion.ColumnasSesion,
             columnasAngulos = ContratoSesion.ColumnasAngulos,
             camposJsonAnalizador = ContratoSesion.CamposJsonAnalizador,
@@ -460,6 +462,7 @@ public static class VerificarLogicaPura
         public string nombre { get; set; }
         public string cabecera { get; set; }
         public bool sinCargaExterna { get; set; }
+        public bool continuidad { get; set; }
         public List<string> columnasAngulos { get; set; }
         public List<string> sensores { get; set; }
         public int filas { get; set; }
@@ -467,17 +470,23 @@ public static class VerificarLogicaPura
 
     private static void EmitirSesion(string carpeta, string nombreArchivo,
         List<string> columnasAngulos, List<string> sensores, bool sinCargaExterna,
-        int filas, List<ArchivoEmitido> archivos)
+        int filas, List<ArchivoEmitido> archivos, bool continuidad = false)
     {
         string cabecera = EsquemaSesion.Cabecera(columnasAngulos, sensores, sinCargaExterna);
         int valores = columnasAngulos.Count + sensores.Count * 3;
-        var toma = new TomaCsv(valores, cabecera, sinCargaExterna);
+        var toma = new TomaCsv(valores, cabecera, sinCargaExterna, continuidad,
+            continuidad ? "1234567890abcdef1234567890abcdef" : null);
         for (int r = 0; r < filas; r++)
         {
             float[] fila = toma.AgregarFila(out int columna);
             float instante = 100f + r * 0.016f;
             fila[columna++] = instante;
             fila[columna++] = r * 0.016f;
+            if (continuidad && r == 1)
+            {
+                Array.Fill(fila, float.NaN, columna, valores);
+                continue;
+            }
             for (int c = 0; c < columnasAngulos.Count; c++)
                 fila[columna++] = 10f * (Array.IndexOf(ColumnasAngulosEsperadas, columnasAngulos[c]) + 1) + r * 0.5f;
             for (int s = 0; s < sensores.Count * 3; s++)
@@ -490,8 +499,9 @@ public static class VerificarLogicaPura
         archivos.Add(new ArchivoEmitido
         {
             nombre = nombreArchivo,
-            cabecera = cabecera,
+            cabecera = toma.Cabecera,
             sinCargaExterna = sinCargaExterna,
+            continuidad = continuidad,
             columnasAngulos = columnasAngulos,
             sensores = sensores,
             filas = filas

@@ -1,11 +1,103 @@
 import os
 import sys
 import json
+import csv
+import math
+import re
 from datetime import datetime
 import pandas as pd
+import numpy as np
 
 from analizar_repeticiones import VARIABLE_PERFIL, analizar_sesion, cobertura_insuficiente
-from calcular_dtw import CADERA_PROMEDIO, COLUMNAS_SESION, DatosComparacionInvalidos, calcular_dtw
+from calcular_dtw import CADERA_PROMEDIO, COLUMNAS_SESION, MARCA_CONTINUIDAD, DatosComparacionInvalidos, calcular_dtw
+
+
+CAPACIDAD_CONTINUIDAD = "__SINCO_CONTINUIDAD_V1__"
+NUMERO_CSV = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+ID_CONTINUIDAD = re.compile(r"[0-9a-f]{32}")
+SUFIJOS_EULER = ("_EulerX(deg)", "_EulerY(deg)", "_EulerZ(deg)")
+CAMPO_CSV = r'(?:[^",\r\n]*|"(?:[^"]|"")*")'
+REGISTRO_CSV = re.compile(CAMPO_CSV + "(?:," + CAMPO_CSV + ")*")
+
+
+def leer_csv(ruta, etiqueta):
+    # pandas puede tomar el primer campo sobrante como índice implícito.
+    # Para ContinuidadV1 se leen y validan los registros sin esa inferencia.
+    with open(ruta, encoding="utf-8-sig", newline="") as archivo:
+        muestra = next((linea for linea in archivo if linea.strip()), "")
+        archivo.seek(0)
+        lector = registros_csv(archivo)
+        columnas = []
+        try:
+            columnas, cabecera = next(lector, ([], ""))
+            if MARCA_CONTINUIDAD in columnas:
+                if not REGISTRO_CSV.fullmatch(cabecera):
+                    raise ValueError("cabecera")
+                return leer_continuidad(lector, columnas)
+        except (csv.Error, ValueError) as error:
+            if MARCA_CONTINUIDAD in columnas or any(c.strip('"\r\n') == MARCA_CONTINUIDAD for c in muestra.split(",")):
+                raise DatosComparacionInvalidos(f"la sesión {etiqueta} tiene un CSV ContinuidadV1 inválido.") from error
+    tipos_csv = dict.fromkeys(COLUMNAS_SESION, str)
+    return pd.read_csv(ruta, dtype=tipos_csv, keep_default_na=False)
+
+
+def registros_csv(archivo):
+    partes = []
+
+    def lineas():
+        for linea in archivo:
+            partes.append(linea)
+            yield linea
+
+    for fila in csv.reader(lineas(), strict=True):
+        texto = "".join(partes).rstrip("\r\n")
+        partes.clear()
+        if texto.strip():
+            yield fila, texto
+
+
+def leer_continuidad(lector, columnas):
+    if len(set(columnas)) != len(columnas) or "Tiempo(s)" not in columnas or any("\0" in c for c in columnas):
+        raise ValueError("cabecera")
+    indices = {nombre: i for i, nombre in enumerate(columnas)}
+    tiempo = indices["Tiempo(s)"]
+    marca = indices[MARCA_CONTINUIDAD]
+    carga = indices.get("SinCargaExterna")
+    id_columna = indices.get("IdContinuidad")
+    medidas = [i for i, nombre in enumerate(columnas)
+               if nombre in COLUMNAS_SESION[1:] or nombre.endswith(SUFIJOS_EULER)]
+    if not medidas:
+        raise ValueError("sin columnas de medida")
+    ultimo = 0.0
+    id_toma = None
+    filas = []
+    for fila, texto in lector:
+        if len(fila) != len(columnas) or "\0" in texto or not REGISTRO_CSV.fullmatch(texto):
+            raise ValueError("anchura o carácter NUL")
+        presente = numero_continuidad(fila[tiempo])
+        if presente < ultimo or fila[marca] != "1" or (carga is not None and fila[carga] != "1"):
+            raise ValueError("reloj o marca")
+        ultimo = presente
+        fila[tiempo] = presente
+        if id_columna is not None:
+            actual = fila[id_columna]
+            if not ID_CONTINUIDAD.fullmatch(actual) or (id_toma is not None and id_toma != actual):
+                raise ValueError("identificador")
+            id_toma = actual
+        for i in medidas:
+            if fila[i] != "":
+                fila[i] = numero_continuidad(fila[i])
+        filas.append(fila)
+    return pd.DataFrame(filas, columns=columnas)
+
+
+def numero_continuidad(valor):
+    if not NUMERO_CSV.fullmatch(valor.strip(" \t\r\n\v\f")):
+        raise ValueError("número inválido")
+    numero = float(valor)
+    if not math.isfinite(numero):
+        raise ValueError("número no finito")
+    return numero
 
 
 MOTIVOS_REPETICIONES = {
@@ -169,12 +261,9 @@ def comparar_sesiones_dtw(csv_ref_path, csv_eval_path, output_img_path, configur
         print(f"Ruta Evaluado: {csv_eval_path}")
         return False
 
-    # Conservar ángulos y tiempos como texto evita que la inferencia por bloques convierta True en 1.
-    tipos_csv = dict.fromkeys(COLUMNAS_SESION, str)
-    df_ref = pd.read_csv(csv_ref_path, dtype=tipos_csv)
-    df_eval = pd.read_csv(csv_eval_path, dtype=tipos_csv)
-
     try:
+        df_ref = leer_csv(csv_ref_path, "referencia")
+        df_eval = leer_csv(csv_eval_path, "evaluada")
         comparacion = calcular_dtw(df_ref, df_eval)
     except DatosComparacionInvalidos as error:
         print(f"Error: {error}")
@@ -218,13 +307,18 @@ def imprimir_informe(comparacion, cobertura, duraciones, usar_tiempos):
     print(cobertura)
     print(duraciones)
     print("El porcentaje mide parecido angular tras alinear las series. No mide el ritmo.")
+    con_huecos = any(np.isnan(serie.referencia).any() or np.isnan(serie.evaluada).any()
+                    for serie in comparacion.articulaciones.values())
+    if con_huecos:
+        print("DTW excluye las celdas sin muestras; las gráficas conservan esos huecos.")
     print()
     if comparacion.series_sin_comparar:
         nombres = [col.replace("(deg)", "").replace("_", " ") for col in comparacion.series_sin_comparar]
         print(f"Sin comparar de la referencia: {', '.join(nombres)}.")
     if CADERA_PROMEDIO in comparacion.articulaciones:
         print("Cadera: se compara el promedio bilateral una sola vez. No hay resultado por lado.")
-    print(f"\nMuestras: {comparacion.muestras_referencia} de referencia y {comparacion.muestras_evaluada} de la sesión evaluada.")
+    unidad = "Filas registradas" if con_huecos else "Muestras"
+    print(f"\n{unidad}: {comparacion.muestras_referencia} de referencia y {comparacion.muestras_evaluada} de la sesión evaluada.")
     print("\nSimilitud por articulación:")
     for col, resultado in comparacion.articulaciones.items():
         print(f"  - {col:<20}: {resultado.similitud:.2f}% de parecido (MAE alineado DTW: {resultado.mae:.2f}°)")
@@ -279,8 +373,10 @@ def guardar_graficas(registros_dir, comparacion, cobertura, duraciones, time_ref
         y_ref = resultado.referencia
         y_eval = resultado.evaluada
 
-        plt.plot(time_ref, y_ref, label=f'Referencia (Similitud DTW: {sim_col:.1f}%)', color='#1f77b4', linewidth=2.0)
-        plt.plot(time_eval, y_eval, label=f'Evaluado (Similitud DTW: {sim_col:.1f}%)', color='#ff7f0e', linestyle='--', linewidth=2.0)
+        plt.plot(time_ref, y_ref, label=f'Referencia (Similitud DTW: {sim_col:.1f}%)', color='#1f77b4',
+                 linewidth=2.0, marker='.' if np.isnan(y_ref).any() else None, markersize=3)
+        plt.plot(time_eval, y_eval, label=f'Evaluado (Similitud DTW: {sim_col:.1f}%)', color='#ff7f0e',
+                 linestyle='--', linewidth=2.0, marker='.' if np.isnan(y_eval).any() else None, markersize=3)
 
         plt.title(f"{col} vs {eje} | Similitud DTW: {sim_col:.1f}%", fontsize=13, fontweight='bold')
         plt.xlabel(eje, fontsize=11)
@@ -310,8 +406,10 @@ def guardar_graficas(registros_dir, comparacion, cobertura, duraciones, time_ref
         y_eval = resultado.evaluada
         sim_col = resultado.similitud
 
-        ax.plot(time_ref, y_ref, label=f'Referencia (DTW: {sim_col:.1f}%)', color='#1f77b4', linewidth=1.8)
-        ax.plot(time_eval, y_eval, label=f'Evaluado (DTW: {sim_col:.1f}%)', color='#ff7f0e', linestyle='--', linewidth=1.8)
+        ax.plot(time_ref, y_ref, label=f'Referencia (DTW: {sim_col:.1f}%)', color='#1f77b4', linewidth=1.8,
+                marker='.' if np.isnan(y_ref).any() else None, markersize=3)
+        ax.plot(time_eval, y_eval, label=f'Evaluado (DTW: {sim_col:.1f}%)', color='#ff7f0e', linestyle='--', linewidth=1.8,
+                marker='.' if np.isnan(y_eval).any() else None, markersize=3)
 
         ax.set_title(f"{col} vs {eje} (DTW: {sim_col:.1f}%)", fontsize=11, fontweight='bold')
         ax.set_xlabel(eje, fontsize=9)
@@ -352,7 +450,10 @@ if __name__ == "__main__":
     csv_ref_name = "Ejemplo_sintetico_referencia.csv"
     csv_eval_name = "Ejemplo_sintetico_evaluado.csv"
 
-    if len(sys.argv) >= 3:
+    if len(sys.argv) == 5 and sys.argv[1] == "--continuidad-v1":
+        print(CAPACIDAD_CONTINUIDAD, flush=True)
+        csv_ref_name, csv_eval_name = sys.argv[3:5]
+    elif len(sys.argv) >= 3:
         csv_ref_name = sys.argv[1]
         csv_eval_name = sys.argv[2]
 

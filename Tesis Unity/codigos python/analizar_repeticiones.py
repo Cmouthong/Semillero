@@ -6,6 +6,7 @@ import math
 
 
 VARIABLE_PERFIL = "SINCO_PERFIL_REPETICIONES"
+MARCA_CONTINUIDAD = "ContinuidadV1"
 CADERA = "Cadera(deg)"
 LATERALES_CADERA = ("Cadera_Izq(deg)", "Cadera_Der(deg)")
 PARES = ("Cadera", "Rodilla", "Tobillo", "Hombro", "Codo")
@@ -83,17 +84,32 @@ def _leer(csv_evaluado, principal, columnas_rom):
             return None, None, "principal_ausente"
 
         tiempos, angulos = [], []
+        inicio = ultimo = None
+        continuidad = cabecera[MARCA_CONTINUIDAD] == 1
         series = {columna: [] for columna in columnas_rom if cabecera[columna] == 1}
         for fila in lector:
             # DictReader deja los campos sin cabecera bajo None, incluso con strict=True.
             if None in fila:
                 return None, None, "fila_desborda_cabecera"
             tiempo = _numero(fila["Tiempo(s)"])
-            if tiempo is None or tiempo < 0 or (tiempos and tiempo <= tiempos[-1]):
+            if tiempo is None or tiempo < 0 or (ultimo is not None and tiempo < ultimo):
+                return None, origen, "tiempo_ausente_o_invalido"
+            ultimo = tiempo
+            if inicio is None:
+                inicio = tiempo
+            valores = [_numero(fila[columna]) for columna in columnas]
+            if continuidad:
+                if fila[MARCA_CONTINUIDAD] != "1":
+                    return None, origen, "principal_incompleta"
+                if any(fila[columna] == "" for columna in columnas) and all(
+                    fila[columna] == "" or (valor is not None and 0 <= valor <= 180)
+                    for columna, valor in zip(columnas, valores)
+                ):
+                    continue
+            if tiempos and tiempo <= tiempos[-1]:
                 return None, origen, "tiempo_ausente_o_invalido"
             if tiempos and tiempo - tiempos[-1] > BRECHA_MAXIMA + TOLERANCIA_TIEMPO:
                 return None, origen, "brecha_tiempo"
-            valores = [_numero(fila[columna]) for columna in columnas]
             if any(valor is None or not 0 <= valor <= 180 for valor in valores):
                 return None, origen, "principal_incompleta"
             tiempos.append(tiempo)
@@ -103,6 +119,8 @@ def _leer(csv_evaluado, principal, columnas_rom):
                 serie.append(valor if valor is not None and 0 <= valor <= 180 else None)
     if len(tiempos) < 2:
         return None, origen, "tiempo_ausente_o_invalido"
+    if continuidad and max(tiempos[0] - inicio, ultimo - tiempos[-1]) > BRECHA_MAXIMA + TOLERANCIA_TIEMPO:
+        return None, origen, "brecha_tiempo"
     return (tiempos, angulos, cabecera, series), origen, None
 
 

@@ -10,6 +10,11 @@ public static class ContratoSesion
     public const int Version = 1;
     public const int VersionDiagnostico = 1;
     public const string MarcaSinCargaExterna = "SinCargaExterna";
+    public const string MarcaContinuidad = "ContinuidadV1";
+    public const string ColumnaIdContinuidad = "IdContinuidad";
+
+    internal static bool EsIdContinuidad(string valor) =>
+        Guid.TryParseExact(valor, "N", out var id) && id.ToString("N") == valor;
 
     // Orden exacto de COLUMNAS_SESION en calcular_dtw.py.
     public static readonly IReadOnlyList<string> ColumnasSesion = Array.AsReadOnly(new[]
@@ -97,11 +102,13 @@ public readonly struct ColumnaAngularPlan
 {
     public ColumnaAngular Columna { get; }
     public string Nombre { get; }
+    internal int HuesosRequeridos { get; }
 
-    public ColumnaAngularPlan(ColumnaAngular columna, string nombre)
+    internal ColumnaAngularPlan(ColumnaAngular columna, string nombre, int huesosRequeridos)
     {
         Columna = columna;
         Nombre = nombre;
+        HuesosRequeridos = huesosRequeridos;
     }
 }
 
@@ -143,19 +150,22 @@ public static class EsquemaAngulos
             return espaldaExiste.Value;
         }
 
-        void Agregar(ColumnaAngular columna)
+        void Agregar(ColumnaAngular columna, HuesoEsquema a, HuesoEsquema b, int adicionales = 0)
         {
             cantidad++;
-            plan?.Add(new ColumnaAngularPlan(columna, ContratoSesion.ColumnasAngulos[(int)columna]));
+            plan?.Add(new ColumnaAngularPlan(columna, ContratoSesion.ColumnasAngulos[(int)columna],
+                (1 << (int)a) | (1 << (int)b) | adicionales));
         }
 
         bool caderaIzq = HaySenal(HuesoEsquema.Pelvis, HuesoEsquema.MusloIzquierdo) &&
             ExisteEspalda() && Existe(HuesoEsquema.PiernaIzquierda);
         bool caderaDer = HaySenal(HuesoEsquema.Pelvis, HuesoEsquema.MusloDerecho) &&
             ExisteEspalda() && Existe(HuesoEsquema.PiernaDerecha);
-        if (caderaIzq && caderaDer) Agregar(ColumnaAngular.CaderaPromedio);
-        else if (caderaIzq) Agregar(ColumnaAngular.CaderaIzquierda);
-        else if (caderaDer) Agregar(ColumnaAngular.CaderaDerecha);
+        if (caderaIzq && caderaDer)
+            Agregar(ColumnaAngular.CaderaPromedio, HuesoEsquema.Pelvis, HuesoEsquema.MusloIzquierdo,
+                1 << (int)HuesoEsquema.MusloDerecho);
+        else if (caderaIzq) Agregar(ColumnaAngular.CaderaIzquierda, HuesoEsquema.Pelvis, HuesoEsquema.MusloIzquierdo);
+        else if (caderaDer) Agregar(ColumnaAngular.CaderaDerecha, HuesoEsquema.Pelvis, HuesoEsquema.MusloDerecho);
 
         AgregarPierna(HuesoEsquema.MusloIzquierdo, HuesoEsquema.PiernaIzquierda,
             HuesoEsquema.PieIzquierdo, ColumnaAngular.RodillaIzquierda, ColumnaAngular.TobilloIzquierda);
@@ -172,9 +182,9 @@ public static class EsquemaAngulos
             ColumnaAngular rodilla, ColumnaAngular tobillo)
         {
             if (HaySenal(muslo, pierna) && Existe(pie))
-                Agregar(rodilla);
+                Agregar(rodilla, muslo, pierna);
             if (HaySenal(pierna, pie))
-                Agregar(tobillo);
+                Agregar(tobillo, pierna, pie);
         }
 
         void AgregarBrazo(HuesoEsquema brazo, HuesoEsquema antebrazo, HuesoEsquema mano,
@@ -182,9 +192,9 @@ public static class EsquemaAngulos
         {
             // El vector torso de esta métrica va de Hips a Spine y lo orienta la pelvis.
             if (HaySenal(HuesoEsquema.Pelvis, brazo) && ExisteEspalda() && Existe(antebrazo))
-                Agregar(hombro);
+                Agregar(hombro, HuesoEsquema.Pelvis, brazo);
             if (HaySenal(brazo, antebrazo) && Existe(mano))
-                Agregar(codo);
+                Agregar(codo, brazo, antebrazo);
         }
     }
 }

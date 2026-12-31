@@ -7,6 +7,7 @@ internal sealed class TrabajoComparacion
 {
     public const string NombreEjecutable = "analizador_mocap_dtw.exe";
     public const string NombreScript = "comparar_sesiones.py";
+    private const string CapacidadContinuidad = "__SINCO_CONTINUIDAD_V1__";
 
     private static readonly char[] CaracteresInvalidosWindows = "<>:\"/\\|?*".ToCharArray();
     private readonly object publicacion = new object();
@@ -81,13 +82,22 @@ internal sealed class TrabajoComparacion
 
             string exe = Path.Combine(auxiliares, NombreEjecutable);
             string py = Path.Combine(auxiliares, NombreScript);
+            bool requiereContinuidad = DeclaraContinuidad(rutaReferencia) || DeclaraContinuidad(rutaEvaluado);
             string argumentos = $"\"{rutaReferencia}\" \"{rutaEvaluado}\"";
+            if (requiereContinuidad)
+            {
+                // Un auxiliar anterior solo usa los dos primeros argumentos.
+                // No debe analizar ni generar gráficas para las rutas reales.
+                string ausente = Path.Combine(temporal, "sondeo-continuidad-no-es-un-csv");
+                argumentos = $"--continuidad-v1 \"{ausente}\" {argumentos}";
+            }
             bool tieneExe = File.Exists(exe);
             bool tienePython = File.Exists(py);
+            bool protocoloExe = false, protocoloPython = false;
             if (tieneExe)
             {
                 var resultado = EjecutarAuxiliar(exe, $"\"{exe}\" {argumentos}", temporal, registros, rutaReferencia, rutaEvaluado,
-                    definicionRepeticiones);
+                    definicionRepeticiones, requiereContinuidad, out protocoloExe);
                 if (resultado != null) return resultado;
             }
             if (tienePython && !Cancelado)
@@ -97,7 +107,7 @@ internal sealed class TrabajoComparacion
                 else
                 {
                     var resultado = EjecutarAuxiliar(python, $"\"{python}\" \"{py}\" {argumentos}", temporal, registros,
-                        rutaReferencia, rutaEvaluado, definicionRepeticiones);
+                        rutaReferencia, rutaEvaluado, definicionRepeticiones, requiereContinuidad, out protocoloPython);
                     if (resultado != null) return resultado;
                 }
             }
@@ -105,6 +115,9 @@ internal sealed class TrabajoComparacion
             if (Cancelado) return new ResultadoComparacion(rutaReferencia, rutaEvaluado);
             invalido = ValidarArchivos();
             if (invalido != null) return invalido;
+            if (requiereContinuidad && !protocoloExe && !protocoloPython)
+                return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
+                    "Estos CSV requieren un analizador compatible con ContinuidadV1. Actualiza el auxiliar de SINCO o su respaldo Python.");
 
             if (!tieneExe) advertir?.Invoke($"[COMPARADOR] Ausente o inaccesible: {exe}");
             if (!tienePython) advertir?.Invoke($"[COMPARADOR] Ausente o inaccesible: {py}");
@@ -142,6 +155,30 @@ internal sealed class TrabajoComparacion
             if (errorReferencia == null && errorEvaluado == null) return null;
             return new ResultadoComparacion(rutaReferencia, rutaEvaluado,
                 "Revisa las filas marcadas y vuelve a iniciar la comparación.", errorReferencia, errorEvaluado);
+        }
+    }
+
+    private static bool DeclaraContinuidad(string ruta)
+    {
+        using var lector = new StreamReader(File.Open(ruta, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete));
+        try
+        {
+            var columnas = HistorialSesiones.LeerRegistro(lector);
+            return columnas != null && Array.IndexOf(columnas, ContratoSesion.MarcaContinuidad) >= 0;
+        }
+        catch (InvalidDataException)
+        {
+            // Reservar el error de un encabezado marcado pero mal formado al
+            // lector que entiende la extensión, aunque las comillas estén rotas.
+            lector.DiscardBufferedData();
+            lector.BaseStream.Seek(0, SeekOrigin.Begin);
+            string linea;
+            do { linea = lector.ReadLine(); } while (linea != null && string.IsNullOrWhiteSpace(linea));
+            if (linea == null) return false;
+            foreach (string campo in linea.Split(','))
+                if (campo.Trim('"') == ContratoSesion.MarcaContinuidad) return true;
+            return false;
         }
     }
 
@@ -223,16 +260,28 @@ internal sealed class TrabajoComparacion
     }
 
     private ResultadoComparacion EjecutarAuxiliar(string exe, string comando, string temporal, string registros,
-        string referencia, string evaluado, string definicionRepeticiones)
+        string referencia, string evaluado, string definicionRepeticiones, bool requiereContinuidad, out bool protocoloReconocido)
     {
+        protocoloReconocido = false;
         try
         {
             if (!Cancelado)
             {
                 uint codigo = ProcesoAnalisisWindows.Ejecutar(exe, comando, temporal, registros, definicionRepeticiones, () => Cancelado,
                     out string salida, out string errores);
-                if (!Cancelado)
-                    return SalidaAnalizadorDtw.Interpretar(codigo, salida, errores, comando, referencia, evaluado, advertir);
+                if (Cancelado) return null;
+                if (requiereContinuidad)
+                {
+                    using var lector = new StringReader(salida);
+                    protocoloReconocido = lector.ReadLine() == CapacidadContinuidad;
+                    if (!protocoloReconocido)
+                    {
+                        advertir?.Invoke("[COMPARADOR] El auxiliar no confirmó compatibilidad con ContinuidadV1.");
+                        return null;
+                    }
+                    salida = lector.ReadToEnd();
+                }
+                return SalidaAnalizadorDtw.Interpretar(codigo, salida, errores, comando, referencia, evaluado, advertir);
             }
         }
         catch (Exception e)

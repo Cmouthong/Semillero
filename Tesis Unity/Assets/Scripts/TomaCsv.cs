@@ -13,16 +13,22 @@ public sealed class TomaCsv
     private readonly int ancho;
     private readonly string cabecera;
     private readonly bool sinCarga;
+    private readonly bool continuidad;
+    internal string IdContinuidad { get; }
 
     public int Filas { get; private set; }
     public string Cabecera => cabecera;
     public bool SinCargaExterna => sinCarga;
 
-    public TomaCsv(int valores, string cabecera, bool sinCarga)
+    public TomaCsv(int valores, string cabecera, bool sinCarga, bool continuidad = false, string idContinuidad = null)
     {
         ancho = 2 + valores; // Instante absoluto para el recorte, tiempo relativo para el CSV.
+        IdContinuidad = idContinuidad;
         this.cabecera = cabecera;
+        if (idContinuidad != null) this.cabecera += "," + ContratoSesion.ColumnaIdContinuidad;
+        if (continuidad) this.cabecera += "," + ContratoSesion.MarcaContinuidad;
         this.sinCarga = sinCarga;
+        this.continuidad = continuidad;
     }
 
     public float[] AgregarFila(out int offset)
@@ -55,9 +61,16 @@ public sealed class TomaCsv
             for (int j = 2; j < ancho; j++)
             {
                 salida.Write(',');
-                salida.Write(bloque[offset + j].ToString("F2", CultureInfo.InvariantCulture));
+                if (!continuidad || !float.IsNaN(bloque[offset + j]))
+                    salida.Write(bloque[offset + j].ToString("F2", CultureInfo.InvariantCulture));
             }
             if (sinCarga) salida.Write(",1");
+            if (IdContinuidad != null)
+            {
+                salida.Write(',');
+                salida.Write(IdContinuidad);
+            }
+            if (continuidad) salida.Write(",1");
             salida.WriteLine();
         }
     }

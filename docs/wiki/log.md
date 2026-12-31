@@ -40,3 +40,7 @@
 ## [2026-12-17] ingesta | Composición y preferencias (H-067)
 
 - [Salud arquitectónica](salud-arquitectonica.md) distingue el diagnóstico original de los [propietarios del layout definidos por H-067](../architecture.md#composición-de-las-vistas-h-067) y enlaza el banco aislado de preferencias legadas.
+
+## [2026-12-23] ingesta | Continuidad de Captura (H-080)
+
+- [Captura y diagnóstico](captura-y-diagnostico.md) y [Comparación angular](comparacion-angular.md) describen las tomas con huecos según el [contrato de sesión](../contrato-sesion.md). Los ensayos físicos previos no acreditan la nueva publicación de tramas y huecos.

@@ -82,6 +82,7 @@ def verificar_contrato(contrato, emitido):
     assert contrato["version"] == VERSION_CONTRATO == 1
     assert contrato["versionDiagnostico"] == 1
     assert contrato["marcaSinCargaExterna"] == "SinCargaExterna"
+    assert contrato["marcaContinuidad"] == "ContinuidadV1"
     assert contrato["columnasSesion"] == list(COLUMNAS_SESION)
     assert contrato["columnasAngulos"] == list(COLUMNAS_SESION[1:])
     assert contrato["camposJsonAnalizador"] == list(CAMPOS_JSON_ANALIZADOR)
@@ -90,7 +91,7 @@ def verificar_contrato(contrato, emitido):
     nombres = {archivo["nombre"] for archivo in contrato["archivos"]}
     assert nombres == {
         "sesion_completa.csv", "sesion_parcial.csv",
-        "sesion_telemetria.csv", "sesion_cadera_derecha.csv",
+        "sesion_telemetria.csv", "sesion_cadera_derecha.csv", "sesion_continuidad.csv",
     }
     assert {ruta.name for ruta in emitido.iterdir()} == nombres | {"contrato.json"}
 
@@ -115,6 +116,8 @@ def verificar_csv(emitido, descriptor):
         esperadas.extend(f"{saneado}{sufijo}" for sufijo in SUFIJOS_EULER)
     if descriptor["sinCargaExterna"]:
         esperadas.append("SinCargaExterna")
+    if descriptor["continuidad"]:
+        esperadas.extend(("IdContinuidad", "ContinuidadV1"))
     assert descriptor["cabecera"] == ",".join(esperadas)
     assert lineas[0].split(",") == esperadas
 
@@ -125,16 +128,21 @@ def verificar_csv(emitido, descriptor):
         assert len(campos) == ancho, (descriptor["nombre"], numero_fila, campos)
         assert FORMATO_TIEMPO.match(campos[0]), campos[0]
         assert float(campos[0]) >= 0 and math.isfinite(float(campos[0]))
-        limite = ancho - 1 if descriptor["sinCargaExterna"] else ancho
+        limite = ancho - int(descriptor["sinCargaExterna"]) - 2 * int(descriptor["continuidad"])
         for campo in campos[1:limite]:
+            if descriptor["continuidad"] and numero_fila == 1:
+                assert campo == "", campos
+                continue
             assert FORMATO_VALOR.match(campo), (descriptor["nombre"], campo)
             assert math.isfinite(float(campo)), campo
-        if descriptor["sinCargaExterna"]:
-            assert campos[-1] == "1", campos[-1]
+        marcas = ["1"] if descriptor["sinCargaExterna"] else []
+        if descriptor["continuidad"]:
+            marcas.extend(("1234567890abcdef1234567890abcdef", "1"))
+        assert campos[limite:] == marcas, campos
     assert float(lineas[1].split(",")[0]) == 0.0
 
     tipos = dict.fromkeys(COLUMNAS_SESION, str)
-    df = pd.read_csv(ruta, dtype=tipos)
+    df = pd.read_csv(ruta, dtype=tipos, keep_default_na=False)
     assert list(df.columns) == esperadas, list(df.columns)
     assert len(df) == descriptor["filas"]
     return df
@@ -223,6 +231,31 @@ def verificar_negativos(raiz, emitido):
         ruta = escribir(f"negativo_{nombre}.csv", contenido)
         verificar_error_cli(registros, completa, ruta, mensaje)
 
+    cabecera = "Tiempo(s),Codo_Der(deg),S_EulerX(deg),ContinuidadV1\n"
+    estrictos = [
+        cabecera + "extra,0,10,0,1\n",
+        cabecera + "0,10,0\n1,20,0,1\n",
+        cabecera + "0,10,roto,1\n",
+        cabecera + ",10,0,1\n",
+        cabecera + "-0.1,10,0,1\n",
+        cabecera + "1,10,0,1\n0,20,0,1\n",
+        cabecera + "0,10,0,0\n",
+        cabecera + '0,10,0,1"extra\n',
+        cabecera.replace("Tiempo(s),", "") + "10,0,1\n",
+        cabecera.rstrip() + ",nota,nota\n0,10,0,1,a,b\n",
+        "Tiempo(s),Codo_Der(deg),IdContinuidad,ContinuidadV1\n0,10,1234567890abcdef1234567890abcdef,1\n"
+        "1,20,0234567890abcdef1234567890abcdef,1\n",
+    ]
+    for i, contenido in enumerate(estrictos):
+        ruta = escribir(f"continuidad_invalida_{i}.csv", contenido)
+        verificar_error_cli(registros, completa, ruta, "CSV ContinuidadV1 inválido")
+    sin_observaciones = escribir("continuidad_sin_observaciones.csv", cabecera + "0,,,1\n1,,0,1\n")
+    verificar_error_cli(registros, completa, sin_observaciones, "No hay series biomecánicas comunes con muestras observadas")
+    blancos = escribir("continuidad_blancos.csv", cabecera + "\v0,\v10,\f0,1\n1,\f20,0,1\n")
+    assert "__JSON_DATA__:" in ejecutar_analizador(registros, completa, blancos)
+    anterior = escribir("legado_campos_auxiliares.csv", "Codo_Der(deg),S_EulerX(deg),nota,nota\n10,roto,a,b\n20\n")
+    assert "__JSON_DATA__:" in ejecutar_analizador(registros, completa, anterior)
+
 
 def verificar_par_compatible(raiz, emitido, completa, parcial):
     comparacion = calcular_dtw(completa, parcial)
@@ -272,6 +305,12 @@ def main():
             raiz, emitido, sesiones["sesion_completa.csv"], sesiones["sesion_parcial.csv"],
         )
         print("PASS: par C# distinto con cobertura parcial y cuatro claves JSON del analizador.")
+        continua = sesiones["sesion_continuidad.csv"]
+        observada = sesiones["sesion_parcial.csv"].iloc[[0, 2]]
+        con_hueco = calcular_dtw(observada, continua)
+        assert con_hueco.similitud == 100
+        assert all(math.isnan(serie.evaluada[1]) for serie in con_hueco.articulaciones.values())
+        print("PASS H-080: el CSV de C# conserva los huecos que DTW no puntúa.")
         verificar_legados(raiz, derecha)
         print("PASS: CSV heredados sin tiempo, con campos ignorados y caderas laterales o promedio.")
         verificar_negativos(raiz, emitido)

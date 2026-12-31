@@ -82,6 +82,9 @@ public static class GuardadoCsvSimulado
     public static readonly ManualResetEventSlim PermitirPublicacion = new ManualResetEventSlim();
     public static string IdVideo;
     public static volatile bool ColisionarDiagnostico;
+    public static volatile bool ColisionarCsvBloqueandoContinuidad;
+    public static FileStream BloqueoContinuidad;
+    public const string CsvRival = "Tiempo(s),Codo_Izq(deg)\n0,10\n";
 
     public static void AntesDePublicarDiagnostico(string destino)
     {
@@ -91,8 +94,14 @@ public static class GuardadoCsvSimulado
             rival.Write("Diagnostico de otro proceso");
     }
 
-    public static void AntesDePublicar(string temporal)
+    public static void AntesDePublicar(string temporal, string ruta, string continuidad)
     {
+        if (ColisionarCsvBloqueandoContinuidad)
+        {
+            ColisionarCsvBloqueandoContinuidad = false;
+            File.WriteAllText(ruta, CsvRival);
+            BloqueoContinuidad = File.Open(continuidad, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
         if (!FallarSiguiente) return;
         FallarSiguiente = false;
         Temporal = temporal;

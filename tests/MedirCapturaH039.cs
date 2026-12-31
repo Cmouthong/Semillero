@@ -16,7 +16,6 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
 {
     private const int Nodos = 6;
     private const int Hz = 60;
-    private const int Calentamiento = 5;
     private const int Duracion = 60;
     private const int Ancho = 1536;
     private const int Alto = 864;
@@ -27,6 +26,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         public int id, tramaMs, nodo, motivoRechazo, framePose;
         public long prevista, oferta, leida, encolada, descarteCola, procesada, resuelta, aceptada, sobrescrita, aplicada;
         public string chunk;
+        public bool corte;
     }
 
     // Solo se escribe el estado de cada muestra desde la etapa que lo posee.
@@ -38,7 +38,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
     private HumanBodyBones[] huesos;
     private Muestra actual;
     private long inicio, fin, inicioGrabacion, finGrabacion, finDrenaje;
-    private readonly List<(int frame, long tick, bool foco)> frames = new List<(int, long, bool)>(5000);
+    private readonly List<(int frame, long tick, bool foco, float unityMs)> frames = new List<(int, long, bool, float)>(5000);
     private readonly List<(long tick, long unity, long reserva, long managed, int gc0, long privada, long residente)> memoria =
         new List<(long, long, long, long, int, long, long)>(70);
     private Muestra[] carga;
@@ -46,6 +46,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
     private volatile bool cancelar;
     private Exception errorProductor;
     private int tramasNoIdentificadas;
+    private int calentamiento = 5;
 
     private static long Ahora => Stopwatch.GetTimestamp();
     private static long Segundos(int segundos) => segundos * Stopwatch.Frequency;
@@ -71,7 +72,18 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         var host = new GameObject(nameof(MedirCapturaH039));
         DontDestroyOnLoad(host);
         banco = host.AddComponent<MedirCapturaH039>();
-        banco.StartCoroutine(banco.Vigilar(banco.Medir(args[opcion + 1])));
+        int opcionCalentamiento = Array.IndexOf(args, "-calentamientoH039");
+        if (opcionCalentamiento >= 0)
+        {
+            if (opcionCalentamiento + 1 >= args.Length ||
+                !int.TryParse(args[opcionCalentamiento + 1], out banco.calentamiento) ||
+                banco.calentamiento < 5 || banco.calentamiento > 10)
+            {
+                Application.Quit(3);
+                return;
+            }
+        }
+        banco.StartCoroutine(banco.Vigilar(banco.Medir(args[opcion + 1], args.Contains("-cortesH039"))));
     }
 
     private IEnumerator Vigilar(IEnumerator flujo)
@@ -100,7 +112,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         Application.Quit(2);
     }
 
-    private IEnumerator Medir(string salida)
+    private IEnumerator Medir(string salida, bool conCortes)
     {
         Application.runInBackground = true;
         QualitySettings.vSyncCount = 0;
@@ -132,7 +144,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
             huesos.All(h => h != HumanBodyBones.LastBone && grabador.animator.GetBoneTransform(h) != null),
             "Los slots deben tener seis huesos distintos presentes.");
         for (int nodo = 0; nodo < Nodos; nodo++) nodoPorMac.Add(slots[nodo].MacAddress, nodo);
-        CrearCarga(slots);
+        CrearCarga(slots, conCortes);
         Exigir(Screen.width == Ancho && Screen.height == Alto && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null,
             "No se obtuvo el Player gráfico de 1536x864.");
         Debug.Log($"[H-039] Unity {Application.unityVersion}; {SystemInfo.graphicsDeviceType} / {SystemInfo.graphicsDeviceName}; " +
@@ -141,7 +153,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
             $"límite={Application.targetFrameRate}; Stopwatch={Stopwatch.Frequency} ticks/s; " +
             $"escena={SceneManager.GetActiveScene().name}; perfil={nombrePerfil}");
 
-        inicio = Ahora + Segundos(Calentamiento + 1);
+        inicio = Ahora + Segundos(calentamiento + 1);
         fin = inicio + Segundos(Duracion);
         productor = new Thread(OfrecerCarga) { IsBackground = true, Name = "H039 emisor sintético" };
         productor.Start();
@@ -176,6 +188,13 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         Exigir(csv != null && File.Exists(csv) && grabador.EstadoGrabacion.StartsWith("Sesión guardada", StringComparison.Ordinal),
             grabador.EstadoGrabacion);
         File.Copy(csv, Path.Combine(salida, "sesion.csv"));
+        if (conCortes)
+        {
+            string directorio = Path.GetDirectoryName(csv);
+            string nombre = Path.GetFileNameWithoutExtension(csv);
+            foreach (string archivo in Directory.GetFiles(directorio, nombre + ".*"))
+                File.Copy(archivo, Path.Combine(salida, Path.GetFileName(archivo)));
+        }
         yield return new WaitForEndOfFrame();
         Texture2D imagen = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.Combine(salida, "captura.png"), imagen.EncodeToPNG());
@@ -187,7 +206,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
     {
         long tick = Ahora;
         if (inicio != 0 && tick >= inicio && tick < fin)
-            frames.Add((Time.frameCount, tick, Application.isFocused));
+            frames.Add((Time.frameCount, tick, Application.isFocused, Time.unscaledDeltaTime * 1000f));
     }
 
     private void OnDestroy()
@@ -196,9 +215,9 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         productor?.Join(1000);
     }
 
-    private void CrearCarga(SensorSlot[] slots)
+    private void CrearCarga(SensorSlot[] slots, bool conCortes)
     {
-        carga = new Muestra[(Calentamiento + Duracion) * Hz * Nodos];
+        carga = new Muestra[(calentamiento + Duracion) * Hz * Nodos];
         for (int id = 0; id < carga.Length; id++)
         {
             int nodo = id % Nodos;
@@ -206,7 +225,10 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
             // Giro siempre por encima de la rama de reposo, con variación periódica.
             double giro = 28 + nodo * 2 + 12 * Math.Sin(id / (double)(Hz * Nodos) * Math.PI);
             string linea = F($"{{{slots[nodo].MacAddress},{timestamp},0,0,1,{giro:F4},7,4,20,10,30,25}}");
-            var muestra = new Muestra { id = id, nodo = nodo, tramaMs = timestamp, chunk = linea + "\n" };
+            int segundo = id / (Hz * Nodos) - calentamiento;
+            bool corte = conCortes && ((nodo == 0 && segundo >= 15 && segundo < 20) ||
+                (segundo >= 35 && segundo < 40));
+            var muestra = new Muestra { id = id, nodo = nodo, tramaMs = timestamp, chunk = linea + "\n", corte = corte };
             carga[id] = muestra;
             porLinea.Add(linea, muestra);
             porChunk.Add(muestra.chunk, muestra);
@@ -217,10 +239,11 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
     {
         try
         {
-            long primera = inicio - Segundos(Calentamiento);
+            long primera = inicio - Segundos(calentamiento);
             foreach (Muestra muestra in carga)
             {
                 muestra.prevista = primera + muestra.id * Stopwatch.Frequency / (Hz * Nodos);
+                if (muestra.corte) continue;
                 while (!cancelar)
                 {
                     long falta = muestra.prevista - Ahora;
@@ -291,23 +314,23 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
 
     private void EscribirEvidencia(string ruta, SensorSlot[] slots)
     {
-        var medidas = carga.Skip(Calentamiento * Hz * Nodos).ToArray();
+        var medidas = carga.Skip(calentamiento * Hz * Nodos).ToArray();
         Exigir(tramasNoIdentificadas == 0, "Hay tramas de lectura sin identificar.");
         using (var archivo = File.CreateText(Path.Combine(ruta, "muestras.csv")))
         {
-            archivo.WriteLine("id,nodo,mac,hueso,trama_ms,prevista,oferta,leida,encolada,descarte_cola,procesada,resuelta,motivo_rechazo,aceptada,sobrescrita,aplicada,frame_pose");
+            archivo.WriteLine("id,nodo,mac,hueso,trama_ms,prevista,oferta,leida,encolada,descarte_cola,procesada,resuelta,motivo_rechazo,aceptada,sobrescrita,aplicada,frame_pose,corte_programado");
             foreach (Muestra m in carga)
             {
                 archivo.Write(F($"{m.id},{m.nodo},{slots[m.nodo].MacAddress},{huesos[m.nodo]},{m.tramaMs},{m.prevista},"));
                 archivo.Write(F($"{m.oferta},{m.leida},{m.encolada},{m.descarteCola},{m.procesada},{m.resuelta},{m.motivoRechazo},"));
-                archivo.WriteLine(F($"{m.aceptada},{m.sobrescrita},{m.aplicada},{m.framePose}"));
+                archivo.WriteLine(F($"{m.aceptada},{m.sobrescrita},{m.aplicada},{m.framePose},{m.corte}"));
             }
         }
 
         using (var archivo = File.CreateText(Path.Combine(ruta, "frames.csv")))
         {
-            archivo.WriteLine("frame,tick,foco");
-            foreach (var f in frames) archivo.WriteLine($"{f.frame},{f.tick},{f.foco}");
+            archivo.WriteLine("frame,tick,foco,unity_ms");
+            foreach (var f in frames) archivo.WriteLine(F($"{f.frame},{f.tick},{f.foco},{f.unityMs:F4}"));
         }
         using (var archivo = File.CreateText(Path.Combine(ruta, "memoria.csv")))
         {
@@ -328,6 +351,7 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
         resumen.WriteLine(F($"ticks_hz={Stopwatch.Frequency} inicio={inicio} fin={fin} inicio_grabacion={inicioGrabacion} fin_grabacion={finGrabacion} fin_drenaje={finDrenaje}"));
         resumen.WriteLine(F($"grabacion_s={Ms(finGrabacion - inicioGrabacion) / 1000:F3}; CSV filas={tiempos.Length} lapso_s={tiempos.Last() - tiempos[0]:F3} Hz={(tiempos.Length - 1) / (tiempos.Last() - tiempos[0]):F3} intervalo_p95_ms={P95(intervalos):F3}"));
         resumen.WriteLine(F($"frames={frames.Count} sin_foco={frames.Count(f => !f.foco)} Hz={1000 / tiemposFrame.Average():F3} wall_p95_ms={P95(tiemposFrame):F3} wall_max_ms={tiemposFrame.Max():F3}"));
+        resumen.WriteLine(F($"unity_p95_ms={P95(frames.Skip(1).Select(f => (double)f.unityMs)):F3}"));
         Exigir(frames.All(f => f.foco), "Player sin foco en la ventana medida.");
         for (int nodo = 0; nodo <= Nodos; nodo++)
         {
@@ -350,14 +374,16 @@ internal sealed class MedirCapturaH039 : MonoBehaviour
                 !AntesDe(m.aplicada, fin) && !AntesDe(m.sobrescrita, fin));
             int aceptadasCorte = grupo.Count(m => AntesDe(m.aceptada, fin));
             int leidasCorte = grupo.Count(m => AntesDe(m.leida, fin));
-            Exigir(ofrecidas == grupo.Length && leidas <= ofrecidas && encoladas <= leidas &&
+            int cortesProgramados = grupo.Count(m => m.corte);
+            Exigir(ofrecidas == grupo.Length - cortesProgramados && grupo.All(m => !m.corte || m.oferta == 0) &&
+                leidas <= ofrecidas && encoladas <= leidas &&
                 pendientesCola >= 0 && pendientesPose >= 0 && procesadas == aceptadas + rechazadas && aplicadas > 0 &&
                 grupo.All(m => m.aplicada == 0 || (m.aplicada >= m.aceptada && m.aceptada >= m.leida &&
                     m.leida > 0 && m.sobrescrita == 0)), "Balance o identidad de muestras inválidos.");
             double latencia = P95(grupo.Where(m => m.aplicada > 0).Select(m => Ms(m.aplicada - m.leida)));
             double ofertaHz = (ofrecidas - 1) * 1000d / Ms(grupo.Last().oferta - grupo[0].oferta);
             string nombre = nodo == Nodos ? "Total" : slots[nodo].Nombre;
-            resumen.Write(F($"{nombre}: ofrecidas={ofrecidas} oferta_Hz={ofertaHz:F3} jitter_oferta_p95_ms={P95(grupo.Select(m => Ms(m.oferta - m.prevista))):F3} "));
+            resumen.Write(F($"{nombre}: cortes_programados={cortesProgramados} ofrecidas={ofrecidas} oferta_Hz={ofertaHz:F3} jitter_oferta_p95_ms={P95(grupo.Where(m => m.oferta > 0).Select(m => Ms(m.oferta - m.prevista))):F3} "));
             resumen.Write(F($"leidas={leidas} encoladas={encoladas} leidas_Hz_ventana={leidasCorte / (double)Duracion:F3} aceptadas_Hz_ventana={aceptadasCorte / (double)Duracion:F3} "));
             resumen.Write(F($"descartes_cola={descartes} rechazadas={rechazadas} aceptadas={aceptadas} aplicadas={aplicadas} sobrescritas={sobrescritas} "));
             resumen.Write(F($"pendientes_lectura={ofrecidas - leidas} sin_encolar={leidas - encoladas} pendientes_cola={pendientesCola} "));

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 /// <summary>
 /// Graba ángulos articulares del avatar y rotaciones de los sensores configurados.
@@ -31,18 +32,21 @@ public class GrabadorDatosCSV : MonoBehaviour
     internal PerfilEjercicio PerfilToma { get; set; }
     private string idPerfil, nombrePerfil;
     public string RutaSesionGuardada { get; private set; }
-    internal bool SesionGuardadaComparable => RutaSesionGuardada != null && columnasAngulosActivas.Count > 0;
+    internal bool SesionGuardadaComparable => RutaSesionGuardada != null && angulosMedidos > 0;
     internal const string ListaParaGrabar = "Lista para grabar";
     public string EstadoGrabacion { get; private set; } = ListaParaGrabar;
     public bool Guardando => guardado != null;
     public bool PuedeReintentarGuardado => !estaGrabando && !Guardando && toma != null;
     public bool Ocupado => estaGrabando || Guardando;
     private const string PrefijoCsv = "SesionMoCap_";
-    private float tiempoInicioGrabacion = 0f;
     private double ultimoFotograma;
     private string timestampSesionActual = "";
-    private string motivoInterrupcion;
-    private float instanteRecorte;
+    private string avisoGuardado;
+    private int angulosMedidos, angulosMostrados;
+    private double avisoRecuperacionHasta;
+    private ulong faltantesAnteriores = ulong.MaxValue;
+    private ulong recuperacionMostrada;
+    private ulong cortesRecuperadosPendientes, cortesRecuperadosMostrados;
     private ControladorHuesosMoCap avatar;
     
     private TomaCsv toma;
@@ -51,6 +55,10 @@ public class GrabadorDatosCSV : MonoBehaviour
     private string puertoObservado;
     private (long Instante, Conexion.DescartesPlayer Descartes) inicioObservacion;
     private const string SufijoDiagnostico = ".diagnostico.json";
+    internal const string SufijoContinuidad = ".continuidad.tsv";
+    private RegistroLecturaToma registroToma;
+    private int ordenPose;
+    private readonly List<(double Inicio, double Fin)> pausas = new List<(double, double)>();
 
     [Serializable]
     private struct SensorDiagnostico
@@ -119,22 +127,30 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
     }
     
-    private struct ColumnaAngulo
+    private sealed class ColumnaAngulo
     {
         public string nombre;
         public System.Func<float> calcular;
+        public int huesosRequeridos;
+        public int ultimaFila;
     }
     private sealed class SensorGrabado
     {
         public string mac, nombre;
         public HumanBodyBones huesoMedido;
-        public IMUData datos;
-        public float ultimaMuestra;
+        public int mascaraHueso, indice, ultimaPose, ultimoEuler;
+        public long ultimaTrama;
+        public int epocaTrama;
+        public double llegadaPose;
+        public IMUData poseVigente;
+        public readonly ContinuidadToma continuidad = new ContinuidadToma();
         public long tramasAceptadas;
     }
 
     private readonly List<ColumnaAngulo> columnasAngulosActivas = new List<ColumnaAngulo>();
     private readonly List<SensorGrabado> sensoresGrabados = new List<SensorGrabado>();
+    private readonly Dictionary<string, SensorGrabado> sensoresPorMac = new Dictionary<string, SensorGrabado>();
+    private SensorGrabado tramaActual;
 
     public bool TieneSensorActivoYTransmitiendo(HumanBodyBones bone, string palabraClave)
     {
@@ -195,7 +211,8 @@ public class GrabadorDatosCSV : MonoBehaviour
             (GrabadorVideoMoCap.Instancia != null && GrabadorVideoMoCap.Instancia.Ocupado)) return;
 
         RutaSesionGuardada = null;
-        motivoInterrupcion = null;
+        avisoGuardado = null;
+        angulosMedidos = angulosMostrados = 0;
 
         if (animator == null || !animator.isHuman)
         {
@@ -205,33 +222,37 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
 
         sensoresGrabados.Clear();
+        sensoresPorMac.Clear();
+        registroToma = null;
+        ordenPose = 0;
+        pausas.Clear();
         avatar = animator.GetComponent<ControladorHuesosMoCap>();
-        var huesosConSenal = new HashSet<HumanBodyBones>();
+        var huesosAsignados = new HashSet<HumanBodyBones>();
         if (configuracionSensores?.sensores != null)
         {
             foreach (var slot in configuracionSensores.sensores)
             {
                 string mac = MacConfigurada(slot);
-                if (mac == null) continue;
+                if (mac == null || sensoresPorMac.ContainsKey(mac)) continue;
                 var hueso = slot.HuesoAsociado == HumanBodyBones.LastBone
                     ? ControladorHuesosMoCap.MapearNombreAHueso(slot.Nombre) : slot.HuesoAsociado;
-                if (!TryLeerSensor(mac, out IMUData datos)) continue;
-                bool mueveHueso = avatar != null && avatar.PuedeAplicarOrientacion(hueso, mac, datos);
-                sensoresGrabados.Add(new SensorGrabado
+                var sensor = new SensorGrabado
                 {
                     mac = mac, nombre = string.IsNullOrWhiteSpace(slot.Nombre) ? mac : slot.Nombre,
-                    huesoMedido = mueveHueso ? hueso : HumanBodyBones.LastBone,
-                    datos = datos, ultimaMuestra = sistemaConexion.UltimaVezVisto[mac]
-                });
-                if (mueveHueso) huesosConSenal.Add(hueso);
+                    huesoMedido = hueso, indice = sensoresGrabados.Count
+                };
+                sensoresGrabados.Add(sensor);
+                sensoresPorMac.Add(mac, sensor);
+                huesosAsignados.Add(hueso);
+                for (int i = 0; i <= (int)HuesoEsquema.ManoDerecha; i++)
+                    if (hueso == HuesoDeEsquema((HuesoEsquema)i)) sensor.mascaraHueso |= 1 << i;
             }
         }
 
-        if (sensoresGrabados.Count == 0)
+        if (sensoresGrabados.Count == 0 || sistemaConexion == null)
         {
-            EstadoGrabacion = "Sin señal de sensores asignados. Reintenta.";
-            if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Sin señal · Reintentar";
-            Debug.LogWarning("[CSV] No se inició la grabación: ningún sensor asignado está transmitiendo.");
+            EstadoGrabacion = "Asigna al menos un sensor para grabar.";
+            Debug.LogWarning("[CSV] No se inició la grabación: falta una asignación o la conexión.");
             return;
         }
 
@@ -243,9 +264,13 @@ public class GrabadorDatosCSV : MonoBehaviour
 #endif
         
         columnasAngulosActivas.Clear();
-        var plan = EsquemaAngulos.Planificar((huesosConSenal, animator), TieneSenal, ExisteHueso);
+        var plan = EsquemaAngulos.Planificar((huesosAsignados, animator), TieneSenal, ExisteHueso);
         foreach (var columna in plan)
-            columnasAngulosActivas.Add(new ColumnaAngulo { nombre = columna.Nombre, calcular = FuncionAngulo(columna.Columna) });
+            columnasAngulosActivas.Add(new ColumnaAngulo
+            {
+                nombre = columna.Nombre, calcular = FuncionAngulo(columna.Columna),
+                huesosRequeridos = columna.HuesosRequeridos
+            });
 
         // Generar la cabecera dinámica desde el contrato de sesión.
         var nombresAngulos = new List<string>(columnasAngulosActivas.Count);
@@ -254,18 +279,24 @@ public class GrabadorDatosCSV : MonoBehaviour
         foreach (var sensor in sensoresGrabados) nombresSensores.Add(sensor.nombre);
         string cabecera = EsquemaSesion.Cabecera(nombresAngulos, nombresSensores, SinCargaExterna);
 
-        toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, cabecera, SinCargaExterna);
+        toma = new TomaCsv(columnasAngulosActivas.Count + sensoresGrabados.Count * 3, cabecera, SinCargaExterna,
+            true, Guid.NewGuid().ToString("N"));
+        RegistrarFilaVacia(0);
         idPerfil = PerfilToma == null ? "" : PerfilToma.name;
         nombrePerfil = PerfilToma == null ? "" : PerfilToma.Nombre;
 
         conexionObservada = sistemaConexion;
         puertoObservado = conexionObservada.portName;
-        inicioObservacion = conexionObservada.MarcarDiagnostico();
+        inicioObservacion = conexionObservada.AbrirRegistroToma();
+        conexionObservada.TramaDecodificada += RegistrarTrama;
         conexionObservada.TramaAceptada += ContarTramaAceptada;
-        tiempoInicioGrabacion = Time.time;
-        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
+        ultimoFotograma = 0;
+        faltantesAnteriores = ulong.MaxValue;
+        recuperacionMostrada = 0;
+        cortesRecuperadosPendientes = cortesRecuperadosMostrados = 0;
+        avisoRecuperacionHasta = 0;
         estaGrabando = true;
-        EstadoGrabacion = $"Grabando · {sensoresGrabados.Count} sensores\n{ResumenAngulos()}";
+        MostrarContinuidad(0);
 
         timestampSesionActual = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff", CultureInfo.InvariantCulture);
 
@@ -279,8 +310,8 @@ public class GrabadorDatosCSV : MonoBehaviour
         UnityEngine.Debug.Log($"<color=red>● [CSV & VIDEO]</color> Grabación INICIADA ({columnasAngulosActivas.Count} articulaciones y {sensoresGrabados.Count} sensores asignados)...");
     }
 
-    private string ResumenAngulos() => columnasAngulosActivas.Count == 0 ? "Solo telemetría" :
-        columnasAngulosActivas.Count == 1 ? "1 ángulo" : $"{columnasAngulosActivas.Count} ángulos";
+    private string ResumenAngulos() => angulosMedidos == 0 ? "Solo telemetría" :
+        angulosMedidos == 1 ? "1 ángulo" : $"{angulosMedidos} ángulos";
 
     private static readonly Func<(HashSet<HumanBodyBones> senal, Animator avatar), HuesoEsquema, bool> TieneSenal =
         (contexto, hueso) => contexto.senal.Contains(HuesoDeEsquema(hueso));
@@ -351,12 +382,11 @@ public class GrabadorDatosCSV : MonoBehaviour
     {
         if (!estaGrabando) return;
 
-        RevisarSenalDeLaToma();
-        var finObservacion = conexionObservada.MarcarDiagnostico();
+        var finObservacion = conexionObservada.CerrarRegistroToma();
+        registroToma = finObservacion.Registro;
+        double fin = SegundosToma(registroToma.Fin);
+        RegistrarPausa(fin);
         DesvincularObservacion();
-        int filasAntesDelCorte = toma.Filas;
-        // Quitar también las filas escritas mientras la última muestra aún contaba como reciente.
-        if (motivoInterrupcion != null) toma.Recortar(instanteRecorte);
         estaGrabando = false;
         if (textoBotonGrabacion != null) textoBotonGrabacion.text = "Iniciar Grabación";
         UnityEngine.Debug.Log("<color=yellow>■ [CSV & VIDEO]</color> Grabación DETENIDA.");
@@ -364,14 +394,12 @@ public class GrabadorDatosCSV : MonoBehaviour
         if (GrabadorVideoMoCap.Instancia != null)
             GrabadorVideoMoCap.Instancia.DetenerCapturaVideo();
 
-        if (toma.Filas == 0)
+        if (registroToma.Lineas.Count == 0)
         {
-            DescartarToma();
-            EstadoGrabacion = motivoInterrupcion == null ? "Sin muestras. No se guardó un CSV." :
-                $"Sin muestras para guardar.\n{motivoInterrupcion}";
-            Debug.LogWarning("[CSV] No se creó un CSV: no hay muestras.");
+            TerminarSinMuestras();
             return;
         }
+        if (fin > ultimoFotograma) RegistrarFilaVacia(fin);
 
         var sensores = new SensorDiagnostico[sensoresGrabados.Count];
         for (int i = 0; i < sensores.Length; i++)
@@ -386,31 +414,56 @@ public class GrabadorDatosCSV : MonoBehaviour
             versionSinco = Application.version,
             versionUnity = Application.unityVersion,
             puertoAlInicio = puertoObservado,
-            duracionObservadaSegundos = (finObservacion.Instante - inicioObservacion.Instante) /
-                (double)System.Diagnostics.Stopwatch.Frequency,
-            motivoCorte = motivoInterrupcion ?? "Normal",
+            duracionObservadaSegundos = fin,
+            motivoCorte = "Normal",
             filasPublicadas = toma.Filas,
-            filasRecortadas = filasAntesDelCorte - toma.Filas,
+            filasRecortadas = 0,
             sensores = sensores,
             descartesPlayer = finObservacion.Descartes.Desde(inicioObservacion.Descartes),
-            alcance = "Ventana del Player hasta detener o decidir el corte. Las tramas aceptadas no son filas del CSV. " +
+            alcance = "Ventana del Player hasta detener. Las tramas aceptadas para pose no son filas del CSV. " +
                 "Los descartes del Player son globales de la conexión durante la ventana (sin avisos conocidos del firmware); " +
-                "no miden pérdidas de radio, firmware, USB ni driver. Las filas recortadas son del grabador."
+                "no miden pérdidas de radio, firmware, USB ni driver."
         };
         IniciarGuardado();
     }
 
+    private double SegundosToma(long ticks) => (ticks - inicioObservacion.Instante) / (double)Stopwatch.Frequency;
+
+    private void RegistrarTrama(string mac, string texto, uint? timestamp, long ticks)
+    {
+        tramaActual = null;
+        if (ticks < inicioObservacion.Instante || !sensoresPorMac.TryGetValue(mac, out var sensor)) return;
+        double llegada = SegundosToma(ticks);
+        int epoca = conexionObservada.EpocaSerie;
+        ulong mascara = 1UL << sensor.indice;
+        if (sensor.ultimaTrama != 0 && sensor.epocaTrama == epoca &&
+            (faltantesAnteriores & mascara) == 0 && !sensor.continuidad.TieneSenal(llegada) &&
+            conexionObservada.HuboCorteModulo(sensor.ultimaTrama, ticks, epoca,
+                linea => DecodificarAsignada(linea, out _) == sensor))
+            cortesRecuperadosPendientes |= mascara;
+        if (sensor.continuidad.Recibir(llegada, timestamp, epoca)) sensor.ultimaPose = 0;
+        sensor.ultimaTrama = ticks;
+        sensor.epocaTrama = epoca;
+        tramaActual = sensor;
+    }
+
     private void ContarTramaAceptada(string mac)
     {
-        foreach (var sensor in sensoresGrabados)
-            if (sensor.mac == mac) sensor.tramasAceptadas++;
+        if (tramaActual == null || tramaActual.mac != mac) return;
+        tramaActual.tramasAceptadas++;
+        tramaActual.ultimaPose = ++ordenPose;
+        tramaActual.llegadaPose = tramaActual.continuidad.UltimaLlegada;
+        tramaActual = null;
     }
 
     private void DesvincularObservacion()
     {
         if (ReferenceEquals(conexionObservada, null)) return;
+        conexionObservada.TramaDecodificada -= RegistrarTrama;
         conexionObservada.TramaAceptada -= ContarTramaAceptada;
+        if (estaGrabando && registroToma == null) conexionObservada.CerrarRegistroToma();
         conexionObservada = null;
+        tramaActual = null;
     }
     
     /// <summary>
@@ -438,8 +491,16 @@ public class GrabadorDatosCSV : MonoBehaviour
     private void DescartarToma()
     {
         toma = null;
+        registroToma = null;
         if (GrabadorVideoMoCap.Instancia != null)
             GrabadorVideoMoCap.Instancia.FinalizarVideo($"{timestampSesionActual}_solo-video_{Guid.NewGuid():N}");
+    }
+
+    private void TerminarSinMuestras()
+    {
+        DescartarToma();
+        EstadoGrabacion = "Sin muestras. No se guardó un CSV.";
+        Debug.LogWarning("[CSV] No se creó un CSV: no hay muestras.");
     }
 
     private void IniciarGuardado()
@@ -454,6 +515,7 @@ public class GrabadorDatosCSV : MonoBehaviour
         guardado = Task.Run(() =>
         {
             string ruta = PublicarCsv(pendiente, registros, videos, id);
+            if (ruta == null) return ((string)null, (string)null);
             HistorialSesiones.Registrar(registros, ruta, idPerfil, nombrePerfil, Debug.LogWarning);
             try
             {
@@ -467,40 +529,170 @@ public class GrabadorDatosCSV : MonoBehaviour
         });
     }
 
-    private static string PublicarCsv(TomaCsv pendiente, string registros, string videos, string id)
+    private string PublicarCsv(TomaCsv pendiente, string registros, string videos, string id)
     {
         Directory.CreateDirectory(registros);
         string temporal = Path.Combine(registros, $".sesion-{Guid.NewGuid():N}.tmp");
-        var archivo = new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        string temporalContinuidad = Path.Combine(registros, $".continuidad-{Guid.NewGuid():N}.tmp");
         try
         {
-            using (archivo)
-            using (var salida = new StreamWriter(archivo))
+            using (var salida = AbrirTemporal(temporal))
                 pendiente.Escribir(salida);
+            using (var salida = AbrirTemporal(temporalContinuidad))
+                if (!EscribirContinuidad(salida, pendiente.IdContinuidad)) return null;
 
             for (int sufijo = 0; ; sufijo++)
             {
                 string candidato = sufijo == 0 ? id : $"{id}_{sufijo.ToString(CultureInfo.InvariantCulture)}";
                 string video = Path.Combine(videos, $"MoCap_Video_{candidato}.mp4");
                 string ruta = Path.Combine(registros, $"{PrefijoCsv}{candidato}.csv");
-                if (Existe(video) || Existe(ruta) || Existe(Path.ChangeExtension(ruta, SufijoDiagnostico)))
+                string continuidad = Path.ChangeExtension(ruta, $"{pendiente.IdContinuidad}{SufijoContinuidad}");
+                if (Existe(video) || Existe(ruta) || Existe(continuidad) ||
+                    Existe(Path.ChangeExtension(ruta, SufijoDiagnostico)))
                     continue;
+
+                FileStream reservado;
                 try
                 {
+                    reservado = new FileStream(continuidad, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                }
+                catch (IOException) when (Existe(continuidad))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using (reservado)
+                    using (var fuente = File.OpenRead(temporalContinuidad))
+                        fuente.CopyTo(reservado);
+                    // Solo este CSV contiene el ID que vincula ese compañero. Si
+                    // un escritor externo ocupa el nombre, su CSV no lo referencia.
                     File.Move(temporal, ruta);
                     return ruta;
                 }
                 catch (IOException) when (Existe(ruta))
                 {
-                    // Otra toma publicó ese nombre después de nuestra comprobación.
+                    if (!EliminarTemporal(continuidad))
+                        Debug.LogWarning($"[CSV] No se pudo retirar la continuidad huérfana {Path.GetFileName(continuidad)}.");
+                }
+                catch
+                {
+                    EliminarTemporal(continuidad);
+                    throw;
                 }
             }
         }
-        catch
+        finally
         {
             EliminarTemporal(temporal);
-            throw;
+            EliminarTemporal(temporalContinuidad);
         }
+    }
+
+    private static StreamWriter AbrirTemporal(string ruta) =>
+        new StreamWriter(new FileStream(ruta, FileMode.CreateNew, FileAccess.Write, FileShare.None));
+
+    private bool EscribirContinuidad(TextWriter salida, string id)
+    {
+        salida.WriteLine("version\ttipo\tslot\tmac\tinicio(s)\tfin(s)\treceptor(ms)\ttrama\treceptorFin(ms)\tmotivo\tidContinuidad");
+        var estados = new Dictionary<string, ContinuidadToma>();
+        foreach (var sensor in sensoresGrabados)
+        {
+            estados.Add(sensor.mac, new ContinuidadToma());
+            EscribirEvento(salida, id, "modulo", sensor);
+        }
+        bool hayTramas = false;
+        foreach (var linea in registroToma.Lineas)
+        {
+            var sensor = DecodificarAsignada(linea.Texto, out uint? timestamp);
+            if (sensor == null) continue;
+            double llegada = SegundosToma(linea.Llegada);
+            estados[sensor.mac].Recibir(llegada, timestamp, linea.Epoca);
+            EscribirEvento(salida, id, "trama", sensor, llegada, null, timestamp, linea.Texto);
+            hayTramas = true;
+        }
+        if (!hayTramas) return false;
+        foreach (var omitida in registroToma.OmitidasPose)
+        {
+            var sensor = DecodificarAsignada(omitida.Texto, out uint? timestamp);
+            if (sensor != null)
+                EscribirEvento(salida, id, "omitida_pose", sensor, SegundosToma(omitida.Llegada),
+                    timestamp: timestamp, motivo: omitida.Motivo);
+        }
+        foreach (var pausa in pausas)
+            EscribirEvento(salida, id, "pausa_proceso", null, pausa.Inicio, pausa.Fin);
+        foreach (var tramo in registroToma.SinLectura)
+            EscribirEvento(salida, id, "sin_lectura", null, SegundosToma(tramo.Inicio), SegundosToma(tramo.Fin));
+        bool conHuecos = pausas.Count != 0 || registroToma.SinLectura.Count != 0;
+        foreach (var sensor in sensoresGrabados)
+        {
+            var estado = estados[sensor.mac];
+            estado.Cerrar(SegundosToma(registroToma.Fin));
+            foreach (var corte in estado.CortesReceptor)
+                EscribirEvento(salida, id, "corte_receptor", sensor, corte.Inicio, corte.Fin,
+                    corte.ReceptorInicio, timestampFin: corte.ReceptorFin);
+            conHuecos |= estado.CortesReceptor.Count != 0;
+            foreach (var hueco in estado.Huecos)
+            {
+                conHuecos |= hueco.Fin - hueco.Inicio >= ContinuidadToma.MaxEdadMuestra;
+                double inicio = hueco.Inicio;
+                foreach (var tramo in registroToma.SinLectura)
+                {
+                    double desde = SegundosToma(tramo.Inicio), hasta = SegundosToma(tramo.Fin);
+                    if (hasta <= inicio) continue;
+                    if (desde >= hueco.Fin) break;
+                    if (desde > inicio) EscribirEvento(salida, id, "sin_tramas", sensor, inicio, desde);
+                    EscribirEvento(salida, id, "sin_observacion", sensor, Math.Max(inicio, desde), Math.Min(hasta, hueco.Fin));
+                    inicio = Math.Min(hasta, hueco.Fin);
+                }
+                if (inicio < hueco.Fin)
+                    EscribirEvento(salida, id, "sin_tramas", sensor, inicio, hueco.Fin);
+            }
+        }
+        avisoGuardado = conHuecos ? "La toma conserva huecos o pausas registrados." : null;
+        return true;
+    }
+
+    private SensorGrabado DecodificarAsignada(string texto, out uint? timestamp)
+    {
+        timestamp = null;
+        try
+        {
+            var datos = DecodificadorTelemetria.Decodificar(texto, out timestamp);
+            return datos != null && sensoresPorMac.TryGetValue(datos.mac, out var sensor) ? sensor : null;
+        }
+        catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
+        {
+            return null; // Mismo rechazo de entrada que en la ruta de pose.
+        }
+    }
+
+    private static void EscribirEvento(TextWriter salida, string id, string tipo, SensorGrabado sensor,
+        double? inicio = null, double? fin = null, uint? timestamp = null, string linea = null,
+        uint? timestampFin = null, string motivo = null)
+    {
+        string Campo(string valor) => valor == null ? "" : "\"" + valor.Replace("\"", "\"\"") + "\"";
+        salida.Write("1\t");
+        salida.Write(tipo);
+        salida.Write('\t');
+        salida.Write(Campo(sensor?.nombre));
+        salida.Write('\t');
+        salida.Write(sensor?.mac);
+        salida.Write('\t');
+        salida.Write(inicio?.ToString("F6", CultureInfo.InvariantCulture));
+        salida.Write('\t');
+        salida.Write(fin?.ToString("F6", CultureInfo.InvariantCulture));
+        salida.Write('\t');
+        salida.Write(timestamp?.ToString(CultureInfo.InvariantCulture));
+        salida.Write('\t');
+        salida.Write(Campo(linea));
+        salida.Write('\t');
+        salida.Write(timestampFin?.ToString(CultureInfo.InvariantCulture));
+        salida.Write('\t');
+        salida.Write(motivo);
+        salida.Write('\t');
+        salida.WriteLine(id);
     }
 
     private static bool Existe(string ruta) => File.Exists(ruta) || Directory.Exists(ruta);
@@ -530,11 +722,11 @@ public class GrabadorDatosCSV : MonoBehaviour
         }
     }
 
-    private static void EliminarTemporal(string temporal)
+    private static bool EliminarTemporal(string temporal)
     {
-        try { File.Delete(temporal); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        try { File.Delete(temporal); return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     private void Update()
@@ -560,10 +752,16 @@ public class GrabadorDatosCSV : MonoBehaviour
             return;
         }
 
+        if (ruta == null)
+        {
+            TerminarSinMuestras();
+            return;
+        }
         RutaSesionGuardada = ruta;
         toma = null;
-        EstadoGrabacion = motivoInterrupcion == null ? $"Sesión guardada · {ResumenAngulos()}" :
-            $"Tramo guardado · {ResumenAngulos()}\n{motivoInterrupcion}";
+        registroToma = null;
+        EstadoGrabacion = $"Sesión guardada · {ResumenAngulos()}";
+        if (avisoGuardado != null) EstadoGrabacion += "\n" + avisoGuardado;
         if (errorDiagnostico != null)
         {
             EstadoGrabacion += "\nNo se pudo guardar el diagnóstico.";
@@ -579,74 +777,117 @@ public class GrabadorDatosCSV : MonoBehaviour
     {
         if (!estaGrabando) return;
 
-        if (RevisarSenalDeLaToma())
-        {
-            RegistrarFrame();
-            return;
-        }
-
-        DetenerGrabacion();
-        Debug.LogWarning($"[CSV] Grabación detenida. {motivoInterrupcion}.");
+        double ahora = SegundosToma(Stopwatch.GetTimestamp());
+        RegistrarPausa(ahora);
+        RegistrarFrame(ahora);
+        MostrarContinuidad(ahora);
+        ultimoFotograma = ahora;
     }
 
-    private bool RevisarSenalDeLaToma()
+    private void RegistrarPausa(double ahora)
     {
-        if (motivoInterrupcion != null) return false;
-
-        // Unity fecha la telemetría al procesarla. Una pausa del Editor puede
-        // dejar un hueco en la pose aunque el receptor haya seguido enviando.
-        var continuidad = new ContinuidadToma(Time.realtimeSinceStartupAsDouble, ultimoFotograma);
-        if (continuidad.HayPausa)
-        {
-            foreach (var sensor in sensoresGrabados)
-                continuidad.RegistrarUltimaMuestraEnPausa(sensor.ultimaMuestra);
-        }
-        else
-        {
-            foreach (var sensor in sensoresGrabados)
-            {
-                bool conSenal = TryLeerSensor(sensor.mac, out IMUData datos);
-                float instante = conSenal ? sistemaConexion.UltimaVezVisto[sensor.mac] : sensor.ultimaMuestra;
-                bool sinOrientacion = conSenal && sensor.huesoMedido != HumanBodyBones.LastBone &&
-                    (avatar == null || !avatar.PuedeAplicarOrientacion(sensor.huesoMedido, sensor.mac, datos));
-                if (!continuidad.RevisarSensor(sensor.nombre, sensor.ultimaMuestra, conSenal, instante, sinOrientacion))
-                    continue;
-
-                sensor.datos = datos;
-                sensor.ultimaMuestra = instante;
-            }
-        }
-
-        var (continuar, motivo, corte) = continuidad.ObtenerDecision();
-        if (continuar) return true;
-
-        motivoInterrupcion = motivo;
-        instanteRecorte = corte;
-        return false;
+        if (ahora - ultimoFotograma < ContinuidadToma.MaxEdadMuestra) return;
+        pausas.Add((ultimoFotograma, ahora));
+        RegistrarFilaVacia((ultimoFotograma + ahora) / 2);
     }
 
-    private void RegistrarFrame()
+    private void MostrarContinuidad(double ahora)
     {
-        float instante = Time.time;
-        float[] fila = toma.AgregarFila(out int columna);
-        fila[columna++] = instante;
-        fila[columna++] = instante - tiempoInicioGrabacion;
+        ulong todos = (1UL << sensoresGrabados.Count) - 1;
+        ulong faltantes = 0;
+        foreach (var sensor in sensoresGrabados)
+            if (!sensor.continuidad.TieneSenal(ahora)) faltantes |= 1UL << sensor.indice;
 
-        // Agregar únicamente los ángulos de articulaciones con sensores activos.
-        foreach (var ang in columnasAngulosActivas)
-            fila[columna++] = ang.calcular();
+        ulong recuperados = faltantesAnteriores & todos & ~faltantes;
+        if ((recuperados | cortesRecuperadosPendientes) != 0) avisoRecuperacionHasta = ahora + 3;
+        ulong mostrarRecuperados = ahora < avisoRecuperacionHasta
+            ? (recuperacionMostrada | recuperados) & ~faltantes : 0;
+        ulong mostrarCortes = ahora < avisoRecuperacionHasta
+            ? (cortesRecuperadosMostrados | cortesRecuperadosPendientes) & ~faltantes : 0;
+        cortesRecuperadosPendientes = 0;
+        if (faltantes == faltantesAnteriores && mostrarRecuperados == recuperacionMostrada &&
+            mostrarCortes == cortesRecuperadosMostrados && angulosMostrados == angulosMedidos) return;
 
-        // La validación de la toma garantiza que todos tienen una muestra reciente.
+        faltantesAnteriores = faltantes;
+        recuperacionMostrada = mostrarRecuperados;
+        cortesRecuperadosMostrados = mostrarCortes;
+        angulosMostrados = angulosMedidos;
+        EstadoGrabacion = $"Grabando · {ResumenAngulos()}";
+        if (faltantes != 0)
+        {
+            EstadoGrabacion += faltantes == todos ? "\nSin señal: todos los módulos" :
+                $"\nSeñal parcial: {Nombres(faltantes)}";
+        }
+        if (mostrarRecuperados != 0)
+            EstadoGrabacion += mostrarRecuperados == todos ? "\nSeñal recuperada: todos" :
+                $"\nSeñal recuperada: {Nombres(mostrarRecuperados)}";
+        if (mostrarCortes != 0)
+            EstadoGrabacion += $"\nCorte detectado y recuperado: {Nombres(mostrarCortes)}";
+    }
+
+    private string Nombres(ulong mascara)
+    {
+        var nombres = new List<string>();
+        foreach (var sensor in sensoresGrabados)
+            if ((mascara & (1UL << sensor.indice)) != 0) nombres.Add(sensor.nombre);
+        return string.Join(", ", nombres);
+    }
+
+    private (float[] Fila, int Columna) RegistrarFilaVacia(double tiempo)
+    {
+        float[] fila = toma.AgregarFila(out int inicio);
+        fila[inicio + 1] = (float)tiempo;
+        int columna = inicio + 2;
+        for (int i = 0; i < columnasAngulosActivas.Count + sensoresGrabados.Count * 3; i++)
+            fila[columna + i] = float.NaN;
+        return (fila, columna);
+    }
+
+    private void RegistrarFrame(double ahora)
+    {
+        var (fila, columna) = RegistrarFilaVacia(ahora);
+        int huesosVigentes = 0;
         foreach (var sensor in sensoresGrabados)
         {
-            IMUData datos = sensor.datos;
-            Vector3 euler = new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw).eulerAngles;
-            fila[columna++] = euler.x;
-            fila[columna++] = euler.y;
-            fila[columna++] = euler.z;
+            sensor.poseVigente = null;
+            if (sensor.ultimaPose == 0 || ahora - sensor.llegadaPose >= ContinuidadToma.MaxEdadMuestra ||
+                !TryLeerSensor(sensor.mac, out var datos)) continue;
+            sensor.poseVigente = datos;
+            if (avatar != null && avatar.PuedeAplicarOrientacion(sensor.huesoMedido, sensor.mac, datos))
+                huesosVigentes |= sensor.mascaraHueso;
         }
 
-        ultimoFotograma = Time.realtimeSinceStartupAsDouble;
+        foreach (var ang in columnasAngulosActivas)
+        {
+            int nuevos = 0;
+            foreach (var sensor in sensoresGrabados)
+                if (sensor.poseVigente != null && sensor.ultimaPose > ang.ultimaFila)
+                    nuevos |= sensor.mascaraHueso;
+            if ((huesosVigentes & nuevos & ang.huesosRequeridos) == ang.huesosRequeridos)
+            {
+                float valor = ang.calcular();
+                if (float.IsFinite(valor))
+                {
+                    fila[columna] = valor;
+                    if (ang.ultimaFila == 0) angulosMedidos++;
+                    ang.ultimaFila = ordenPose;
+                }
+            }
+            columna++;
+        }
+
+        foreach (var sensor in sensoresGrabados)
+        {
+            if (sensor.poseVigente is IMUData datos && sensor.ultimaPose > sensor.ultimoEuler)
+            {
+                Vector3 euler = new Quaternion(datos.qx, datos.qy, datos.qz, datos.qw).eulerAngles;
+                fila[columna] = euler.x;
+                fila[columna + 1] = euler.y;
+                fila[columna + 2] = euler.z;
+                sensor.ultimoEuler = sensor.ultimaPose;
+            }
+            columna += 3;
+        }
     }
     
     // --- MÉTODOS DE CÁLCULO GEOMÉTRICO TRIDIMENSIONAL VECTORIAL ---

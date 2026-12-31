@@ -28,7 +28,7 @@ Se aprovechan el menú, los paneles de Captura y la escena de Comparación exist
 | Situación | Respuesta de la interfaz |
 |---|---|
 | Entrar a Captura | Identifica el ejercicio en preparación y durante la captura. |
-| Empezar sin señal asignada | Muestra el aviso de reintento. No hay sesión nueva para comparar. |
+| Empezar con módulos asignados pero sin señal | La toma espera señal y registra la ausencia inicial. Si se detiene sin recibir nada, no publica un CSV. |
 | Detener sin muestras o con error de guardado | Informa del problema. No ofrece un CSV anterior como resultado del intento fallido. |
 | Pérdida total después de haber registrado muestras | Si se guardó el tramo válido, permite compararlo bajo el mismo flujo. |
 | Abrir Comparación desde Inicio | Permite elegir archivos sin arrastrar automáticamente una sesión de otra entrada anterior. |
@@ -59,9 +59,9 @@ Las tres entregas comparten la paleta del piloto, **Barlow Semi Condensed** para
 
 ## Recuperación del receptor (H-023)
 
-En Preparación puedes escribir el COM o elegirlo de la lista. **Reintentar puerto** prueba esa selección; **Guardar e iniciar** la guarda. Si el puerto falla, SINCO mantiene el nombre elegido. Un puerto abierto puede estar esperando tramas válidas o recibir tramas de un nodo sin asignar; en ambos casos, la toma solo puede empezar cuando hay señal de un sensor asignado.
+En Preparación puedes escribir el COM o elegirlo de la lista. **Reintentar puerto** prueba esa selección; **Guardar e iniciar** la guarda. Si el puerto falla, SINCO mantiene el nombre elegido. Un puerto abierto puede estar esperando tramas válidas o recibir tramas de un nodo sin asignar; la toma puede empezar con al menos un módulo asignado y solo conserva entregas de esas asignaciones.
 
-En Captura, **Reintentar puerto** vuelve a probar el mismo COM fuera de la grabación y del cierre de vídeo. El estado de señal cuenta los sensores asignados en línea. Si falta uno, indica su segmento; si faltan varios, sus tarjetas en la lista muestran **Sin señal**. Para elegir otro COM, usa **Reiniciar** y vuelve a Preparación.
+En Captura, **Reintentar puerto** vuelve a probar el mismo COM y se habilita también durante una toma si ese puerto falla. El estado de señal cuenta los sensores asignados en línea. Si falta uno, indica su segmento; si faltan varios, sus tarjetas en la lista muestran **Sin señal**. Para elegir otro COM, usa **Reiniciar** y vuelve a Preparación.
 
 ## Señal actual y última toma (H-038)
 
@@ -75,7 +75,7 @@ Al guardar la toma, SINCO escribe un archivo `.diagnostico.json` junto al CSV, c
 
 Puedes conservar el perfil elegido y continuar si solo está disponible una parte de sus sensores. Por ejemplo, **Continuar con 3 de 6** abre Captura con el perfil de banca. Un campo vacío deja el segmento sin asignar. Una MAC inválida, duplicada o un número de nodo desconocido se debe corregir en Preparación. Las filas distinguen los segmentos sin asignar de los que tienen una MAC válida pero no reciben señal. Preparación indica si la señal actual permite solo telemetría o cuántos ángulos podrían salir si se obtiene orientación al grabar.
 
-Cada toma fija al comenzar las columnas de los sensores con señal y las de los ángulos que puede calcular en ese momento. Si no hay señal de ningún sensor asignado, la grabación no empieza. Si solo hay telemetría, puedes guardar el CSV; **Comparar esta sesión** requiere al menos un ángulo. Al comparar, se conserva la referencia del perfil y Resultados muestra cuántas de sus series pudieron compararse.
+Cada toma fija sus columnas según los módulos asignados. Durante la grabación, **Estado de la toma** identifica una pérdida parcial, una pérdida de todos los módulos o una recuperación. Si un corte termina entre fotogramas y el lector siguió activo, al reanudar se indican los módulos que perdieron señal y ya se recuperaron. **Detener** conserva también lo recibido antes y después de los cortes. El [archivo de continuidad](contrato-sesion.md#continuidad-y-tramas-originales-continuidadtsv) acompaña al CSV con las tramas originales, los huecos y las pausas del proceso. Si solo hay telemetría, puedes guardar; **Comparar esta sesión** requiere al menos un ángulo medido. Al comparar, se conserva la referencia del perfil y Resultados muestra cuántas series pudieron compararse.
 
 ## Análisis y recuperación en Comparación (H-024)
 

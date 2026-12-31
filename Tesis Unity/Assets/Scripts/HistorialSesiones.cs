@@ -193,24 +193,33 @@ internal static class HistorialSesiones
         foreach (string nombre in columnas)
         {
             if ((nombre == EsquemaSesion.ColumnaTiempo || nombre == ContratoSesion.MarcaSinCargaExterna ||
+                nombre == ContratoSesion.MarcaContinuidad ||
                 ContratoSesion.ColumnasAngulos.Contains(nombre)) && !nombres.Add(nombre))
                 throw new InvalidDataException();
         }
         int reloj = Array.IndexOf(columnas, EsquemaSesion.ColumnaTiempo);
-        // Sin referencia no se sabe qué series usará DTW. Al menos una de las declaradas
-        // debe sobrevivir completa. Un reloj por sí solo no identifica una toma de telemetría.
+        // El legado exige al menos una serie completa. La marca de continuidad
+        // autoriza celdas vacías explícitas, pero no filas cortas ni números inválidos.
         var candidatas = Enumerable.Range(0, columnas.Length)
             .Where(i => ContratoSesion.ColumnasAngulos.Contains(columnas[i])).ToList();
         bool telemetria = candidatas.Count == 0;
-        if (telemetria)
+        int marca = Array.IndexOf(columnas, ContratoSesion.MarcaContinuidad);
+        int idContinuidad = Array.IndexOf(columnas, ContratoSesion.ColumnaIdContinuidad);
+        string id = null;
+        if (marca >= 0 && columnas.Distinct(StringComparer.Ordinal).Count() != columnas.Length)
+            throw new InvalidDataException();
+        if (telemetria || marca >= 0)
         {
             if (reloj < 0) throw new InvalidDataException();
-            candidatas.AddRange(Enumerable.Range(0, columnas.Length).Where(i =>
+            var euler = Enumerable.Range(0, columnas.Length).Where(i =>
                 columnas[i].EndsWith(EsquemaSesion.SufijoSensorEulerX, StringComparison.Ordinal) ||
                 columnas[i].EndsWith(EsquemaSesion.SufijoSensorEulerY, StringComparison.Ordinal) ||
-                columnas[i].EndsWith(EsquemaSesion.SufijoSensorEulerZ, StringComparison.Ordinal)));
-            foreach (int i in candidatas)
+                columnas[i].EndsWith(EsquemaSesion.SufijoSensorEulerZ, StringComparison.Ordinal));
+            foreach (int i in euler)
+            {
                 if (!nombres.Add(columnas[i])) throw new InvalidDataException();
+                candidatas.Add(i);
+            }
         }
         bool relojValido = reloj >= 0;
         int carga = Array.IndexOf(columnas, ContratoSesion.MarcaSinCargaExterna);
@@ -222,13 +231,30 @@ internal static class HistorialSesiones
         while ((campos = LeerRegistro(lector)) != null)
         {
             if (campos.Length > columnas.Length) throw new InvalidDataException();
+            if (marca >= 0 && (campos.Length != columnas.Length || campos[marca] != "1"))
+                throw new InvalidDataException();
+            if (marca >= 0)
+            {
+                if (carga >= 0 && campos[carga] != "1") throw new InvalidDataException();
+                if (idContinuidad >= 0)
+                {
+                    string actual = campos[idContinuidad];
+                    if (!ContratoSesion.EsIdContinuidad(actual) || (id != null && id != actual))
+                        throw new InvalidDataException();
+                    id = actual;
+                }
+            }
             for (int i = candidatas.Count - 1; i >= 0; i--)
             {
                 int columna = candidatas[i];
+                if (marca >= 0 && campos[columna].Length == 0) continue;
                 if (columna >= campos.Length ||
                     !double.TryParse(campos[columna], NumberStyles.Float, CultureInfo.InvariantCulture, out double valor) ||
                     !double.IsFinite(valor))
+                {
+                    if (marca >= 0) throw new InvalidDataException();
                     candidatas.RemoveAt(i);
+                }
             }
             if (candidatas.Count == 0) throw new InvalidDataException();
             hayFilas = true;
@@ -236,7 +262,7 @@ internal static class HistorialSesiones
             if (!relojValido) continue;
             if (reloj >= campos.Length ||
                 !double.TryParse(campos[reloj], NumberStyles.Float, CultureInfo.InvariantCulture, out double tiempo) ||
-                !double.IsFinite(tiempo) || (inicio.HasValue && tiempo < ultimo))
+                !double.IsFinite(tiempo) || (marca >= 0 && tiempo < 0) || (inicio.HasValue && tiempo < ultimo))
             {
                 relojValido = false;
                 continue;
@@ -244,14 +270,15 @@ internal static class HistorialSesiones
             inicio ??= tiempo;
             ultimo = tiempo;
         }
-        if (!hayFilas || (telemetria && !relojValido)) throw new InvalidDataException();
+        if (!hayFilas || ((telemetria || marca >= 0) && !relojValido))
+            throw new InvalidDataException();
         double intervalo = ultimo - inicio.GetValueOrDefault();
         return (sinCarga, relojValido && intervalo > 0 && double.IsFinite(intervalo) ? intervalo : null);
     }
 
     // Lee una fila lógica. Las tomas del grabador no tienen comillas; el legado puede
     // incluir comas, comillas escapadas y saltos de línea dentro de un campo citado.
-    private static string[] LeerRegistro(TextReader lector)
+    internal static string[] LeerRegistro(TextReader lector)
     {
         string linea;
         do

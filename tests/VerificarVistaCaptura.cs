@@ -820,9 +820,12 @@ public static partial class VerificarPerfilEjercicio
             Exigir(TextoInicio("Estado de señal").text == "Sin señal · 0/6", "El nodo sin asignar se contó como disponible.");
             registro.Select();
             SometerFoco(registro);
+            Exigir(grabador.estaGrabando && grabador.EstadoGrabacion.Contains("Sin señal"),
+                "La toma no pudo esperar a los módulos asignados.");
+            SometerFoco(registro);
             Siguiente(Captura, () =>
             {
-                Exigir(TextoGuardado().Contains("Sin señal") && !CompararCaptura().isActiveAndEnabled,
+                Exigir(TextoGuardado().Contains("Sin muestras") && !CompararCaptura().isActiveAndEnabled,
                     "El intento sin señal mostró comparación.");
                 var slots = conexion.configuracionSensores.sensores;
                 foreach (var slot in slots.Take(5)) PuertoSerieSimulado.Fragmentos.Enqueue(TramaICM(slot.MacAddress));
@@ -832,7 +835,7 @@ public static partial class VerificarPerfilEjercicio
                     string faltante = slots[5].Nombre;
                     Exigir(ayuda.text.Contains(faltante), "La señal parcial no identificó el segmento faltante.");
                     Exigir(TextoInicio("Título de toma").text == "Última toma o intento" &&
-                        TextoGuardado().Contains("Sin señal") && EventSystem.current.currentSelectedGameObject == registro.gameObject,
+                         TextoGuardado().Contains("Sin muestras") && EventSystem.current.currentSelectedGameObject == registro.gameObject,
                         "La recuperación borró el resultado anterior o cambió el foco.");
                     VerificarTextoVisible(TextoInicio("Estado de guardado"));
                     VerificarTextoVisible(ayuda);
@@ -1312,13 +1315,18 @@ public static partial class VerificarPerfilEjercicio
                 {
                     var antes = Directory.GetFiles(Registros());
                     SometerFoco(registro);
-                    Exigir(!grabador.estaGrabando && grabador.RutaSesionGuardada == null &&
-                        antes.SequenceEqual(Directory.GetFiles(Registros())), "El perfil permitió grabar sin señal.");
+                    Exigir(grabador.estaGrabando && grabador.EstadoGrabacion.Contains("Sin señal"),
+                        "La toma del perfil no esperó señal.");
                     Siguiente(Captura, () =>
                     {
-                        Exigir(TextoGuardado().Contains("Sin señal") && !CompararCaptura().isActiveAndEnabled,
-                            "Captura no explicó que no podía iniciar la toma.");
-                        AbrirSiguienteCaso();
+                        SometerFoco(registro);
+                        Siguiente(Captura, () =>
+                        {
+                            Exigir(TextoGuardado().Contains("Sin muestras") && !CompararCaptura().isActiveAndEnabled &&
+                                antes.SequenceEqual(Directory.GetFiles(Registros())),
+                                "Una toma sin muestras llegó a publicarse.");
+                            AbrirSiguienteCaso();
+                        });
                     });
                     return;
                 }
@@ -1328,14 +1336,15 @@ public static partial class VerificarPerfilEjercicio
                     {
                         SometerFoco(registro);
                         Exigir(grabador.estaGrabando, $"No se inició la toma con {cantidad} sensores.");
-                        Siguiente(Captura, () =>
+                        double desde = Time.realtimeSinceStartupAsDouble;
+                        EsperarEnCaptura(() => Time.realtimeSinceStartupAsDouble - desde >= 0.12, () =>
                         {
                             if (cantidad == 1)
                                 Exigir(TextoGuardado().Contains("Solo telemetría"), "La toma de un nodo no avisó Solo telemetría.");
                             SometerFoco(registro);
                             EsperarEnCaptura(() => grabador.RutaSesionGuardada != null && !grabador.Ocupado &&
                                 CompararCaptura().isActiveAndEnabled == (angulos.Length > 0), VerificarCsv, "el CSV del perfil");
-                        });
+                        }, "muestras nuevas después de iniciar");
                     }, "tramas frescas de los nodos del perfil");
             }
 
@@ -1343,11 +1352,16 @@ public static partial class VerificarPerfilEjercicio
             {
                 string ruta = Path.GetFullPath(grabador.RutaSesionGuardada);
                 var csv = File.ReadAllLines(ruta);
-                var columnas = new[] { "Tiempo(s)" }.Concat(angulos).Concat(activos.SelectMany(i =>
+                var previstas = new[] { "Hombro_Izq(deg)", "Codo_Izq(deg)", "Hombro_Der(deg)", "Codo_Der(deg)" };
+                var asignados = Enumerable.Range(0, asignaciones.Length).Where(i => !string.IsNullOrEmpty(asignaciones[i]));
+                var columnas = new[] { "Tiempo(s)" }.Concat(previstas).Concat(asignados.SelectMany(i =>
                     new[] { "X", "Y", "Z" }.Select(eje => $"{SlotsBanca[i].Replace(' ', '_')}_Euler{eje}(deg)")))
-                    .Append("SinCargaExterna");
+                    .Append("SinCargaExterna").Append("IdContinuidad").Append("ContinuidadV1");
                 Exigir(csv.Length > 1 && csv[0].Split(',').SequenceEqual(columnas) &&
-                    csv.Skip(1).All(linea => linea.EndsWith(",1")), "El CSV no fijó las columnas de los nodos al iniciar.");
+                    csv.Skip(1).All(linea => linea.EndsWith(",1")), "El CSV no fijó sus columnas según las asignaciones.");
+                var filasCsv = csv.Skip(1).Select(linea => linea.Split(',')).ToArray();
+                Exigir(previstas.Where((_, i) => filasCsv.Any(fila => fila[i + 1] != "")).SequenceEqual(angulos),
+                    "Se publicaron medidas sin todos los módulos de la articulación.");
                 string evidencia = Directory.CreateDirectory(Path.Combine(CarpetaPNG(), "..", "H051")).FullName;
                 File.Copy(ruta, Path.Combine(evidencia, $"perfil-{cantidad}-de-6-{TamanoOverlay}.csv"), true);
                 if (cantidad != 3)

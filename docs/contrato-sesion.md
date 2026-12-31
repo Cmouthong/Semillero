@@ -6,10 +6,10 @@ Este documento no cambia fórmulas de ángulos, DTW, captura ni la publicación 
 
 ## Archivo CSV de Captura
 
-- Codificación UTF-8, separador coma, decimal con punto y cultura invariante. La primera línea es la cabecera y cada línea siguiente es una muestra.
-- Columnas en este orden: `Tiempo(s)`, columnas angulares activas, tres columnas Euler por sensor incluido y, solo si la sesión está marcada, `SinCargaExterna` al final.
+- Codificación UTF-8, separador coma, decimal con punto y cultura invariante. La primera línea es la cabecera y cada línea siguiente registra un instante de la toma.
+- Columnas en este orden: `Tiempo(s)`, columnas angulares previstas, tres columnas Euler por sensor asignado, `SinCargaExterna` si corresponde, `IdContinuidad` y `ContinuidadV1` en las tomas nuevas.
 - `Tiempo(s)` es relativo al inicio de la toma, en segundos, con formato `F3` (tres decimales). Los valores numéricos usan formato `F2` (dos decimales).
-- La toma fija sus columnas al iniciar. Un sensor que llega tarde no añade columnas.
+- Las columnas se fijan al iniciar según las asignaciones, incluso para los módulos que todavía no transmiten. Una celda vacía en una toma `ContinuidadV1` significa que no hay una medida nueva que respalde el valor. Los Euler requieren una trama nueva que haya producido un cuaternión válido; cada ángulo requiere nuevas orientaciones aplicables en todos los segmentos de los que depende. La trama original se guarda aparte.
 - Con señal suficiente para guardar y sin ángulos activos, Captura publica un CSV válido de solo telemetría. Para comparar hacen falta [series angulares comparables en el par](#requisitos-del-par-para-dtw-y-csv-legados).
 
 ### Columnas angulares reconocidas
@@ -28,7 +28,7 @@ El orden canónico del catálogo es:
 10. `Hombro_Der(deg)`
 11. `Codo_Der(deg)`
 
-Una toma concreta no contiene necesariamente las once: la planificación pura de [EsquemaAngulos](../Tesis%20Unity/Assets/Scripts/ContratoSesion.cs) decide cuáles se escriben según la señal y los huesos existentes:
+Una toma concreta no contiene necesariamente las once: la planificación pura de [EsquemaAngulos](../Tesis%20Unity/Assets/Scripts/ContratoSesion.cs) decide cuáles se escriben según las asignaciones y los huesos existentes:
 
 - Cada lado de la cadera exige señal en pelvis y muslo de ese lado, y que existan los huesos auxiliares de espalda y pierna de ese lado. Si ambos lados cumplen, se escribe el promedio `Cadera(deg)`; si solo cumple uno, se escribe `Cadera_Izq(deg)` o `Cadera_Der(deg)`.
 - La rodilla exige señal en muslo y pierna y existencia de pie. El tobillo exige señal en pierna y pie; los dedos no bloquean la columna (si faltan, el cálculo usa la dirección del pie).
@@ -47,7 +47,25 @@ El saneado del nombre es `Trim()`, seguido de sustituir cada espacio por `_` y e
 
 ### SinCargaExterna
 
-`SinCargaExterna` es una marca opcional al final de la cabecera. Cuando está activa, cada fila añade el valor `1` como último campo. Los archivos sin esa columna son válidos. La marca identifica una condición de la sesión; no interviene en el cálculo de DTW ni modifica las fórmulas.
+`SinCargaExterna` es una marca opcional; cuando está activa tiene valor `1` en cada fila. Los archivos sin esa columna son válidos. La marca identifica una condición de la sesión; no interviene en el cálculo de DTW ni modifica las fórmulas.
+
+### Continuidad y tramas originales (`.continuidad.tsv`)
+
+`ContinuidadV1` vale `1` en cada fila del CSV nuevo. `IdContinuidad` es un identificador aleatorio de 32 hexadecimales en minúscula, igual en todas las filas. El nombre del compañero es `<base del CSV>.<IdContinuidad>.continuidad.tsv`; su columna `idContinuidad` debe coincidir. Un CSV que no declara ese ID no referencia ningún compañero con este formato. Historial y DTW también admiten un CSV marcado sin ID, como los archivos de prueba tempranos o los CSV que se exportan sin un compañero. Para `ContinuidadV1`, ambos lectores exigen cabecera sin duplicados, ancho exacto, reloj finito, no negativo y no decreciente; las medidas declaradas (ángulos y Euler) deben ser numéricas y finitas o exactamente vacías. Las marcas presentes valen `1`. El legado conserva sus reglas.
+
+El TSV es UTF-8 delimitado por tabuladores, con comillas dobles escapadas por duplicación. Registros: `version` (`1`), `tipo`, `slot`, `mac`, `inicio(s)`, `fin(s)`, `receptor(ms)`, `trama`, `receptorFin(ms)`, `motivo` e `idContinuidad`. Los tiempos del PC son monotónicos, relativos al inicio de la toma, con seis decimales. Los campos no aplicables quedan vacíos.
+
+| Tipo | Contenido |
+|---|---|
+| `modulo` | Una fila por módulo asignado, aunque no llegue a emitir. |
+| `trama` | Una fila por línea decodificable de un módulo asignado que completó el lector entre iniciar y detener; se conserva aun si quedó pendiente o la cola de pose la descartó. Incluye la línea original sin `LF`, la fecha del bloque en que llegó su final y el reloj de receptor cuando existe (incluido cero). Las líneas del mismo bloque comparten la misma fecha de PC. |
+| `sin_tramas` | Intervalo de recepción sin entregas del módulo: demora hasta la primera trama, separación de al menos 250 ms entre entregas o pérdida de al menos 250 ms abierta al detener. Los límites se apoyan en las entregas del PC, sin ajustar fechas previas. |
+| `corte_receptor` | Inferencia entre dos tramas consecutivas de un módulo en el mismo intento de apertura, cuando el delta `uint` del receptor es de al menos 250 ms y menor de media vuelta del contador. Incluye ambos timestamps de receptor y ambos sellos observados de PC, que pueden ser iguales. No estima instantes dentro del bloque; el contador puede saltar o reiniciarse y no identifica por sí solo la causa de la brecha. |
+| `pausa_proceso` | Intervalo de al menos 250 ms entre fotogramas de Captura. Si el lector sigue sondeando, una caída que ocurre durante la pausa permanece como `sin_tramas`. |
+| `sin_lectura` / `sin_observacion` | Intervalo de al menos 250 ms entre sondeos del lector, y su intersección con una brecha del módulo, respectivamente. Sin sondeo no se atribuye ese tramo a falta de señal. |
+| `omitida_pose` | La línea válida se conserva como `trama`, pero salió de la cola de pose (`saturacion`, `reinicio`, `cierre`) o seguía pendiente cuando se detuvo (`pendiente_al_detener`). No añade otra muestra ni constituye por sí misma un hueco del módulo. |
+
+La telemetría representa lo observado por el Player: un hueco no identifica su origen. El inicio, el último bloque incluido y la detención se ordenan con el mismo bloqueo del lector. Captura prepara ambos archivos, cierra el TSV antes de publicar el CSV y no reemplaza destinos existentes. Si un proceso externo gana el nombre del CSV y mantiene bloqueado el TSV, puede quedar ese TSV huérfano, pero el CSV ajeno no contiene su ID y no puede reclamarlo. El reintento publica un par con otro nombre. Guarda ambos para conservar la telemetría; si renombras el CSV, conserva el patrón del compañero y su ID. El CSV angular por sí solo se puede comparar.
 
 ## Diagnóstico de la toma (`.diagnostico.json`)
 
@@ -60,10 +78,10 @@ Campos:
 - `versionSinco`: versión de la aplicación (`Application.version`).
 - `versionUnity`: versión del motor (`Application.unityVersion`), también en el Player.
 - `puertoAlInicio`: puerto observado al iniciar la toma.
-- `motivoCorte`: `Normal`, motivo de falta de señal, `Pausa en la captura` o motivo de falta de orientación.
+- `motivoCorte`: `Normal` en tomas nuevas. En diagnósticos anteriores puede indicar falta de señal, pausa o pérdida de orientación.
 - `alcance`: texto de límites de la observación.
 - `duracionObservadaSegundos`: duración de la ventana monotónica del proceso.
-- `filasPublicadas`, `filasRecortadas`: filas escritas y filas descartadas por el recorte.
+- `filasPublicadas`, `filasRecortadas`: filas escritas y filas descartadas por el recorte; en tomas nuevas no se recorta.
 - `descartesPlayer`: objeto con estos ocho contadores enteros, calculados como la diferencia entre el final y el inicio de la ventana:
   - `lineasExcedidas`: líneas que superaron el límite de longitud.
   - `fragmentosAlCerrar`: fragmentos pendientes de una línea al cerrar.
@@ -78,6 +96,8 @@ Campos:
 El diagnóstico es auxiliar: el analizador consume el CSV. Las tramas aceptadas no equivalen a filas del CSV y los descartes del Player no miden pérdidas de radio, firmware, USB ni driver. Detalle de evidencia en [H-053](../progress/impl_H-053.md).
 
 ## Salida JSON del analizador
+
+Unity pasa el modo `--continuidad-v1 <ruta-sentinela-inexistente> <referencia> <evaluada>` si alguno de los CSV declara `ContinuidadV1`. El auxiliar compatible confirma `__SINCO_CONTINUIDAD_V1__` en la primera línea antes de emitir resultado o error de datos. Sin confirmación, Unity puede probar su respaldo Python; si ninguno responde con esa capacidad, indica que hace falta actualizar el analizador. El legado sigue invocando ambos auxiliares con sus dos rutas ordinarias.
 
 En una comparación exitosa el analizador imprime una línea con el prefijo `__JSON_DATA__:` seguida de un objeto JSON con cuatro claves base (en este orden de emisión):
 
@@ -99,7 +119,7 @@ Con la variable presente, la CLI añade una única clave `repeticiones` y la sec
 
 #### Cobertura y segmentación
 
-[El módulo puro](../Tesis%20Unity/codigos%20python/analizar_repeticiones.py) usa solo el CSV evaluado. Exige al menos dos muestras, `Tiempo(s)` finito, no negativo, estrictamente creciente y con pasos de hasta 0.25 s (límite de continuidad de Captura). Exige la principal en todas las filas, con valores finitos entre 0 y 180°. Un hueco invalida la cobertura de la sesión para el conteo. Las columnas no declaradas pueden faltar, pero si una fila tiene más campos que la cabecera su estructura es ambigua y se publica `fila_desborda_cabecera`, sin cambiar DTW. Para `Cadera(deg)`, se usa el promedio publicado si existe; solo si la columna no existe se calcula el promedio de ambas laterales. Un lateral solo, o un promedio presente con huecos, no se sustituye.
+[El módulo puro](../Tesis%20Unity/codigos%20python/analizar_repeticiones.py) usa solo el CSV evaluado. Exige al menos dos muestras, `Tiempo(s)` finito, no negativo y estrictamente creciente entre observaciones de la principal, con pasos de hasta 0.25 s. La principal debe estar entre 0 y 180°. En el legado se exige en todas las filas. Con `ContinuidadV1` se evalúan solo instantes observados y una brecha mayor de 0.25 s, también al inicio o al final, invalida el conteo. Las columnas no declaradas pueden faltar, pero el desborde de cabecera invalida el conteo sin cambiar DTW. Para `Cadera(deg)`, se usa el promedio publicado si existe; solo si la columna no existe se calcula el promedio de ambas laterales.
 
 La banda base es `anguloBase ± toleranciaBase`. La ida comienza en la última muestra en la banda antes de salir en el sentido declarado. Se requiere alcanzar `excursionMinima` desde `anguloBase` en ese sentido y volver a la banda en una muestra observada; esa primera muestra de retorno cierra el ciclo. Saltar al otro lado de la banda sin una muestra dentro no equivale a volver. El primer máximo en el sentido de la ida separa las fases. La pausa se informa si el tramo contiguo alrededor de ese máximo, a no más de 3° del pico, abarca al menos 0.25 s. Con pausa, sus límites pasan a ser el fin de la ida y el inicio de la vuelta. El reposo entre ciclos no se suma al tempo.
 
@@ -137,11 +157,11 @@ Esta extensión acompaña una comparación exitosa. Si un dato inválido pertene
 
 ## Requisitos del par para DTW y CSV legados
 
-Ambos CSV deben poder leerse y contener al menos una muestra. El **par** requiere al menos una serie angular comparable: una columna del catálogo con el mismo nombre en ambos CSV o un promedio bilateral de cadera disponible en los dos. Una toma de solo telemetría o dos tomas con conjuntos angulares disjuntos que no permitan un promedio común quedan fuera de este subconjunto interoperable. Los valores de todas las series seleccionadas y de las columnas usadas para derivarlas deben ser numéricos y finitos en todas las muestras.
+Ambos CSV deben poder leerse y contener al menos una muestra. El **par** requiere al menos una serie angular comparable: una columna del catálogo con el mismo nombre en ambos CSV o un promedio bilateral de cadera disponible en los dos. Una toma de solo telemetría o dos tomas con conjuntos angulares disjuntos que no permitan un promedio común quedan fuera de este subconjunto interoperable. Con `ContinuidadV1`, DTW solo alinea las observaciones disponibles por articulación; las celdas vacías se excluyen de la distancia y del rango de referencia, sin relleno ni interpolación. Una serie sin ninguna observación en cualquiera de las dos tomas no contribuye a la similitud. Las gráficas dejan en blanco los instantes ausentes. Para comparar CSV con huecos se necesita el analizador actualizado.
 
 En CSV legados se admiten caderas laterales del mismo lado y `Cadera(deg)`. Si un CSV tiene `Cadera(deg)` y el otro ambas columnas laterales, el analizador puede derivar el promedio bilateral y compararlo una vez. Un lateral aislado no se sustituye por el promedio.
 
-El lector admite CSV sin `Tiempo(s)`: una duración sin tiempo utilizable queda como «no disponible» y las gráficas usan número de muestra si falta tiempo utilizable en cualquiera de los dos archivos. DTW ignora `SinCargaExterna`, las columnas Euler y otros campos ajenos a la comparación; esos campos pueden faltar o contener valores que Captura no escribiría. Una fila corta puede leerse si deja vacíos solo campos ignorados; un valor ausente, booleano, no numérico o no finito en una columna angular usada causa un error.
+El lector admite CSV sin `Tiempo(s)`: una duración sin tiempo utilizable queda como «no disponible» y las gráficas usan número de muestra si falta tiempo utilizable en cualquiera de los dos archivos. DTW ignora `SinCargaExterna`, las columnas Euler y otros campos ajenos a la comparación. Una fila corta del legado puede leerse si deja vacíos solo campos ignorados. En una columna angular usada, valores booleanos, no numéricos y no finitos causan un error; la ausencia solo se admite como celda vacía con la marca de continuidad válida.
 
 La prueba ejecuta la CLI con un par interoperable y con pares rechazados por falta de muestras, valores angulares inválidos o ausencia de series comparables. En esos errores la CLI termina con código `1` sin emitir `__JSON_DATA__`.
 
@@ -152,7 +172,7 @@ Sin dependencias de Unity y compilables con `dotnet`:
 - [ContratoSesion.cs](../Tesis%20Unity/Assets/Scripts/ContratoSesion.cs): versiones, columnas canónicas, campos JSON, plan de ángulos y cabecera CSV.
 - [TomaCsv.cs](../Tesis%20Unity/Assets/Scripts/TomaCsv.cs): almacenamiento por bloques, recorte, formato CSV y marca `SinCargaExterna`.
 - [ReglasPerfilEjercicio.cs](../Tesis%20Unity/Assets/Scripts/ReglasPerfilEjercicio.cs): validación de referencia, MAC, ejes y resolución de los seis slots con los mensajes existentes.
-- [ContinuidadToma.cs](../Tesis%20Unity/Assets/Scripts/ContinuidadToma.cs): regla de continuidad, pausa, brecha y pérdida de orientación.
+- [ContinuidadToma.cs](../Tesis%20Unity/Assets/Scripts/ContinuidadToma.cs): vigencia y límites de los huecos por módulo.
 
 Los adaptadores de Unity conservan su contrato:
 
@@ -171,4 +191,4 @@ dotnet run --project tests/ContinuidadToma.csproj --artifacts-path "$env:TEMP/h0
 python -B tests/verificar_contrato.py
 ```
 
-La segunda orden emite un manifiesto de prueba `contrato.json` y cuatro CSV de Captura sintéticos: `sesion_completa.csv`, `sesion_parcial.csv`, `sesion_telemetria.csv` y `sesion_cadera_derecha.csv`. La prueba Python genera sus propios archivos temporales y verifica el contrato, los casos legados y las respuestas de `comparar_sesiones.py`. El banco aislado de Unity comprueba el `.diagnostico.json` real según [H-053](../progress/impl_H-053.md). Consulta [verificación](verification.md#ci-y-evidencia-por-área) para la matriz de CI y la limpieza de temporales.
+La segunda orden emite un manifiesto de prueba `contrato.json` y cinco CSV sintéticos: una sesión completa, una parcial, una de solo telemetría, una de cadera derecha y una con huecos (`sesion_continuidad.csv`). Python verifica el contrato, los casos legados y que se puntúen solo las muestras observadas. Unity comprueba el `.diagnostico.json` real según [H-053](../progress/impl_H-053.md). Consulta [verificación](verification.md#ci-y-evidencia-por-área) para la matriz de CI y la limpieza de temporales.
